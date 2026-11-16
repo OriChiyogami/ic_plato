@@ -1425,8 +1425,10 @@ def _split_wire(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) -> None:
             continue
         if t <= 1e-6 or t >= 1 - 1e-6:
             raise ValueError("结点不能放在导线端点上")
-        left = Wire(id=new_id("wire"), points=[list(p) for p in w.points[:i + 1]] + [[px, py]])
-        right = Wire(id=new_id("wire"), points=[[px, py]] + [list(p) for p in w.points[i + 1:]])
+        left = Wire(id=new_id("wire"), width=w.width,
+                    points=[list(p) for p in w.points[:i + 1]] + [[px, py]])
+        right = Wire(id=new_id("wire"), width=w.width,
+                     points=[[px, py]] + [list(p) for p in w.points[i + 1:]])
         doc.wires = [x for x in doc.wires if x.id != w.id] + [left, right]
         out.created[left.id] = "wire(left)"
         out.created[right.id] = "wire(right)"

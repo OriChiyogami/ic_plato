@@ -506,9 +506,18 @@ def get_sim_setup() -> dict[str, Any]:
 @app.put("/api/sim/setup")
 def put_sim_setup(body: SimSetupBody) -> dict[str, Any]:
     proj = store.require()
-    applied = apply_ops(proj.doc, [{"op": "set_sim", "sim": body.settings}], registry)
+    try:
+        applied = apply_ops(proj.doc, [{"op": "set_sim", "sim": body.settings}], registry)
+    except OpError as e:
+        raise _bad(str(e), 422, {"code": "invalid_sim_settings"}) from None
     store.commit(applied.doc, author=body.author, summary=body.note,
                  ops=[{"op": "set_sim", "sim": body.settings}])
+    try:
+        deck = build_deck(applied.doc, registry)
+        if deck.valid:
+            proj.write_netlist(deck.text)
+    except Exception:  # noqa: BLE001
+        pass
     if body.author == "ai":
         _ai_say(body.ai_name or "AI", "已修改仿真设置", "done")
     return {"ok": True, "version": proj.version,

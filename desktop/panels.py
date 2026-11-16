@@ -146,6 +146,10 @@ class PropertiesPanel(QWidget):
             note.setWordWrap(True)
             note.setStyleSheet("color:#0f766e;font-size:11px;")
             self.lay.addWidget(note)
+            edit_rule = QPushButton("编辑阵列规则（i 表达式 / 数量）")
+            edit_rule.clicked.connect(
+                lambda _=False, aid=array.id: self.select_cb({"kind": "array", "id": aid}))
+            self.lay.addWidget(edit_rule)
 
         if defn.get("needs_model"):
             box2 = QGroupBox("工艺模型（模型参数在库文件里，不在此修改）")
@@ -1016,7 +1020,10 @@ class AiPanel(QWidget):
             "font-size:12px;background:#eef2ff;border:1px solid #c7d2fe;"
             "border-radius:8px;padding:8px 10px;")
         v3.addWidget(self.http_state)
-        v3.addWidget(txt)
+        hint = QLabel("接口细节放在「帮助」里；这里只显示 AI 名字和它用人类语言写的进展。")
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color:#6b7280;font-size:11px;")
+        v3.addWidget(hint)
 
         hb = QHBoxLayout()
         self.btn_http = QPushButton("启动 AI 接口")
