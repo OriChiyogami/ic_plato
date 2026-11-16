@@ -20,11 +20,15 @@
       },
       "locked": false,
       "comment": "",
+      "spice_nodes": {},
+      "source_expr": null,
+      "raw_spice": null,
       "block_module": null,
       "block_name": null,
       "block_pins": [],
       "block_shapes": [],
       "block_subckt": null,
+      "block_dependencies": [],
       "block_libs": []
     },
     {
@@ -52,11 +56,15 @@
       },
       "locked": false,
       "comment": "",
+      "spice_nodes": {},
+      "source_expr": null,
+      "raw_spice": null,
       "block_module": null,
       "block_name": null,
       "block_pins": [],
       "block_shapes": [],
       "block_subckt": null,
+      "block_dependencies": [],
       "block_libs": []
     },
     {
@@ -75,18 +83,22 @@
         "entry_id": "pch28"
       },
       "layout": {
-        "x": 520.0,
-        "y": 240.0,
+        "x": 450.0,
+        "y": 230.0,
         "rot": 180,
         "mirror": true
       },
       "locked": false,
       "comment": "",
+      "spice_nodes": {},
+      "source_expr": null,
+      "raw_spice": null,
       "block_module": null,
       "block_name": null,
       "block_pins": [],
       "block_shapes": [],
       "block_subckt": null,
+      "block_dependencies": [],
       "block_libs": []
     },
     {
@@ -106,17 +118,21 @@
       },
       "layout": {
         "x": 520.0,
-        "y": 420.0,
+        "y": 430.0,
         "rot": 0,
         "mirror": false
       },
       "locked": false,
       "comment": "",
+      "spice_nodes": {},
+      "source_expr": null,
+      "raw_spice": null,
       "block_module": null,
       "block_name": null,
       "block_pins": [],
       "block_shapes": [],
       "block_subckt": null,
+      "block_dependencies": [],
       "block_libs": []
     },
     {
@@ -135,11 +151,15 @@
       },
       "locked": false,
       "comment": "",
+      "spice_nodes": {},
+      "source_expr": null,
+      "raw_spice": null,
       "block_module": null,
       "block_name": null,
       "block_pins": [],
       "block_shapes": [],
       "block_subckt": null,
+      "block_dependencies": [],
       "block_libs": []
     },
     {
@@ -156,11 +176,15 @@
       },
       "locked": false,
       "comment": "",
+      "spice_nodes": {},
+      "source_expr": null,
+      "raw_spice": null,
       "block_module": null,
       "block_name": null,
       "block_pins": [],
       "block_shapes": [],
       "block_subckt": null,
+      "block_dependencies": [],
       "block_libs": []
     },
     {
@@ -177,11 +201,15 @@
       },
       "locked": false,
       "comment": "",
+      "spice_nodes": {},
+      "source_expr": null,
+      "raw_spice": null,
       "block_module": null,
       "block_name": null,
       "block_pins": [],
       "block_shapes": [],
       "block_subckt": null,
+      "block_dependencies": [],
       "block_libs": []
     }
   ],
@@ -212,8 +240,12 @@
           120.0
         ],
         [
-          520.0,
-          200.0
+          450.0,
+          120.0
+        ],
+        [
+          450.0,
+          190.0
         ]
       ],
       "width": 2.0
@@ -226,8 +258,12 @@
           120.0
         ],
         [
-          560.0,
-          240.0
+          490.0,
+          120.0
+        ],
+        [
+          490.0,
+          230.0
         ]
       ],
       "width": 2.0
@@ -269,7 +305,7 @@
       "points": [
         [
           520.0,
-          460.0
+          470.0
         ],
         [
           520.0,
@@ -283,7 +319,7 @@
       "points": [
         [
           560.0,
-          420.0
+          430.0
         ],
         [
           560.0,
@@ -328,12 +364,16 @@
       "id": "wire_fc1aa4153f",
       "points": [
         [
-          480.0,
-          240.0
+          410.0,
+          230.0
+        ],
+        [
+          410.0,
+          430.0
         ],
         [
           480.0,
-          420.0
+          430.0
         ]
       ],
       "width": 2.0
@@ -355,11 +395,11 @@
         ],
         [
           460.0,
-          420.0
+          430.0
         ],
         [
           480.0,
-          420.0
+          430.0
         ]
       ],
       "width": 2.0
@@ -368,12 +408,16 @@
       "id": "wire_2e1b46d843",
       "points": [
         [
-          520.0,
-          280.0
+          450.0,
+          270.0
+        ],
+        [
+          450.0,
+          390.0
         ],
         [
           520.0,
-          380.0
+          390.0
         ]
       ],
       "width": 2.0
@@ -387,11 +431,11 @@
         ],
         [
           700.0,
-          280.0
+          270.0
         ],
         [
-          520.0,
-          280.0
+          450.0,
+          270.0
         ]
       ],
       "width": 2.0
@@ -401,25 +445,37 @@
     {
       "id": "lbl_53ed79b0bb",
       "text": "OUT",
-      "x": 520.0,
-      "y": 330.0,
-      "rot": 0
+      "x": 450.0,
+      "y": 320.0,
+      "rot": 0,
+      "kind": "net",
+      "anchor_device_id": null,
+      "anchor_pin": null
     },
     {
       "id": "lbl_74ec9c1452",
       "text": "IN",
       "x": 300.0,
       "y": 470.0,
-      "rot": 0
+      "rot": 0,
+      "kind": "net",
+      "anchor_device_id": null,
+      "anchor_pin": null
     },
     {
       "id": "lbl_c4ba96c221",
       "text": "VDD",
       "x": 400.0,
       "y": 120.0,
-      "rot": 0
+      "rot": 0,
+      "kind": "net",
+      "anchor_device_id": null,
+      "anchor_pin": null
     }
   ],
+  "arrays": [],
+  "bundles": [],
+  "probes": [],
   "notes": "",
   "sim": {
     "analysis": "tran",
@@ -429,10 +485,25 @@
     "ac_dec": 10,
     "ac_fstart": "1",
     "ac_fstop": "10G",
+    "dc_source": "V1",
+    "dc_start": "0",
+    "dc_stop": "1.2",
+    "dc_step": "0.01",
+    "noise_output": "v(out)",
+    "noise_input": "V1",
+    "noise_points": 1,
+    "xf_output": "v(out)",
+    "xf_input": "V1",
+    "pz_output_p": "",
+    "pz_output_n": "",
     "temperature": 27.0,
     "corner": "tt",
     "extra_options": "reltol=1e-5 abstol=1e-12 vntol=1e-7",
     "measures": [],
-    "extra_control": []
-  }
+    "extra_control": [],
+    "extra_analyses": []
+  },
+  "raw_spice": "",
+  "raw_spice_sha256": "",
+  "spice_import": null
 }

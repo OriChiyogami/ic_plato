@@ -1,0 +1,33 @@
+{
+  "format": "ic_plato.sim/1",
+  "project": "02_cmos_inverter",
+  "version": 36,
+  "analysis": "tran",
+  "settings": {
+    "analysis": "tran",
+    "tran_step": "10p",
+    "tran_stop": "4n",
+    "tran_start": "0",
+    "ac_dec": 10,
+    "ac_fstart": "1",
+    "ac_fstop": "10G",
+    "dc_source": "V1",
+    "dc_start": "0",
+    "dc_stop": "1.2",
+    "dc_step": "0.01",
+    "noise_output": "v(out)",
+    "noise_input": "V1",
+    "noise_points": 1,
+    "xf_output": "v(out)",
+    "xf_input": "V1",
+    "pz_output_p": "",
+    "pz_output_n": "",
+    "temperature": 27.0,
+    "corner": "tt",
+    "extra_options": "reltol=1e-5 abstol=1e-12 vntol=1e-7",
+    "measures": [],
+    "extra_control": [],
+    "extra_analyses": []
+  },
+  "probes": []
+}

@@ -562,12 +562,38 @@ def _r(v: float) -> float:
     return round(v, 3)
 
 
+def _host_segments_for_point(doc: CircuitDoc, q: list[float], exclude_id: str):
+    """q 落在哪些导线段上；返回 (a, b, t, wire, seg_index)。"""
+    out = []
+    for other in doc.wires:
+        if other.id == exclude_id:
+            continue
+        for seg_index, (a, b) in enumerate(zip(other.points, other.points[1:])):
+            t = _point_on_seg(q[0], q[1], a, b)
+            if t is not None:
+                out.append((a, b, t, other, seg_index))
+    return out
+
+
+def _wire_endpoints_at(doc: CircuitDoc, q: list[float], exclude_id: str):
+    out = []
+    for other in doc.wires:
+        if other.id == exclude_id or len(other.points) < 2:
+            continue
+        for idx in (0, len(other.points) - 1):
+            p = other.points[idx]
+            if abs(p[0] - q[0]) < 0.6 and abs(p[1] - q[1]) < 0.6:
+                out.append((other, idx))
+    return out
+
+
 def _remap_wires(doc: CircuitDoc, old: dict[str, tuple[float, float]],
                  new: dict[str, tuple[float, float]]) -> int:
     """器件移动/旋转后，把接在它引脚上的导线端点跟过去。
 
-    - 端点搬到新位置，并插入拐点让相邻线段保持水平/垂直（不会把另一端拽跑）
-    - 拐点有两种折法，优先选不穿过"同一器件其它引脚"的那种，避免自己跟自己 T 接
+    - 端点搬到新位置；如果另一端是 T 结点，让 T 点沿宿主导线滑动，分支保持原方向
+    - 如果另一端是两条线的共享拐角，两个端点一起搬，避免只动一条线造成脱开
+    - 其余情况插入拐点，让相邻线段保持水平/垂直（不会把另一端拽跑）
     - 落在这段导线上的网名标签跟着同样的位移走，否则会悬空、网络丢名字
     """
     moves = []
@@ -597,7 +623,56 @@ def _remap_wires(doc: CircuitDoc, old: dict[str, tuple[float, float]],
         deltas: dict[str, list[float]] = {}
         changed = False
 
-        for end_index, nb, key in ((0, 1, "first"), (len(pts) - 1, len(pts) - 2, "last")):
+        # 先处理“引脚—T 结点”的简单两段线：让 T 点沿宿主导线滑动，
+        # 分支保持原来的水平/垂直方向，而不是在引脚一侧硬加一个拐角。
+        pin_points = {(round(x, 3), round(y, 3))
+                      for x, y in list(old.values()) + list(new.values())}
+        if len(pts) == 2:
+            for end_index, other_index in ((0, 1), (1, 0)):
+                p0, q = pts[end_index], pts[other_index]
+                for _name, ov, nv in moves:
+                    if abs(p0[0] - ov[0]) >= 0.6 or abs(p0[1] - ov[1]) >= 0.6:
+                        continue
+                    if (round(q[0], 3), round(q[1], 3)) in pin_points:
+                        continue  # 另一端也是引脚：器件对器件，保持原逻辑
+                    hosts = _host_segments_for_point(doc, q, w.id)
+                    if not hosts:
+                        continue
+                    vertical = abs(p0[0] - q[0]) < 0.6
+                    horizontal = abs(p0[1] - q[1]) < 0.6
+                    slid = None
+                    for a, b, t, _hw, _si in hosts:
+                        at_end = t <= 1e-6 or t >= 1 - 1e-6
+                        if vertical and abs(a[1] - b[1]) < 0.6 and abs(q[1] - a[1]) < 0.6:
+                            nt = [round(nv[0], 3), q[1]]
+                            if at_end or min(a[0], b[0]) - 1e-6 <= nt[0] <= max(a[0], b[0]) + 1e-6:
+                                slid = nt
+                                break
+                        if horizontal and abs(a[0] - b[0]) < 0.6 and abs(q[0] - a[0]) < 0.6:
+                            nt = [q[0], round(nv[1], 3)]
+                            if at_end or min(a[1], b[1]) - 1e-6 <= nt[1] <= max(a[1], b[1]) + 1e-6:
+                                slid = nt
+                                break
+                    if slid is None:
+                        continue
+                    pts[end_index] = [round(nv[0], 3), round(nv[1], 3)]
+                    pts[other_index] = slid
+                    # 如果 q 正好是另一条线的端点（端对端拐角），把共享这个点的
+                    # 端点一起搬过去，避免只动一条线造成脱开。
+                    for hw2, idx2 in _wire_endpoints_at(doc, q, w.id):
+                        hw2.points[idx2] = list(slid)
+                    for lb in doc.labels:
+                        if (not lb.anchor_device_id
+                                and abs(lb.x - q[0]) < 0.6 and abs(lb.y - q[1]) < 0.6):
+                            lb.x, lb.y = slid
+                    changed = True
+                    break
+                if changed:
+                    break
+
+        endpoints = (((0, 1, "first"), (len(pts) - 1, len(pts) - 2, "last"))
+                     if not changed else ())
+        for end_index, nb, key in endpoints:
             p0, q = pts[end_index], pts[nb]
             for _name, ov, nv in moves:
                 if abs(p0[0] - ov[0]) >= 0.6 or abs(p0[1] - ov[1]) >= 0.6:

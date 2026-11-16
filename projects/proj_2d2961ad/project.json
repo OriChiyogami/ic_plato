@@ -1,9 +1,9 @@
 {
   "id": "proj_2d2961ad",
   "name": "02_cmos_inverter",
-  "version": 9,
+  "version": 36,
   "created": "2026-11-15T22:11:13+08:00",
-  "modified": "2026-11-15T22:22:14+08:00",
+  "modified": "2026-11-17T00:37:35+08:00",
   "policy": {
     "param": "auto",
     "topology": "auto",

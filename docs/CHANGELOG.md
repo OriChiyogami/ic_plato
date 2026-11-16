@@ -16,6 +16,8 @@
 - 新增 AI Skill：`skills/ic-plato-circuit-design/SKILL.md`，并安装到
   `~/.workbuddy/skills/ic-plato-circuit-design/SKILL.md`。包含读取顺序、
   界面动作与 API 语法一一对应表、封装/阵列/线束/探针规范、常见错误和完成检查清单。
+- 修复器件移动时 T 型结点不动的问题：接在引脚上的分支如果另一端搭在另一条导线上，
+  结点会沿宿主线段滑动，分支保持水平/垂直；端对端共享的拐角也会一起搬，避免两条线脱开。
 
 
 ## 2026-11-16 · 大规模电路编辑与 Virtuoso 式交互

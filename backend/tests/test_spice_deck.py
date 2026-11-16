@@ -375,6 +375,27 @@ XU1 in out cell
         self.assertEqual(moved.labels[0].resolved_xy(moved), pin)
         self.assertEqual(moved.labels[0].anchor_pin, "2")
 
+    def test_moving_mos_slides_t_junctions_and_keeps_branches_straight(self):
+        from app.model import CircuitDoc, Device, Layout
+
+        doc = CircuitDoc(name="move", devices=[
+            Device(id="mp", type="PMOS", name="MP", params={"w": "2u", "l": "30n"},
+                   layout=Layout(x=200, y=220)),
+        ])
+        for pts in ([[0, 50], [400, 50]], [[200, 50], [200, 180]],
+                    [[240, 50], [240, 220]], [[200, 260], [200, 350]],
+                    [[200, 350], [400, 350]]):
+            doc = apply_ops(doc, [{"op": "add_wire", "points": pts}], FakeRegistry()).doc
+        moved = apply_ops(doc, [{"op": "move_device", "device_id": "mp",
+                                 "x": 180, "y": 260}], FakeRegistry()).doc
+        wires = [w.points for w in moved.wires]
+        # 顶部/右侧分支保持垂直，T 点随引脚滑到新 x
+        self.assertIn([[180.0, 50.0], [180.0, 220.0]], wires)
+        self.assertIn([[220.0, 50.0], [220.0, 260.0]], wires)
+        # 底部 OUT 水平线共享的端点也一起滑过去，分支仍然垂直
+        self.assertIn([[180.0, 300.0], [180.0, 350.0]], wires)
+        self.assertIn([[180.0, 350.0], [400.0, 350.0]], wires)
+
     def test_add_block_can_load_module_from_library_by_id(self):
         from app import modules
         from app.model import CircuitDoc
