@@ -1,0 +1,85 @@
+{
+  "id": "mod_cmos_inverter",
+  "name": "cmos_inverter",
+  "pins": [
+    {
+      "name": "IN",
+      "x": -60,
+      "y": -20.0,
+      "side": "left"
+    },
+    {
+      "name": "VDD",
+      "x": -60,
+      "y": 20.0,
+      "side": "left"
+    },
+    {
+      "name": "OUT",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    }
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -60.0,
+      "w": 90,
+      "h": 120,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -20.0
+        ],
+        [
+          -45,
+          -20.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          20.0
+        ],
+        [
+          -45,
+          20.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt cmos_inverter IN VDD OUT\nMP OUT IN VDD VDD pch28 W=2u L=30n M=1 NF=1\nMN OUT IN 0 0 nch28 W=2.5u L=30n M=1 NF=1\nCL OUT 0 10f\n.ends cmos_inverter",
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "02_cmos_inverter",
+    "devices": 3
+  }
+}

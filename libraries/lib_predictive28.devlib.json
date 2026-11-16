@@ -1,0 +1,126 @@
+{
+  "id": "desc_lib_predictive28",
+  "library_id": "lib_predictive28",
+  "name": "predictive28 (28nm HPC, predictive)",
+  "nature": "predictive_model",
+  "nature_note": "28nm HPC 预测性 BSIM4（level=54）模型，由解析式标定得到，非 TSMC/GF 等代工厂 PDK，不可用于签核",
+  "corners": [
+    {
+      "name": "tt",
+      "include": "predictive28.lib",
+      "section": null,
+      "note": "typical，VTH0 标定值"
+    },
+    {
+      "name": "ff",
+      "include": "predictive28_ff.lib",
+      "section": null,
+      "note": "fast-fast，VTH 下移"
+    },
+    {
+      "name": "ss",
+      "include": "predictive28_ss.lib",
+      "section": null,
+      "note": "slow-slow，VTH 上移"
+    }
+  ],
+  "devices": [
+    {
+      "entry_id": "nch28",
+      "display": "NMOS nch28 (core)",
+      "symbol": "NMOS",
+      "model": "nch28",
+      "model_kind": "nmos",
+      "params": {
+        "w": "1u",
+        "l": "30n"
+      },
+      "note": "level=54"
+    },
+    {
+      "entry_id": "pch28",
+      "display": "PMOS pch28 (core)",
+      "symbol": "PMOS",
+      "model": "pch28",
+      "model_kind": "pmos",
+      "params": {
+        "w": "1u",
+        "l": "30n"
+      },
+      "note": "level=54"
+    },
+    {
+      "entry_id": "nch28_lvt",
+      "display": "NMOS nch28_lvt (low-Vt)",
+      "symbol": "NMOS",
+      "model": "nch28_lvt",
+      "model_kind": "nmos",
+      "params": {
+        "w": "1u",
+        "l": "30n"
+      },
+      "note": "level=54"
+    },
+    {
+      "entry_id": "pch28_lvt",
+      "display": "PMOS pch28_lvt (low-Vt)",
+      "symbol": "PMOS",
+      "model": "pch28_lvt",
+      "model_kind": "pmos",
+      "params": {
+        "w": "1u",
+        "l": "30n"
+      },
+      "note": "level=54"
+    },
+    {
+      "entry_id": "nch28_hvt",
+      "display": "NMOS nch28_hvt (high-Vt)",
+      "symbol": "NMOS",
+      "model": "nch28_hvt",
+      "model_kind": "nmos",
+      "params": {
+        "w": "1u",
+        "l": "30n"
+      },
+      "note": "level=54"
+    },
+    {
+      "entry_id": "pch28_hvt",
+      "display": "PMOS pch28_hvt (high-Vt)",
+      "symbol": "PMOS",
+      "model": "pch28_hvt",
+      "model_kind": "pmos",
+      "params": {
+        "w": "1u",
+        "l": "30n"
+      },
+      "note": "level=54"
+    },
+    {
+      "entry_id": "nch28_io",
+      "display": "NMOS nch28_io (thick ox, 1.8V)",
+      "symbol": "NMOS",
+      "model": "nch28_io",
+      "model_kind": "nmos",
+      "params": {
+        "w": "2u",
+        "l": "150n"
+      },
+      "note": "level=54"
+    },
+    {
+      "entry_id": "pch28_io",
+      "display": "PMOS pch28_io (thick ox, 1.8V)",
+      "symbol": "PMOS",
+      "model": "pch28_io",
+      "model_kind": "pmos",
+      "params": {
+        "w": "2u",
+        "l": "150n"
+      },
+      "note": "level=54"
+    }
+  ],
+  "corner_note": "工艺角通过切换 .include 的模型文件实现，模型名在三个角中保持一致"
+}

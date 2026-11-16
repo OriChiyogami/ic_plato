@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "name": "01_rc_lowpass",
+  "devices": [
+    {
+      "id": "dev_48712f1ea5",
+      "type": "V",
+      "name": "V1",
+      "params": {
+        "waveform": "pulse",
+        "v1": "0",
+        "v2": "1",
+        "td": "0",
+        "tr": "1p",
+        "tf": "1p",
+        "pw": "10u",
+        "per": "20u",
+        "dc": "1",
+        "ac": "0"
+      },
+      "model": null,
+      "layout": {
+        "x": 160.0,
+        "y": 300.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_e5048f0aac",
+      "type": "R",
+      "name": "R1",
+      "params": {
+        "r": "1k"
+      },
+      "model": null,
+      "layout": {
+        "x": 360.0,
+        "y": 180.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_c6347371b8",
+      "type": "C",
+      "name": "C1",
+      "params": {
+        "c": "1n"
+      },
+      "model": null,
+      "layout": {
+        "x": 560.0,
+        "y": 300.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_3fd88bf60e",
+      "type": "GND",
+      "name": "GND1",
+      "params": {},
+      "model": null,
+      "layout": {
+        "x": 360.0,
+        "y": 420.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    }
+  ],
+  "wires": [
+    {
+      "id": "wire_994415a518",
+      "points": [
+        [
+          160.0,
+          270.0
+        ],
+        [
+          160.0,
+          190.0
+        ],
+        [
+          360.0,
+          190.0
+        ],
+        [
+          360.0,
+          150.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_ceaaa05d93",
+      "points": [
+        [
+          360.0,
+          210.0
+        ],
+        [
+          360.0,
+          230.0
+        ],
+        [
+          560.0,
+          230.0
+        ],
+        [
+          560.0,
+          270.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_cb167662c0",
+      "points": [
+        [
+          560.0,
+          330.0
+        ],
+        [
+          560.0,
+          350.0
+        ],
+        [
+          360.0,
+          350.0
+        ],
+        [
+          360.0,
+          420.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_987281de70",
+      "points": [
+        [
+          160.0,
+          330.0
+        ],
+        [
+          160.0,
+          380.0
+        ],
+        [
+          360.0,
+          380.0
+        ]
+      ],
+      "width": 2.0
+    }
+  ],
+  "labels": [
+    {
+      "id": "lbl_8c5805f5f5",
+      "text": "OUT",
+      "x": 360.0,
+      "y": 210.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_b2b049e9cf",
+      "text": "IN",
+      "x": 160.0,
+      "y": 270.0,
+      "rot": 0
+    }
+  ],
+  "notes": "",
+  "sim": {
+    "analysis": "tran",
+    "tran_step": "10n",
+    "tran_stop": "20u",
+    "tran_start": "0",
+    "ac_dec": 10,
+    "ac_fstart": "1",
+    "ac_fstop": "10G",
+    "temperature": 27.0,
+    "corner": "tt",
+    "extra_options": "reltol=1e-5 abstol=1e-12 vntol=1e-7",
+    "measures": [],
+    "extra_control": []
+  }
+}

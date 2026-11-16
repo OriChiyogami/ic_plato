@@ -1,0 +1,5 @@
+{"version": 0, "ts": "2026-11-15T22:11:03+08:00", "author": "system", "summary": "创建工程", "ops": [], "hash": "ad656351b55e4f3d003c31c64f0792106c9d255e30bd7d96b09d14cb657d6a3e"}
+{"version": 1, "ts": "2026-11-15T22:21:40+08:00", "author": "human", "summary": "放置 R", "ops": [{"layout": {"mirror": false, "rot": 0, "x": 300.0, "y": 300.0}, "op": "add_device", "params": {"r": "1k"}, "type": "R"}], "hash": "41ffe51bc3da6b537cd50553c3f9f70ad215227ae037791daf6cdfdc31eab3cf"}
+{"version": 2, "ts": "2026-11-15T22:21:40+08:00", "author": "human", "summary": "+1 导线", "ops": [{"op": "add_wire", "points": [[300.0, 270.0], [300.0, 330.0]]}], "hash": "34eae1e58b8c90b51f59b46bfa9341012951c53639bd14ec7089e29cd7d7a1cf"}
+{"version": 3, "ts": "2026-11-15T22:21:41+08:00", "author": "human", "summary": "撤销", "ops": [], "hash": "41ffe51bc3da6b537cd50553c3f9f70ad215227ae037791daf6cdfdc31eab3cf"}
+{"version": 4, "ts": "2026-11-15T22:21:41+08:00", "author": "human", "summary": "撤销", "ops": [], "hash": "ad656351b55e4f3d003c31c64f0792106c9d255e30bd7d96b09d14cb657d6a3e"}

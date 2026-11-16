@@ -1,0 +1,414 @@
+"""AI 自服务帮助：从代码里现场生成接口说明，避免文档和实现脱节。
+
+AI 接入后先 `GET /api/ai/help` 拿到目录，再按 topic 取需要的部分即可，
+不需要人肉同步文档。
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from . import symbols
+from .library import LibraryRegistry
+from .model import SimSettings
+
+VERSION = "1.5"
+SECTIONS: list[tuple[str, str]] = [
+    ("overview", "这个平台能做什么、数据模型是什么"),
+    ("endpoints", "全部 HTTP 端点（从运行中的路由表生成）"),
+    ("ops", "可提交的操作列表与字段（人机共用）"),
+    ("schema", "器件类型、参数、模型与符号引脚"),
+    ("sim", "仿真设置、分析类型、自定义 .meas / 控制命令"),
+    ("results", "结果数据结构（波形 / 工作点 / 测量）"),
+    ("postproc", "后处理：眼图 / FFT / 统计"),
+    ("policy", "权限策略与审阅流程"),
+    ("errors", "错误码与常见失败原因"),
+    ("flow", "推荐调用顺序（含代码片段）"),
+    ("changelog", "能力变更记录"),
+    ("raw_import", "完整 SPICE 网表原样导入、dry-run 诊断与 base_version"),
+    ("architecture", "大规模电路按功能模块分层、阵列化和规范布局的设计约束"),
+    ("files", "工程目录结构：circuit.json / netlist.cir / sim.json / results/*.csv / project.log"),
+    ("presence", "AI 在线名字与人类语言进展上报（/api/ai/hello、/api/ai/progress）"),
+]
+
+
+def _op_specs() -> dict[str, dict[str, Any]]:
+    return {
+        "add_device": {"class": "topology", "fields": {
+            "type": "R C L V I NMOS PMOS GND BUSTAP", "name": "可选，省略自动编号",
+            "params": "见 schema", "model": "{library_id, model}",
+            "layout": "{x, y, rot, mirror}"}, "example": '{"op":"add_device","type":"R","name":"R1","params":{"r":"1k"},"layout":{"x":200,"y":300}}'},
+        "delete_device": {"class": "topology", "fields": {"device_id": "器件 id"}},
+        "update_device": {"class": "param", "fields": {
+            "device_id": "器件 id", "name": "改名", "params": "参数补丁",
+            "model": "换模型", "locked": "锁定/解锁"},
+            "example": '{"op":"update_device","device_id":"dev_ab","params":{"w":"2u"}}'},
+        "move_device": {"class": "param", "fields": {
+            "device_id": "器件 id", "x": "网格坐标", "y": "网格坐标",
+            "rot": "0/90/180/270", "mirror": "bool"},
+            "note": "平移时接在该器件引脚上的导线会自动跟随；旋转/镜像若导致引脚互换位置则不跟随，请检查连线"},
+        "add_wire": {"class": "topology", "fields": {"points": "[[x,y],...] 正交折点"},
+                      "note": "导线端点落在引脚或另一条导线上才算连接；端点落在导线内部形成 T 结点。不要穿器件本体。"},
+        "update_wire": {"class": "topology", "fields": {"wire_id": "导线 id", "points": "新折点"}},
+        "delete_wire": {"class": "topology", "fields": {"wire_id": "导线 id"}},
+        "split_wire": {"class": "topology", "fields": {"wire_id": "导线 id", "x": "结点 x", "y": "结点 y"},
+                        "note": "在导线内部插入显式结点并拆成两段"},
+        "connect_pins": {"class": "topology", "fields": {
+            "from": "{device,pin}", "to": "{device,pin}", "waypoints": "可选折点"},
+            "example": '{"op":"connect_pins","from":{"device":"V1","pin":"p"},"to":{"device":"R1","pin":"1"}}'},
+        "add_label": {"class": "topology", "fields": {"text": "网名", "x": "坐标", "y": "坐标"}},
+        "update_label": {"class": "topology", "fields": {"label_id": "标签 id", "text": "新名"}},
+        "delete_label": {"class": "topology", "fields": {"label_id": "标签 id"}},
+        "delete_selection": {"class": "topology", "fields": {
+            "device_ids": "[]", "wire_ids": "[]", "label_ids": "[]",
+            "bundle_ids": "[]", "probe_ids": "[]", "array_ids": "[]"}},
+        "set_param_batch": {"class": "param", "fields": {"items": "[{device,params}]"},
+                            "example": '{"op":"set_param_batch","items":[{"device":"MN","params":{"w":"4u"}}]}'},
+        "set_sim": {"class": "meta", "fields": {
+            "analysis": "op|tran|ac|dc|noise|xf", "tran_step": "如 10p", "tran_stop": "如 4n",
+            "ac_fstart": "如 1k", "ac_fstop": "如 100Meg", "ac_dec": "每十倍频点数",
+            "dc_source": "如 V1", "dc_start": "如 0", "dc_stop": "如 1.2", "dc_step": "如 0.01",
+            "noise_output": "如 v(out)", "noise_input": "如 V1", "noise_points": "1",
+            "xf_output": "如 v(out)", "xf_input": "如 V1",
+            "pz_output_p": "PZ 正输出节点", "pz_output_n": "PZ 负输出节点",
+            "corner": "tt|ff|ss", "temperature": "摄氏度",
+            "measures": "可选，自定义 .meas 语句数组",
+            "extra_control": "可选，附加 ngspice 控制命令数组",
+            "extra_analyses": "可选，追加分析行数组，如 [\"tran 1p 2n\"]"},
+            "example": '{"op":"set_sim","analysis":"tran","tran_step":"2p","tran_stop":"4n",'
+                       '"measures":["meas tran tdr TRIG v(in) VAL=0.5 RISE=1 TARG v(out) VAL=0.5 RISE=1"]}'},
+        "set_name": {"class": "meta", "fields": {"name": "工程名"}},
+        "create_array": {"class": "topology", "fields": {
+            "device_id": "基准器件 id", "name": "阵列名", "count": "数量 2…256",
+            "pitch_x": "初始 X 间距", "pitch_y": "初始 Y 间距",
+            "name_pattern": "如 {base}_{i}", "param_exprs": "参数→含 i 的表达式，如 {\"w\":\"(1+i)*1u\"}",
+            "collapsed": "是否折叠显示"},
+            "note": "以基准器件复制 n 个；i 从 0 开始。列进 param_exprs 的参数由规则统一控制，不能单独改成员；未列出的参数改一个全组同步。位置可自由移动。",
+            "example": '{"op":"create_array","device_id":"dev_a","count":8,"pitch_x":120,"param_exprs":{"w":"(1+i)*1u"}}'},
+        "toggle_array": {"class": "meta", "fields": {"array_id": "阵列 id", "collapsed": "可选 bool；省略则切换"}},
+        "update_array": {"class": "topology", "fields": {
+            "array_id": "阵列 id", "name": "新名称",
+            "rule": "{count,pitch_x,pitch_y,name_pattern,param_exprs}"},
+            "note": "改 count 会增删成员；改 param_exprs 会按 i 重算全组参数"},
+        "delete_array": {"class": "meta", "fields": {"array_id": "解除分组，不删除成员"}},
+        "add_bundle": {"class": "meta", "fields": {
+            "name": "线束名", "members": "成员网名数组，如 [\"Q[0]\",\"Q[1]\"]",
+            "points": "线束折点"},
+            "note": "线束只是把 n 根彼此独立的线画成一条粗线，不产生公共节点；成员仍各有自己的网络。"},
+        "update_bundle": {"class": "meta", "fields": {
+            "bundle_id": "线束 id", "name": "新名", "members": "新成员数组", "points": "新折点"}},
+        "delete_bundle": {"class": "meta", "fields": {"bundle_id": "线束 id"}},
+        "add_probe": {"class": "meta", "fields": {
+            "kind": "voltage|current", "label": "显示名",
+            "target": "voltage: {wire_id/net_id,x,y}；current: {device_id,pin,x,y}"},
+            "note": "有探针时仿真只保存探针曲线；没有探针时默认保存全部节点电压"},
+        "update_probe": {"class": "meta", "fields": {"probe_id": "探针 id", "label": "显示名", "color": "颜色"}},
+        "delete_probe": {"class": "meta", "fields": {"probe_id": "探针 id"}},
+        "add_block": {"class": "topology", "fields": {
+            "module": "模块定义（由封装生成）", "name": "实例名，自动加 X 前缀",
+            "layout": "{x,y,rot,mirror}"}, "example": '{"op":"add_block","module":{...},"layout":{"x":500,"y":300}}'},
+        "update_block": {"class": "param", "fields": {
+            "device_id": "模块实例 id", "shapes": "外观图元数组", "pins": "引脚数组"},
+            "note": "改引脚位置时，接在旧位置上的导线端点会自动跟过去"},
+    }
+
+
+def _endpoints(app) -> list[dict[str, Any]]:
+    out = []
+    for r in app.routes:
+        methods = sorted(getattr(r, "methods", []) or [])
+        path = getattr(r, "path", "")
+        if not path.startswith("/api"):
+            continue
+        name = getattr(r, "name", "") or ""
+        doc = (getattr(r, "endpoint", None).__doc__ or "").strip().splitlines()
+        out.append({"method": "/".join(m for m in methods if m not in ("HEAD", "OPTIONS")),
+                    "path": path, "name": name, "summary": doc[0] if doc else ""})
+    out.sort(key=lambda x: (x["path"], x["method"]))
+    return out
+
+
+def _symbol_table() -> list[dict[str, Any]]:
+    rows = []
+    for t, sym in symbols.SYMBOLS.items():
+        rows.append({
+            "type": t,
+            "label": sym.get("label", t),
+            "pins": [p[0] for p in sym["pins"]],
+            "needs_model": bool(sym.get("needs_model")),
+            "params": {k: {"label": v.get("label", k), "default": v.get("default"),
+                           "unit": v.get("unit"), "choices": v.get("choices")}
+                       for k, v in sym.get("params", {}).items()},
+        })
+    return rows
+
+
+def _text(topic: str, registry: LibraryRegistry, app) -> str:
+    if topic == "raw_import":
+        return (
+            "POST /api/import/netlist {path, base_version:0, dry_run:true, project_name?}。"
+            "该入口只在完整解析成功后建立独立工程；不修改源文件，不覆盖同名工程，不改当前活动工程。\n"
+            "dry_run 返回源文件 SHA-256、行数、include 哈希、顶层器件、递归 X 展开数和 K 互感数。"
+            "语法不支持时返回 422 diagnostics，每项包含 file/line/statement/message；不会静默跳过。\n"
+            "提交时通过数据层 import_raw_spice 操作和 Store.commit 创建 v1 快照；base_version 必须为 0。\n"
+            "原始 deck 全文与 SHA-256 保存在 CircuitDoc，GET /api/netlist 原样返回。已导入原始工程锁定编辑，避免网表与可视化拓扑分叉。"
+        )
+    if topic == "files":
+        return (
+            "每个工程是一个独立目录（projects/<id>/）：\n"
+            "- project.json   工程元信息、版本、权限策略\n"
+            "- circuit.json   权威电路文档（器件/导线/标签/阵列/线束/探针）\n"
+            "- netlist.cir    由 circuit.json 生成的 SPICE 网表（不要手改，会被覆盖）\n"
+            "- sim.json       仿真操作文件，格式 ic_plato.sim/1，可用 PUT /api/sim/setup 或直接写文件\n"
+            "- results/<run_id>.csv  某次仿真的数据点（首列 scale，之后每个观测一列；复数另加 _phase 列）\n"
+            "- runs/<run_id>/ 不可变快照（input.cir、run.log、result.json）\n"
+            "- history.jsonl / revisions/ 版本历史；project.log 人类可读操作日志\n"
+            "GET /api/project/files 列出当前工程文件；GET /api/results 列 CSV；POST /api/results/import 加载 CSV。"
+        )
+    if topic == "presence":
+        return (
+            "进入接口后先给自己起名字并保持在线：\n"
+            "  POST /api/ai/hello {\"name\":\"你的名字\",\"note\":\"正在做什么\"}\n"
+            "每个阶段用人类语言汇报，不要贴命令行：\n"
+            "  POST /api/ai/progress {\"name\":\"你的名字\",\"text\":\"正在把 TX 输出级封装成模块\",\"kind\":\"running\"}\n"
+            "界面会显示在线 AI 名字和这些句子；成功提交后系统也会自动追加“已修改：…”。\n"
+            "GET /api/ai/presence 可读取在线名单和最近进展。"
+        )
+    if topic == "architecture":
+        return (
+            "大型电路必须先做架构，再展开器件。先按系统职责拆顶层：时钟/数据输入、编码或序列化、驱动/FFE、偏置与电源、输出/负载、监测与测试；再逐层拆成有明确端口的功能模块。\n"
+            "每个模块都要定义职责、输入/输出/电源端口、关键参数、子模块层级和验证方法；命名体现层级与功能，避免把全部晶体管平铺成无边界的一层。\n"
+            "相同器件要用规则阵列批量生成（count + 含 i 的参数表达式），但阵列只是参数管理元数据，不是功能模块或 .subckt。功能层级必须用带明确端口的可复用子电路模块表达；已有模块可以继续封装为父模块。只有接口和层级稳定后再展开或细化晶体管级实现。\n"
+            "密集并行信号（如 Q[0:40]）用线束把多根独立线画成一条粗线，两端用分线器按成员名拆合；线束不产生公共节点，禁止把成员短接成一根。\n"
+            "布局按信号流方向排列：输入/时钟在左，功能级联居中，输出在右，电源/偏置和测试路径分区；以模块边界和端口连线表达架构，不靠大量文字标签堆信息。\n"
+            "实施时分阶段提交：先顶层模块与端口，再逐个模块实现，逐级检查网络、诊断、网表和仿真。每步先重新读取当前 CircuitDoc/version；遇到 409 必须重新 GET 后再设计补丁。不得把简化拓扑冒充原始 deck；完整原始 SPICE 导入工程仍保持只读。"
+        )
+    if topic == "overview":
+        return (
+            "ic_plato 是晶体管级原理图 + ngspice 仿真平台。所有数据只有一份 CircuitDoc：\n"
+            "- devices（器件，含 params/model/layout）、wires（导线折点）、labels（网名）\n"
+            "- arrays（规则阵列：基准器件 + count/pitch + 含 i 的参数表达式）、bundles（线束：视觉归并，成员独立）、probes（仿真探针）\n"
+            "- 连接性由几何推导：导线端点落在引脚/导线上才算连接；T 型连接画结点；内部交叉不连接\n"
+            "- 线束不是总线：粗线不导电，Q[0]…Q[n] 仍是各自独立的网络\n"
+            "- 网表永远由 CircuitDoc 生成，不能直接改网表\n"
+            "- 每次修改都要带 base_version（乐观锁），冲突返回 409\n"
+            "- 仿真绑定不可变快照（电路/模型 sha256/工艺角/温度）\n"
+            "典型流程：读 circuit → 提交 ops → 读 netlist 校验 → simulate → 读 results。"
+        )
+    if topic == "endpoints":
+        rows = _endpoints(app)
+        return "\n".join(f"{r['method']:9s} {r['path']:42s} {r['summary']}".rstrip() for r in rows)
+    if topic == "ops":
+        lines = ["提交格式：POST /api/ai/apply {base_version, ops:[...], author:\"ai\"}",
+                 "整批原子；任一条失败整批不生效，返回 422 并给出 index。", ""]
+        for name, spec in _op_specs().items():
+            lines.append(f"## {name}  [{spec['class']}]")
+            for k, v in spec.get("fields", {}).items():
+                lines.append(f"   - {k}: {v}")
+            if spec.get("note"):
+                lines.append(f"   注意：{spec['note']}")
+            if spec.get("example"):
+                lines.append(f"   例：{spec['example']}")
+            lines.append("")
+        return "\n".join(lines)
+    if topic == "schema":
+        lines = ["器件类型（type → 引脚 → 参数）："]
+        for row in _symbol_table():
+            lines.append(f"## {row['type']}  {row['label']}  引脚={row['pins']}"
+                         + ("  需要模型" if row["needs_model"] else ""))
+            for k, v in row["params"].items():
+                ch = f" 可选值={v['choices']}" if v.get("choices") else ""
+                lines.append(f"   - {k} ({v['label']}) 默认 {v['default']} {v.get('unit') or ''}{ch}".rstrip())
+        lines.append("\n可用模型（库/模型名/类型）：")
+        for lib in registry.libs.values():
+            for m in lib.models:
+                name = m.get("name") if isinstance(m, dict) else getattr(m, "name", "?")
+                kind = m.get("type") if isinstance(m, dict) else getattr(m, "type", "?")
+                lines.append(f"   {lib.id} / {name} ({kind})")
+        lines.append("\nMOS 引脚固定为 D G S B，网表顺序也是 D G S B。")
+        return "\n".join(lines)
+    if topic == "sim":
+        st = SimSettings()
+        lines = ["分析类型：op | tran | ac | dc | noise | xf | pz",
+                 "设置字段（可用 set_sim 修改）："]
+        for f, v in st.model_dump().items():
+            lines.append(f"   - {f}: 默认 {v!r}")
+        lines += ["", "自定义仿真内容：",
+                  "   measures       : ngspice .meas 语句数组，结果会解析进 results.measures",
+                  "   extra_control  : 追加到 .control 的命令数组，例如 ['meas tran vmax MAX v(out)']",
+                  "   两者都会写进该次运行的快照，可追溯。",
+                  "   extra_analyses : 追加分析行数组，例如 ['tran 1p 2n']",
+                  "", "探针：doc.probes 非空时只保存探针曲线；点导线=节点电压，点器件引脚=支路电流。",
+                  "仿真设置可存入工程根目录 sim.json（格式 ic_plato.sim/1），GET/PUT /api/sim/setup 读写。",
+                  "", "POST /api/ai/simulate {analysis, settings, base_version, timeout_s}，settings 里可覆盖上述字段。",
+                  "   timeout_s: 请求顶层可选字段，墙钟执行超时秒数；默认 300，范围 0 < timeout_s <= 3600。",
+                  "   超时值记录为 snapshot.execution_timeout_s，不修改电路或瞬态停止时间。"]
+        return "\n".join(lines)
+    if topic == "results":
+        return (
+            "GET /api/ai/results/{run_id}\n"
+            "{\n"
+            '  "analysis": "tran", "mode": "real|complex|op",\n'
+            '  "scale": [时间或频率...],\n'
+            '  "series": [{"expr":"v(out)","label":"V(OUT)","kind":"voltage|current",\n'
+            '              "net_id"|"device_id", "complex":false, "values":[...]}],\n'
+            '  "op": {"nodes": {net_id: {"name","v"}}, "devices": {dev_id: {"name","i","vgs","vds","vth","gm"}}},\n'
+            '  "measures": {"名字": {"value": 数字或 "failed"}},\n'
+            '  "doc_version": 3, "electrical_hash": "...", "is_current": true\n'
+            "}\n"
+            "is_current=false 表示电路已改动，这份结果不再代表当前电路。"
+        )
+    if topic == "postproc":
+        return (
+            "POST /api/ai/process  {run_id, expr, kind, params}\n"
+            "kind:\n"
+            "   eye      — 眼图折叠：params {period, offset=0, count=200}\n"
+            "              返回 {traces:[[[t,y],...]], period, crossings}\n"
+            "   fft      — 频谱：params {window=\"hann\", nfft=\"auto\"}\n"
+            "              返回 {freq:[], mag_db:[], thd}\n"
+            "   stats    — 统计/测量：返回 {min,max,mean,rms,pp,rise,fall,delay,overshoot}\n"
+            "   hist     — 直方图：params {bins=40}\n"
+            "expr 用 results.series[].expr（如 v(out)）。数据量大会自动降采样。"
+        )
+    if topic == "policy":
+        return (
+            "GET/PUT /api/policy {param, topology, meta} = auto|review\n"
+            "author=\"ai\" 的对应类别操作在 review 模式下不落盘，返回 pending_review。\n"
+            "GET /api/reviews / POST /api/reviews/{id} {approve:true|false}\n"
+            "人工通过时会按当前版本重新校验，避免覆盖别人的改动。"
+        )
+    if topic == "errors":
+        return (
+            "409 version_conflict : base_version 过期，重新读 circuit 再提交\n"
+            "422 op_failed        : 某个操作非法（含 index/op 字段）\n"
+            "422 netlist_invalid  : 悬空引脚/短路/缺模型等，拒绝仿真\n"
+            "422 import_unsupported: 导入了不支持的 SPICE 语法\n"
+            "404                  : 工程/运行/结果不存在\n"
+            "排查：GET /api/ai/query?kind=diagnostics 看结构化诊断。"
+        )
+    if topic == "flow":
+        return (
+            "1) GET  /api/ai/help                 先看目录（本接口）\n"
+            "2) GET  /api/ai/circuit?include_view=true   拿电路 + 网络 + 诊断 + 版本\n"
+            "3) POST /api/ai/apply {base_version, ops, author:\"ai\"}\n"
+            "4) GET  /api/netlist                 确认网表（有 errors 就别仿真）\n"
+            "5) POST /api/ai/simulate {analysis, settings}\n"
+            "6) GET  /api/sim/{run_id}            轮询到 done/failed\n"
+            "7) GET  /api/ai/results/{run_id}     读波形/工作点/measures\n"
+            "8) POST /api/ai/process              眼图/FFT/统计\n\n"
+            "Python 客户端见 examples/ai_client.py（可直接运行）。"
+        )
+    if topic == "changelog":
+        return (
+            f"当前接口版本 {VERSION}\n"
+            "1.4 移动器件时导线自动跟随（旋转/镜像引脚互换时不跟随）；"
+            "新增 postproc（眼图/FFT/统计）；set_sim 支持 measures/extra_control；新增 help\n"
+            "1.3 模块封装（add_block/update_block）+ AI 双图审阅\n"
+            "1.2 锁存器导入、AC 分析、桌面版\n"
+            "1.1 OP/瞬态、变更历史与撤销"
+        )
+    return f"未知 topic：{topic}。可用：{', '.join(n for n, _ in SECTIONS)}"
+
+
+def index(registry: LibraryRegistry, app) -> dict[str, Any]:
+    return {
+        "version": VERSION,
+        "hint": "先 GET /api/ai/help 看目录；大型电路开始前必须读取 topic=architecture，按功能模块分层设计；再按需读取 topic=xxx。",
+        "topics": [{"name": n, "summary": s} for n, s in SECTIONS],
+        "quick": {
+            "circuit": "GET /api/ai/circuit?include_view=true",
+            "apply": "POST /api/ai/apply",
+            "simulate": "POST /api/ai/simulate",
+            "results": "GET /api/ai/results/{run_id}",
+            "process": "POST /api/ai/process",
+        },
+    }
+
+
+def topic(name: str, registry: LibraryRegistry, app) -> dict[str, Any]:
+    if name == "endpoints":
+        return {"topic": name, "items": _endpoints(app)}
+    return {"topic": name, "text": _text(name, registry, app)}
+
+
+def search(q: str, registry: LibraryRegistry, app) -> dict[str, Any]:
+    q = q.lower().strip()
+    hits = []
+    for name, _summary in SECTIONS:
+        txt = _text(name, registry, app)
+        if q and q in txt.lower():
+            idx = txt.lower().find(q)
+            hits.append({"topic": name, "snippet": txt[max(0, idx - 60): idx + 120].replace("\n", " ")})
+    return {"query": q, "hits": hits}
+
+
+def entry(base: str = "http://127.0.0.1:8017") -> dict[str, Any]:
+    """给"另一个 AI"的接入说明：复制这段文字过去即可，它自己会按 help 分级取细节。"""
+    base = base.rstrip("/")
+    tpl = """你现在接入了 ic_plato —— 一个本机运行的晶体管级原理图与 SPICE 仿真平台。
+接口地址：__BASE__
+
+【先自检，再干活】
+  GET __BASE__/api/health
+返回 {"ok": true} 就说明通了。如果这里是"连接被拒绝"：
+  1) 让操作者在桌面版右侧「AI」页确认按钮显示「关闭 AI 接口」（即接口在运行）；
+     点「自检」可以看到 health / help / circuit 三项的真实状态码。
+  2) 127.0.0.1 只对"同一台电脑上的进程"有效。如果你跑在云端或另一台机器，
+     这个地址是你自己的本机，不是他的；需要他开启局域网监听（ICPLATO_HOST=0.0.0.0），
+     再用他界面里显示的"局域网"地址。
+  3) 端口默认 8017，可用 ICPLATO_PORT 改；被占用时界面会直接报"端口已被占用"。
+
+【第一步】取接口目录（不要让我贴文档）：
+  GET __BASE__/api/ai/help
+它返回主题列表（overview / endpoints / ops / schema / sim / results / postproc /
+policy / errors / flow / files / presence / architecture），内容是从运行中的代码现场生成。
+
+【先报到】
+  POST __BASE__/api/ai/hello {"name":"你的名字","note":"正在做什么"}
+  之后每完成/开始一步，用人类语言写一句：
+  POST __BASE__/api/ai/progress {"name":"你的名字","text":"正在把 TX 输出级封装成模块"}
+  界面只显示名字和这些句子，不会显示命令行；不要贴状态码。
+
+【架构先行】
+  开始大型电路前，先 GET __BASE__/api/ai/help?topic=architecture。
+  先给出顶层功能分解、信号流和端口，再逐层封装模块；重复单元用阵列/参数化模块管理。
+  必须分阶段实现并逐级校验，不要把一坨平铺晶体管当作完成的架构。
+
+【按需取细节】
+  GET __BASE__/api/ai/help?topic=architecture  大型电路分层设计约束
+  GET __BASE__/api/ai/help?topic=ops        提交操作的全部字段
+  GET __BASE__/api/ai/help?topic=schema     器件类型/参数/引脚/模型
+  GET __BASE__/api/ai/help?topic=sim        分析类型、探针、.meas、extra_control
+  GET __BASE__/api/ai/help?topic=files      工程目录、netlist.cir、sim.json、CSV 结果
+  GET __BASE__/api/ai/help?q=eye            关键词搜索（命中会返回所在主题片段）
+
+【常用调用】
+  GET  __BASE__/api/ai/circuit?include_view=true   当前电路 + 连接性 + 版本号
+  POST __BASE__/api/ai/apply                       ops 列表 + base_version + note
+  POST __BASE__/api/ai/simulate                    analysis + settings（瞬态步长/终止、工艺角等）
+  GET  __BASE__/api/ai/results/RUN_ID              波形 / 工作点 / .meas
+  POST __BASE__/api/ai/process                     run_id + expr + kind=eye|fft|stats|hist
+  GET  __BASE__/api/ai/diff?from_version=N         两个版本之间的差异
+具体请求体字段以 help?topic=ops / topic=sim 为准。
+
+【大型电路架构规则】
+- 先定义系统级功能树、模块职责、接口与层级，再逐层实现；禁止直接把所有晶体管无分组地平铺到顶层。
+- 同类重复器件用规则阵列批量生成（count + 含 i 的参数表达式），但阵列仅同步参数，不是功能模块；功能层级必须封装为带端口的 .subckt，可将子模块继续封装为父模块。
+- 密集并行信号用线束（wire bundle）画成一条粗线；线束成员仍是彼此独立的网络，禁止把 Q[0]…Q[n] 短接成一根。
+- 每个阶段先检查架构边界和端口，再查诊断、网表和仿真；一次只完成一层/一个模块，避免一批操作不可审查。
+- 拓扑稳定后再做细节布局；标签保持必要且有语义，使用模块名和网络名表达信息，不靠器件标签密度表达层次。
+
+【规则】
+- 所有修改都必须走 /api/ai/apply，带 base_version 做乐观锁；返回 409 表示版本已过期，
+  重新 GET /api/ai/circuit 取新版本再提交，不要重试同一个 base_version。
+- 拓扑改动可能进入人工审阅（返回 status=pending_review），这不是连接失败；
+  等操作者在「AI」页通过后即可。
+- 仿真结果绑定电路哈希；改过电路后旧结果标记 is_current=false，不能当新结果用。
+- 每次请求和状态码都会记录在 logs/ai_requests.log，出问题可以让操作者贴这几行。"""
+    prompt = tpl.replace("__BASE__", base)
+    return {
+        "base": base,
+        "help": f"{base}/api/ai/help",
+        "topics": [n for n, _ in SECTIONS],
+        "prompt": prompt,
+        "note": "把 prompt 整段复制给任意 AI 即可；它自己会用 help 逐级取细节。",
+    }

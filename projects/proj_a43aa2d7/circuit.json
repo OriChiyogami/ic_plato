@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "name": "04_rc_ac",
+  "devices": [
+    {
+      "id": "dev_db236c3a4e",
+      "type": "V",
+      "name": "V1",
+      "params": {
+        "waveform": "dc",
+        "dc": "0",
+        "ac": "1"
+      },
+      "model": null,
+      "layout": {
+        "x": 160.0,
+        "y": 300.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_abee679da1",
+      "type": "R",
+      "name": "R1",
+      "params": {
+        "r": "1k"
+      },
+      "model": null,
+      "layout": {
+        "x": 360.0,
+        "y": 180.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_7acd5e6b1f",
+      "type": "C",
+      "name": "C1",
+      "params": {
+        "c": "1n"
+      },
+      "model": null,
+      "layout": {
+        "x": 560.0,
+        "y": 300.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_440cad39d5",
+      "type": "GND",
+      "name": "GND1",
+      "params": {},
+      "model": null,
+      "layout": {
+        "x": 360.0,
+        "y": 420.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    }
+  ],
+  "wires": [
+    {
+      "id": "wire_30da1b3e94",
+      "points": [
+        [
+          160.0,
+          270.0
+        ],
+        [
+          160.0,
+          190.0
+        ],
+        [
+          360.0,
+          190.0
+        ],
+        [
+          360.0,
+          150.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_550e03903c",
+      "points": [
+        [
+          360.0,
+          210.0
+        ],
+        [
+          360.0,
+          230.0
+        ],
+        [
+          560.0,
+          230.0
+        ],
+        [
+          560.0,
+          270.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_9d72a9bf6c",
+      "points": [
+        [
+          560.0,
+          330.0
+        ],
+        [
+          560.0,
+          350.0
+        ],
+        [
+          360.0,
+          350.0
+        ],
+        [
+          360.0,
+          420.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_385c4e65a4",
+      "points": [
+        [
+          160.0,
+          330.0
+        ],
+        [
+          160.0,
+          380.0
+        ],
+        [
+          360.0,
+          380.0
+        ]
+      ],
+      "width": 2.0
+    }
+  ],
+  "labels": [
+    {
+      "id": "lbl_a01d927076",
+      "text": "OUT",
+      "x": 360.0,
+      "y": 210.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_a3f57143ba",
+      "text": "IN",
+      "x": 160.0,
+      "y": 270.0,
+      "rot": 0
+    }
+  ],
+  "notes": "",
+  "sim": {
+    "analysis": "ac",
+    "tran_step": "1p",
+    "tran_stop": "2n",
+    "tran_start": "0",
+    "ac_dec": 20,
+    "ac_fstart": "1k",
+    "ac_fstop": "100Meg",
+    "temperature": 27.0,
+    "corner": "tt",
+    "extra_options": "reltol=1e-5 abstol=1e-12 vntol=1e-7",
+    "measures": [],
+    "extra_control": []
+  }
+}

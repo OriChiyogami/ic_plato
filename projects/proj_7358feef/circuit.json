@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "name": "untitled",
+  "devices": [],
+  "wires": [],
+  "labels": [],
+  "notes": "",
+  "sim": {
+    "analysis": "tran",
+    "tran_step": "1p",
+    "tran_stop": "2n",
+    "tran_start": "0",
+    "ac_dec": 10,
+    "ac_fstart": "1",
+    "ac_fstop": "10G",
+    "temperature": 27.0,
+    "corner": null,
+    "extra_options": "reltol=1e-5 abstol=1e-12 vntol=1e-7",
+    "measures": [],
+    "extra_control": []
+  }
+}

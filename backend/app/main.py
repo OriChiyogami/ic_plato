@@ -1,0 +1,1007 @@
+"""FastAPI 服务：人类界面与 AI 接口共用同一套数据层与操作层。
+
+启动：uvicorn app.main:app --port 8017（见 README）
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import sys
+import time
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from .connectivity import build_view
+from .library import NATURE_LABEL, LibraryRegistry
+from .model import CircuitDoc, SimSettings
+from .netlist import build_deck
+from .ops import OpError, apply_ops
+from .sim import SimManager
+from .store import Store, diff_docs
+from .symbols import symbols_payload
+
+# 允许被桌面版/打包后的 exe 指定数据目录（默认是仓库根目录）
+ROOT = Path(os.environ.get("ICPLATO_HOME") or Path(__file__).resolve().parents[2])
+PROJECTS_DIR = ROOT / "projects"
+LIB_DIR = ROOT / "libraries"
+FRONTEND_DIST = ROOT / "frontend" / "dist"
+
+app = FastAPI(title="ic_plato — schematic + ngspice platform", version="0.1.0")
+
+# AI 客户端可能来自浏览器页面（不同源），给 /api/* 放开 CORS；不带 Cookie。
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"], allow_credentials=False,
+    allow_methods=["*"], allow_headers=["*"],
+)
+
+# ---------------------------------------------------------------------------
+# AI 访问日志：出问题（403/409/连接不通）时能直接看到请求和状态码
+# ---------------------------------------------------------------------------
+LOG_DIR = ROOT / "logs"
+AI_LOG = LOG_DIR / "ai_requests.log"
+
+
+# ---------------------------------------------------------------------------
+# AI 在线名单与人类语言进展（界面只显示这些，不显示命令行/状态码）
+# ---------------------------------------------------------------------------
+AI_PRESENCE: dict[str, dict[str, Any]] = {}
+AI_FEED: list[dict[str, Any]] = []
+
+
+def _ai_name(name: str) -> str:
+    text = str(name or "").strip()
+    return text[:40] or "未命名 AI"
+
+
+def _ai_touch(name: str, note: str = "") -> dict[str, Any]:
+    key = _ai_name(name)
+    item = AI_PRESENCE.setdefault(key, {"name": key, "first_seen": time.time()})
+    item["last_seen"] = time.time()
+    if note:
+        item["note"] = note[:200]
+    return item
+
+
+def _ai_say(name: str, text: str, kind: str = "info") -> dict[str, Any]:
+    item = _ai_touch(name)
+    entry = {
+        "name": item["name"],
+        "text": str(text or "").strip()[:500],
+        "kind": kind,
+        "ts": time.strftime("%H:%M:%S"),
+        "epoch": time.time(),
+    }
+    if entry["text"]:
+        AI_FEED.append(entry)
+        del AI_FEED[:-200]
+    return entry
+
+
+def _log_line(line: str) -> None:
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        if AI_LOG.exists() and AI_LOG.stat().st_size > 512 * 1024:
+            AI_LOG.write_text("", encoding="utf-8")
+        with AI_LOG.open("a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass
+
+
+@app.middleware("http")
+async def _log_ai(request, call_next):
+    import time as _t
+
+    path = request.url.path
+    if not path.startswith("/api/ai"):
+        return await call_next(request)
+    t0 = _t.perf_counter()
+    try:
+        resp = await call_next(request)
+    except Exception as e:  # noqa: BLE001
+        _log_line(f"{_t.strftime('%H:%M:%S')} {request.client.host if request.client else '-'} "
+                  f"{request.method} {path} -> EXC {type(e).__name__}: {e}")
+        raise
+    ms = (_t.perf_counter() - t0) * 1000
+    q = ("?" + request.url.query) if request.url.query else ""
+    _log_line(f"{_t.strftime('%H:%M:%S')} {request.client.host if request.client else '-'} "
+              f"{request.method} {path}{q} -> {resp.status_code} {ms:.0f}ms")
+    return resp
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"], allow_credentials=True,
+    allow_methods=["*"], allow_headers=["*"],
+)
+
+store = Store(PROJECTS_DIR)
+registry = LibraryRegistry(LIB_DIR)
+sim = SimManager(store, registry)
+
+
+def _open_latest() -> None:
+    """服务启动时自动打开最近的工程，避免空白/报错。"""
+    if store.active is not None:
+        return
+    items = store.list()
+    if items:
+        store.open(items[0]["id"])
+    else:
+        store.create("untitled")
+
+
+_open_latest()
+
+
+# ---------------------------------------------------------------------------
+# 工具
+# ---------------------------------------------------------------------------
+
+def _project_payload() -> dict[str, Any]:
+    proj = store.require()
+    view = build_view(proj.doc)
+    return {
+        "project": {
+            "id": proj.id, "name": proj.name, "version": proj.version,
+            "path": str(proj.path), "created": proj.created, "modified": proj.modified,
+            "policy": proj.policy,
+        },
+        "doc": json.loads(proj.doc.model_dump_json()),
+        "view": json.loads(view.model_dump_json()),
+        "electrical_hash": proj.doc.electrical_hash(),
+        "runs": sim.list_runs(proj),
+        "pending_reviews": [
+            {"id": k, "summary": v["summary"], "ops": v["ops"],
+             "created": v["created"], "author": v["author"]}
+            for k, v in proj.pending_reviews.items()
+        ],
+    }
+
+
+def _bad(msg: str, code: int = 400, extra: dict[str, Any] | None = None) -> HTTPException:
+    detail = {"message": msg}
+    if extra:
+        detail.update(extra)
+    return HTTPException(status_code=code, detail=detail)
+
+
+# ---------------------------------------------------------------------------
+# 环境 / 符号 / 库
+# ---------------------------------------------------------------------------
+
+@app.get("/api/health")
+def health() -> dict[str, Any]:
+    st = sim.status()
+    return {
+        "ok": True,
+        "python": sys.version.split()[0],
+        "ngspice": st,
+        "projects_dir": str(PROJECTS_DIR),
+        "libraries": [
+            {"id": l.id, "name": l.name, "kind": l.kind, "nature": l.nature,
+             "nature_label": NATURE_LABEL.get(l.nature, l.nature),
+             "models": [m["name"] for m in l.models],
+             "subckts": [s["name"] for s in l.subckts]}
+            for l in registry.libs.values()
+        ],
+    }
+
+
+@app.get("/api/symbols")
+def symbols() -> dict[str, Any]:
+    return symbols_payload()
+
+
+@app.get("/api/libraries")
+def libraries() -> dict[str, Any]:
+    out = []
+    for lib in registry.libs.values():
+        desc = registry.read_descriptor(lib.id)
+        out.append({
+            **lib.to_dict(),
+            "nature_label": NATURE_LABEL.get(lib.nature, lib.nature),
+            "descriptor": desc,
+            "corners": [c.get("name") for c in desc.get("corners", [])],
+        })
+    return {"libraries": out}
+
+
+class RegisterLib(BaseModel):
+    path: str
+    nature: Literal["predictive_model", "equivalent_model", "foundry_pdk",
+                    "user_model", "unknown"] = "unknown"
+    name: str | None = None
+    nature_note: str = ""
+    source_note: str = ""
+
+
+@app.post("/api/libraries")
+def register_library(body: RegisterLib) -> dict[str, Any]:
+    try:
+        lib = registry.register(body.path, nature=body.nature, name=body.name,
+                                nature_note=body.nature_note, source_note=body.source_note)
+    except Exception as e:  # noqa: BLE001
+        raise _bad(str(e)) from None
+    return {"library": lib.to_dict(), "descriptor": registry.read_descriptor(lib.id)}
+
+
+@app.put("/api/libraries/{lib_id}/descriptor")
+def put_descriptor(lib_id: str, desc: dict[str, Any]) -> dict[str, Any]:
+    if lib_id not in registry.libs:
+        raise _bad(f"库 {lib_id} 未注册", 404)
+    registry.write_descriptor(lib_id, desc)
+    return {"descriptor": registry.read_descriptor(lib_id)}
+
+
+# ---------------------------------------------------------------------------
+# 工程
+# ---------------------------------------------------------------------------
+
+@app.get("/api/projects")
+def list_projects() -> dict[str, Any]:
+    return {"projects": store.list()}
+
+
+class NewProject(BaseModel):
+    name: str = "untitled"
+
+
+@app.post("/api/projects")
+def create_project(body: NewProject) -> dict[str, Any]:
+    store.create(body.name or "untitled")
+    return _project_payload()
+
+
+@app.post("/api/projects/{pid}/open")
+def open_project(pid: str) -> dict[str, Any]:
+    try:
+        store.open(pid)
+    except FileNotFoundError:
+        raise _bad(f"工程 {pid} 不存在", 404) from None
+    return _project_payload()
+
+
+@app.get("/api/project")
+def get_project() -> dict[str, Any]:
+    return _project_payload()
+
+
+class SaveProject(BaseModel):
+    name: str | None = None
+
+
+@app.post("/api/project/save")
+def save_project(body: SaveProject) -> dict[str, Any]:
+    proj = store.require()
+    if body.name:
+        proj.name = body.name
+        proj.doc.name = body.name
+    proj.save_doc()
+    return {"saved": True, "version": proj.version, "path": str(proj.circuit_file)}
+
+
+# ---------------------------------------------------------------------------
+# 电路修改（人类界面与 AI 共用）
+# ---------------------------------------------------------------------------
+
+class ApplyBody(BaseModel):
+    base_version: int
+    ops: list[dict[str, Any]]
+    author: Literal["human", "ai"] = "human"
+    dry_run: bool = False
+    strict: bool = False
+    note: str = ""
+    ai_name: str = ""
+
+
+@app.post("/api/circuit/apply")
+def circuit_apply(body: ApplyBody) -> dict[str, Any]:
+    proj = store.require()
+    if body.base_version != proj.version:
+        view = build_view(proj.doc)
+        raise _bad(
+            f"版本冲突：请求基于版本 {body.base_version}，当前已是 {proj.version}"
+            "（可能有人/另一个 AI 刚改过）。请重新读取电路后再提交。",
+            409,
+            {"code": "version_conflict", "current_version": proj.version,
+             "current_hash": proj.doc.electrical_hash(),
+             "diagnostics": [d.model_dump() for d in view.diagnostics if d.level == "error"]},
+        )
+
+    try:
+        applied = apply_ops(proj.doc, body.ops, registry, strict=body.strict)
+    except OpError as e:
+        raise _bad(str(e), 422, {"code": "op_failed", "index": e.index,
+                                 "op": e.op}) from None
+
+    view = build_view(applied.doc)
+    diff = diff_docs(proj.doc, applied.doc)
+
+    if body.dry_run:
+        return {"status": "dry_run", "version": proj.version,
+                "diff": diff, "created": applied.created,
+                "diagnostics": [d.model_dump() for d in view.diagnostics],
+                "netlist_errors": _deck_errors(applied.doc)}
+
+    need_review = body.author == "ai" and any(
+        proj.policy.get(c) == "review" for c in applied.classes
+    )
+    if need_review:
+        rid = "rev_" + str(int(time.time() * 1000))
+        proj.pending_reviews[rid] = {
+            "id": rid, "author": body.author, "ops": body.ops,
+            "summary": diff["summary"], "created": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "base_version": body.base_version,
+            "classes": sorted(applied.classes),
+        }
+        if body.author == "ai":
+            _ai_say(body.ai_name or "AI", f"提交了待审阅修改：{diff['summary']}", "review")
+        return {"status": "pending_review", "review_id": rid,
+                "diff": diff, "classes": sorted(applied.classes),
+                "message": "该修改包含需要人工审阅的操作，等待确认后才会生效"}
+
+    summary = body.note or diff["summary"] or "修改电路"
+    store.commit(applied.doc, author=body.author, summary=summary, ops=body.ops)
+    try:
+        deck = build_deck(applied.doc, registry)
+        if deck.text and not deck.errors:
+            proj.write_netlist(deck.text)
+    except Exception:  # noqa: BLE001
+        pass
+    if body.author == "ai":
+        _ai_say(body.ai_name or "AI", f"已修改：{summary}", "done")
+    return {"status": "applied", "version": proj.version,
+            "diff": diff, "created": applied.created,
+            "payload": _project_payload()}
+
+
+def _deck_errors(doc: CircuitDoc) -> list[str]:
+    try:
+        return build_deck(doc, registry).errors
+    except Exception as e:  # noqa: BLE001
+        return [str(e)]
+
+
+@app.get("/api/reviews")
+def list_reviews() -> dict[str, Any]:
+    proj = store.require()
+    return {"reviews": [{"id": k, **v} for k, v in proj.pending_reviews.items()]}
+
+
+class ReviewAction(BaseModel):
+    approve: bool = True
+
+
+@app.post("/api/reviews/{rid}")
+def review(rid: str, body: ReviewAction) -> dict[str, Any]:
+    proj = store.require()
+    r = proj.pending_reviews.get(rid)
+    if not r:
+        raise _bad("审阅请求不存在或已处理", 404)
+    if not body.approve:
+        proj.pending_reviews.pop(rid, None)
+        return {"status": "rejected"}
+    if r["base_version"] != proj.version:
+        proj.pending_reviews.pop(rid, None)
+        raise _bad("电路已被改动，该待审修改已过期，请让 AI 重新提交", 409,
+                   {"code": "version_conflict", "current_version": proj.version})
+    try:
+        applied = apply_ops(proj.doc, r["ops"], registry)
+    except OpError as e:
+        proj.pending_reviews.pop(rid, None)
+        raise _bad(str(e), 422) from None
+    diff = diff_docs(proj.doc, applied.doc)
+    store.commit(applied.doc, author="human", summary=f"审阅通过：{diff['summary']}",
+                 ops=r["ops"])
+    proj.pending_reviews.pop(rid, None)
+    return {"status": "applied", "version": proj.version, "payload": _project_payload()}
+
+
+@app.post("/api/circuit/undo")
+def undo() -> dict[str, Any]:
+    try:
+        store.undo()
+    except ValueError as e:
+        raise _bad(str(e)) from None
+    return _project_payload()
+
+
+@app.post("/api/circuit/redo")
+def redo() -> dict[str, Any]:
+    try:
+        store.redo()
+    except ValueError as e:
+        raise _bad(str(e)) from None
+    return _project_payload()
+
+
+@app.post("/api/circuit/restore/{version}")
+def restore(version: int) -> dict[str, Any]:
+    try:
+        store.restore(version)
+    except FileNotFoundError as e:
+        raise _bad(str(e), 404) from None
+    return _project_payload()
+
+
+@app.get("/api/circuit/history")
+def history() -> dict[str, Any]:
+    proj = store.require()
+    return {"history": [
+        {"version": r.version, "ts": r.ts, "author": r.author,
+         "summary": r.summary, "ops": r.ops, "hash": r.hash}
+        for r in reversed(proj.history)
+    ]}
+
+
+def _doc_at(version: int) -> CircuitDoc:
+    proj = store.require()
+    f = proj.path / "revisions" / f"{version:06d}.json"
+    if not f.exists():
+        raise _bad(f"版本 {version} 的快照不存在", 404)
+    return CircuitDoc.model_validate_json(f.read_text(encoding="utf-8"))
+
+
+@app.get("/api/circuit/diff")
+def circuit_diff(from_version: int = Query(...), to_version: int | None = None) -> dict[str, Any]:
+    proj = store.require()
+    a = _doc_at(from_version)
+    b = proj.doc if to_version is None else _doc_at(to_version)
+    d = diff_docs(a, b)
+    d["from_version"] = from_version
+    d["to_version"] = proj.version if to_version is None else to_version
+    return d
+
+
+# ---------------------------------------------------------------------------
+# 网表 / 仿真
+# ---------------------------------------------------------------------------
+
+@app.get("/api/netlist")
+def netlist(corner: str | None = None, analysis: str | None = None) -> dict[str, Any]:
+    proj = store.require()
+    st = proj.doc.sim.model_copy(deep=True)
+    if corner:
+        st.corner = corner
+    if analysis in ("op", "tran", "ac", "dc", "noise", "xf"):
+        st.analysis = analysis  # type: ignore[assignment]
+    deck = build_deck(proj.doc, registry, st)
+    if deck.valid:
+        proj.write_netlist(deck.text)
+    return {"text": deck.text, "body": deck.body, "errors": deck.errors,
+            "warnings": deck.warnings, "vectors": deck.vectors,
+            "valid": deck.valid, "corner": st.corner,
+            "files": {"netlist": str(proj.netlist_file), "sim": str(proj.sim_file)}}
+
+
+# ---------------------------------------------------------------------------
+# 工程文件 / 仿真操作文件 / CSV 结果
+# ---------------------------------------------------------------------------
+
+class SimSetupBody(BaseModel):
+    settings: dict[str, Any]
+    author: Literal["human", "ai"] = "human"
+    ai_name: str = ""
+    note: str = "保存仿真设置"
+
+
+@app.get("/api/sim/setup")
+def get_sim_setup() -> dict[str, Any]:
+    proj = store.require()
+    return {"format": "ic_plato.sim/1", "path": str(proj.sim_file),
+            "settings": proj.doc.sim.model_dump(mode="json"),
+            "probes": [p.model_dump(mode="json") for p in proj.doc.probes],
+            "exists": proj.sim_file.exists()}
+
+
+@app.put("/api/sim/setup")
+def put_sim_setup(body: SimSetupBody) -> dict[str, Any]:
+    proj = store.require()
+    applied = apply_ops(proj.doc, [{"op": "set_sim", "sim": body.settings}], registry)
+    store.commit(applied.doc, author=body.author, summary=body.note,
+                 ops=[{"op": "set_sim", "sim": body.settings}])
+    if body.author == "ai":
+        _ai_say(body.ai_name or "AI", "已修改仿真设置", "done")
+    return {"ok": True, "version": proj.version,
+            "settings": proj.doc.sim.model_dump(mode="json"),
+            "path": str(proj.sim_file)}
+
+
+@app.get("/api/project/files")
+def project_files() -> dict[str, Any]:
+    proj = store.require()
+    items = []
+    for f in sorted(proj.path.rglob("*")):
+        if not f.is_file():
+            continue
+        rel = f.relative_to(proj.path).as_posix()
+        if rel.startswith("revisions/") or rel.startswith("runs/"):
+            continue
+        items.append({"path": rel, "size": f.stat().st_size,
+                      "modified": f.stat().st_mtime})
+    return {"project": proj.id, "root": str(proj.path), "files": items}
+
+
+@app.get("/api/results")
+def list_results() -> dict[str, Any]:
+    proj = store.require()
+    return {"results": sim.list_results(proj)}
+
+
+@app.get("/api/results/{run_id}/csv")
+def result_csv(run_id: str):
+    proj = store.require()
+    f = proj.results_dir / f"{run_id}.csv"
+    if not f.exists():
+        raise _bad("CSV 结果不存在", 404)
+    return FileResponse(str(f), media_type="text/csv", filename=f"{run_id}.csv")
+
+
+class ImportResultBody(BaseModel):
+    path: str
+
+
+@app.post("/api/results/import")
+def import_result(body: ImportResultBody) -> dict[str, Any]:
+    path = Path(body.path)
+    if not path.exists():
+        raise _bad("结果文件不存在", 404)
+    return {"result": sim.load_csv(path)}
+
+
+class RunBody(BaseModel):
+    analysis: Literal["op", "tran", "ac", "dc", "noise", "xf"] | None = None
+    settings: dict[str, Any] | None = None
+    base_version: int | None = None
+    timeout_s: float = Field(default=300.0, gt=0, le=3600, allow_inf_nan=False)
+    ai_name: str = ""
+
+
+@app.post("/api/sim/run")
+async def sim_run(body: RunBody) -> dict[str, Any]:
+    proj = store.require()
+    if body.base_version is not None and body.base_version != proj.version:
+        raise _bad("电路在请求期间被修改，请刷新后再运行", 409,
+                   {"code": "version_conflict", "current_version": proj.version})
+    st = proj.doc.sim.model_copy(deep=True)
+    if body.analysis:
+        st.analysis = body.analysis  # type: ignore[assignment]
+    for k, v in (body.settings or {}).items():
+        if hasattr(st, k):
+            setattr(st, k, v)
+    try:
+        run_id, run_dir, snapshot = sim.prepare(
+            proj, st, author=("ai" if body.ai_name else "human"),
+            timeout_s=body.timeout_s)
+    except ValueError as e:
+        raise _bad(str(e), 422, {"code": "netlist_invalid"}) from None
+    if body.ai_name:
+        _ai_say(body.ai_name, f"已启动仿真：{st.analysis}", "running")
+
+    asyncio.create_task(sim.execute(run_id, timeout=body.timeout_s))
+    return {"run_id": run_id, "status": "queued", "snapshot": snapshot,
+            "dir": str(run_dir)}
+
+
+@app.get("/api/sim/list")
+def sim_list() -> dict[str, Any]:
+    return {"runs": sim.list_runs(store.require())}
+
+
+@app.get("/api/sim/{run_id}")
+def sim_status(run_id: str) -> dict[str, Any]:
+    info = sim.info(run_id)
+    if not info:
+        raise _bad("运行不存在", 404)
+    return info
+
+
+@app.post("/api/sim/{run_id}/cancel")
+def sim_cancel(run_id: str) -> dict[str, Any]:
+    ok = sim.cancel(run_id)
+    return {"cancelled": ok, "info": sim.info(run_id)}
+
+
+@app.get("/api/sim/{run_id}/result")
+def sim_result(run_id: str) -> dict[str, Any]:
+    r = sim.result(run_id)
+    if not r:
+        raise _bad("结果不存在（仿真可能失败或尚未完成）", 404)
+    return r
+
+
+@app.get("/api/sim/{run_id}/log")
+def sim_log(run_id: str) -> dict[str, Any]:
+    return {"log": sim.log(run_id)}
+
+
+@app.get("/api/sim/{run_id}/netlist")
+def sim_netlist(run_id: str) -> dict[str, Any]:
+    proj = store.require()
+    f = proj.runs_dir / run_id / "input.cir"
+    if not f.exists():
+        raise _bad("网表不存在", 404)
+    return {"text": f.read_text(encoding="utf-8")}
+
+
+# ---------------------------------------------------------------------------
+# 权限策略
+# ---------------------------------------------------------------------------
+
+class PolicyBody(BaseModel):
+    param: Literal["auto", "review"] | None = None
+    topology: Literal["auto", "review"] | None = None
+    meta: Literal["auto", "review"] | None = None
+
+
+@app.get("/api/policy")
+def get_policy() -> dict[str, Any]:
+    return {"policy": store.require().policy}
+
+
+@app.put("/api/policy")
+def put_policy(body: PolicyBody) -> dict[str, Any]:
+    proj = store.require()
+    for k in ("param", "topology", "meta"):
+        v = getattr(body, k)
+        if v:
+            proj.policy[k] = v
+    proj.save_doc()
+    return {"policy": proj.policy}
+
+
+# ---------------------------------------------------------------------------
+# AI 接口（与界面同一套操作层，额外提供查询便捷入口）
+# ---------------------------------------------------------------------------
+
+@app.get("/api/ai/circuit")
+def ai_circuit(include_view: bool = True) -> dict[str, Any]:
+    proj = store.require()
+    payload: dict[str, Any] = {
+        "project": {"id": proj.id, "name": proj.name, "version": proj.version},
+        "doc": json.loads(proj.doc.model_dump_json()),
+        "electrical_hash": proj.doc.electrical_hash(),
+        "policy": proj.policy,
+    }
+    if include_view:
+        view = build_view(proj.doc)
+        payload["view"] = json.loads(view.model_dump_json())
+    return payload
+
+
+@app.get("/api/ai/query")
+def ai_query(kind: Literal["device", "net", "devices", "nets", "diagnostics", "pins"],
+             id: str | None = None, name: str | None = None) -> dict[str, Any]:
+    proj = store.require()
+    view = build_view(proj.doc)
+    if kind == "devices":
+        return {"devices": [
+            {"id": d.id, "name": d.name, "type": d.type, "params": d.params,
+             "model": d.model.model_dump() if d.model else None,
+             "layout": d.layout.model_dump(),
+             "pins": {p: view.pin_net.get(f"{d.id}:{p}") for p in d.pin_positions()}}
+            for d in proj.doc.devices
+        ]}
+    if kind == "nets":
+        return {"nets": [n.model_dump() for n in view.nets]}
+    if kind == "diagnostics":
+        return {"diagnostics": [d.model_dump() for d in view.diagnostics]}
+    if kind == "pins":
+        return {"pins": [
+            {"device": d.name, "device_id": d.id, "pin": p, "x": xy[0], "y": xy[1],
+             "net_id": view.pin_net.get(f"{d.id}:{p}")}
+            for d in proj.doc.devices for p, xy in d.pin_positions().items()
+        ]}
+    if kind == "device":
+        d = proj.doc.device(id) if id else proj.doc.device_by_name(name or "")
+        if not d:
+            raise _bad("器件不存在", 404)
+        return {"device": json.loads(d.model_dump_json()),
+                "pins": {p: view.pin_net.get(f"{d.id}:{p}") for p in d.pin_positions()}}
+    if kind == "net":
+        n = next((x for x in view.nets if x.id == id or x.name == name), None)
+        if not n:
+            raise _bad("网络不存在", 404)
+        return {"net": n.model_dump()}
+    raise _bad("未知查询类型")
+
+
+@app.post("/api/ai/apply")
+def ai_apply(body: ApplyBody) -> dict[str, Any]:
+    body.author = "ai"
+    return circuit_apply(body)
+
+
+class AiHelloBody(BaseModel):
+    name: str
+    note: str = ""
+
+
+class AiProgressBody(BaseModel):
+    name: str = "AI"
+    text: str
+    kind: str = "info"
+
+
+@app.post("/api/ai/hello")
+def ai_hello(body: AiHelloBody) -> dict[str, Any]:
+    """AI 进入接口时给自己起个名字，界面会显示在线名单。"""
+    item = _ai_touch(body.name, body.note)
+    _ai_say(body.name, f"已上线{('：' + body.note) if body.note else ''}", "hello")
+    return {"ok": True, "name": item["name"], "online": _presence_payload()}
+
+
+@app.post("/api/ai/progress")
+def ai_progress(body: AiProgressBody) -> dict[str, Any]:
+    """AI 用人类语言汇报当前步骤；界面只显示这句话，不显示原始命令。"""
+    entry = _ai_say(body.name, body.text, body.kind)
+    return {"ok": True, "entry": entry}
+
+
+@app.get("/api/ai/presence")
+def ai_presence() -> dict[str, Any]:
+    return {"online": _presence_payload(), "feed": AI_FEED[-60:]}
+
+
+def _presence_payload() -> list[dict[str, Any]]:
+    now = time.time()
+    out = []
+    for item in AI_PRESENCE.values():
+        age = now - float(item.get("last_seen", 0))
+        out.append({**item, "age_s": round(age, 1), "online": age < 300})
+    return sorted(out, key=lambda x: x["last_seen"], reverse=True)
+
+
+@app.post("/api/ai/simulate")
+async def ai_simulate(body: RunBody) -> dict[str, Any]:
+    return await sim_run(body)
+
+
+@app.get("/api/ai/results/{run_id}")
+def ai_results(run_id: str) -> dict[str, Any]:
+    return sim_result(run_id)
+
+
+@app.get("/api/ai/diff")
+def ai_diff(from_version: int = Query(...), to_version: int | None = None) -> dict[str, Any]:
+    return circuit_diff(from_version, to_version)
+
+
+@app.get("/api/ai/examples")
+def ai_examples() -> dict[str, Any]:
+    f = ROOT / "docs" / "ai_api_examples.md"
+    return {"markdown": f.read_text(encoding="utf-8") if f.exists() else "",
+            "endpoints": [
+                "GET  /api/ai/circuit",
+                "GET  /api/ai/query?kind=devices|nets|device|net|pins|diagnostics",
+                "POST /api/ai/apply  {base_version, ops, dry_run}",
+                "POST /api/ai/simulate {analysis, settings, base_version}",
+                "GET  /api/ai/results/{run_id}",
+                "GET  /api/ai/diff?from_version=&to_version=",
+            ]}
+
+
+# ---------------------------------------------------------------------------
+# AI 自服务帮助 + 结果后处理
+# ---------------------------------------------------------------------------
+
+@app.get("/api/ai/entry")
+def ai_entry() -> dict[str, Any]:
+    """给别的 AI 的接入说明（可直接复制）。"""
+    from . import help as help_mod
+
+    return help_mod.entry("http://127.0.0.1:8017")
+
+
+@app.get("/api/ai/help")
+def ai_help(topic: str | None = None, q: str | None = None) -> dict[str, Any]:
+    """分级接口说明：不带参数返回目录，topic 取细节，q 做关键词搜索。"""
+    from . import help as help_mod
+
+    if q:
+        return help_mod.search(q, registry, app)
+    if topic:
+        return help_mod.topic(topic, registry, app)
+    return help_mod.index(registry, app)
+
+
+class ProcessBody(BaseModel):
+    run_id: str
+    expr: str
+    kind: str
+    params: dict[str, Any] = {}
+
+
+@app.post("/api/ai/process")
+def ai_process(body: ProcessBody) -> dict[str, Any]:
+    """对某次仿真结果做后处理：眼图 / FFT / 统计 / 直方图。"""
+    from . import postproc
+
+    res = sim.result(body.run_id)
+    if not res:
+        raise _bad("结果不存在（可能仍在运行或已失败）", 404)
+    series = next((s for s in res["series"] if s["expr"].lower() == body.expr.lower()), None)
+    if series is None:
+        raise _bad(f"结果里没有 {body.expr}", 404,
+                   {"available": [s["expr"] for s in res["series"][:20]]})
+    scale, vals = res["scale"], series["values"]
+    from .units import parse_value
+
+    def num(key: str, default: float) -> float:
+        v = p.get(key, default)
+        if isinstance(v, (int, float)):
+            return float(v)
+        try:
+            return float(parse_value(str(v)))
+        except Exception:  # noqa: BLE001
+            return float(default)
+
+    p = body.params or {}
+    try:
+        if body.kind == "eye":
+            data = postproc.eye(scale, vals, num("period", 1e-9),
+                                num("offset", 0.0), int(num("count", 120)))
+        elif body.kind == "fft":
+            data = postproc.fft(scale, vals, str(p.get("window", "hann")))
+        elif body.kind == "stats":
+            data = postproc.stats(scale, vals)
+        elif body.kind == "hist":
+            data = postproc.histogram(vals, int(p.get("bins", 40)))
+        else:
+            raise _bad(f"未知处理类型 {body.kind}（eye/fft/stats/hist）", 422)
+    except ValueError as e:
+        raise _bad(str(e), 422) from None
+    return {"kind": body.kind, "expr": body.expr, "label": series["label"], "data": data}
+
+
+# ---------------------------------------------------------------------------
+# 受限 SPICE .subckt 导入（只在明确支持的语法上工作，不支持就报错）
+# ---------------------------------------------------------------------------
+
+class ImportBody(BaseModel):
+    library_id: str
+    subckt: str
+    base_version: int
+    port_labels: dict[str, str] | None = None
+    dry_run: bool = False
+
+
+class ImportNetlistBody(BaseModel):
+    path: str
+    base_version: int
+    dry_run: bool = False
+    project_name: str | None = None
+
+
+@app.post("/api/import/netlist")
+def import_netlist(body: ImportNetlistBody) -> dict[str, Any]:
+    from .spice_deck import DeckImportError, parse_deck
+
+    if body.base_version != 0:
+        raise _bad("全新原始网表工程的 base_version 必须为 0", 409,
+                   {"code": "version_conflict", "current_version": 0})
+    project_name = body.project_name or f"TX_{Path(body.path).resolve().parent.name}_raw_import"
+    existing = next((p for p in store.list() if p["name"].casefold() == project_name.casefold()), None)
+    if existing:
+        raise _bad(f"工程 {project_name} 已存在；为避免覆盖，请选择新工程名", 409,
+                   {"code": "project_exists", "project_id": existing["id"],
+                    "current_version": existing["version"]})
+
+    try:
+        parsed = parse_deck(body.path, project_name, registry)
+    except DeckImportError as e:
+        raise _bad(str(e), 422, {"code": "import_unsupported", "diagnostics": e.diagnostics}) from None
+    except Exception as e:  # noqa: BLE001
+        raise _bad(f"读取原始网表失败：{type(e).__name__}: {e}", 422,
+                   {"code": "import_failed"}) from None
+
+    if body.dry_run:
+        return {"status": "dry_run", "project_name": project_name,
+                "base_version": body.base_version, "active_project_unchanged": True,
+                "source_path": parsed.source_path,
+                "source_sha256": parsed.source_sha256, "source_lines": parsed.source_lines,
+                "top_level_elements": parsed.top_level_elements,
+                "expanded_elements": parsed.expanded_elements, "subckts": parsed.subckts,
+                "x_instances": parsed.x_instances, "mutual_couplings": parsed.mutual_couplings,
+                "includes": parsed.includes, "devices": len(parsed.doc.devices),
+                "diagnostics": []}
+
+    op = {"op": "import_raw_spice", "doc": parsed.doc.model_dump(mode="json", exclude_none=True)}
+    try:
+        applied = apply_ops(CircuitDoc(name=project_name), [op], registry)
+    except (OpError, ValueError) as e:
+        raise _bad(f"导入操作未能应用：{e}", 422, {"code": "import_apply_failed"}) from None
+
+    target = store.create(project_name)
+    if target.version != body.base_version:
+        raise _bad(f"目标工程当前 v{target.version}，请求基于 v{body.base_version}", 409,
+                   {"code": "version_conflict", "current_version": target.version})
+    diff = diff_docs(target.doc, applied.doc)
+    store.commit(applied.doc, author="human",
+                 summary=f"原样导入 SPICE: {Path(parsed.source_path).name} ({parsed.expanded_elements} 对象)",
+                 ops=[op])
+    view = build_view(target.doc)
+    return {"status": "applied", "version": target.version, "project": {
+                "id": target.id, "name": target.name, "path": str(target.path)},
+            "source_path": parsed.source_path, "source_sha256": parsed.source_sha256,
+            "source_lines": parsed.source_lines, "top_level_elements": parsed.top_level_elements,
+            "expanded_elements": parsed.expanded_elements, "subckts": parsed.subckts,
+            "x_instances": parsed.x_instances, "mutual_couplings": parsed.mutual_couplings,
+            "includes": parsed.includes, "devices": len(target.doc.devices),
+            "diff": diff, "diagnostics": [d.model_dump() for d in view.diagnostics],
+            "payload": _project_payload()}
+
+
+@app.post("/api/import/subckt")
+def import_subckt(body: ImportBody) -> dict[str, Any]:
+    from .spice_import import ImportError_, build_ops, flatten
+
+    proj = store.require()
+    if body.base_version != proj.version:
+        raise _bad(f"版本冲突：请求基于 v{body.base_version}，当前 v{proj.version}", 409,
+                   {"code": "version_conflict", "current_version": proj.version})
+    lib = registry.libs.get(body.library_id)
+    if lib is None:
+        raise _bad(f"库 {body.library_id} 未注册", 404)
+    if lib.kind != "subckt":
+        raise _bad(f"{lib.name} 里没有 .subckt 单元，不能作为导入源", 422)
+
+    try:
+        flat = flatten(registry, lib, body.subckt,
+                       port_map=dict(body.port_labels or {}))
+        ops, warns = build_ops(flat, registry, lib, body.port_labels)
+    except ImportError_ as e:
+        raise _bad(str(e), 422, {"code": "import_unsupported"}) from None
+
+    if body.dry_run:
+        return {"status": "dry_run", "devices": len(flat.devices),
+                "nets": len(flat.nets), "ops": len(ops), "warnings": warns,
+                "notes": flat.notes, "ports": flat.ports}
+
+    try:
+        applied = apply_ops(proj.doc, ops, registry)
+    except OpError as e:
+        raise _bad(f"导入失败：{e}", 422) from None
+
+    view = build_view(applied.doc)
+    diff = diff_docs(proj.doc, applied.doc)
+    store.commit(applied.doc, author="human",
+                 summary=f"导入 {lib.name}/{body.subckt}（{len(flat.devices)} 器件）", ops=ops)
+    return {
+        "status": "applied", "version": proj.version,
+        "devices": len(flat.devices), "nets": len(flat.nets),
+        "warnings": warns, "notes": flat.notes, "ports": flat.ports,
+        "diff": diff, "diagnostics": [d.model_dump() for d in view.diagnostics],
+        "payload": _project_payload(),
+    }
+
+
+# ---------------------------------------------------------------------------
+# 前端静态文件
+# ---------------------------------------------------------------------------
+if FRONTEND_DIST.exists():
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
+
+    @app.get("/favicon.ico")
+    def favicon() -> JSONResponse:
+        return JSONResponse({}, status_code=204)
+
+    @app.get("/")
+    def index() -> FileResponse:
+        return FileResponse(FRONTEND_DIST / "index.html")
+else:
+    @app.get("/")
+    def index_dev() -> JSONResponse:
+        return JSONResponse({
+            "message": "前端尚未构建。开发模式：cd frontend && npm run dev（代理到 8017）",
+            "docs": "/docs",
+        })

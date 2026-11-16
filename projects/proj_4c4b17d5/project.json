@@ -1,0 +1,12 @@
+{
+  "id": "proj_4c4b17d5",
+  "name": "new_circuit",
+  "version": 64,
+  "created": "2026-11-16T16:14:34+08:00",
+  "modified": "2026-11-16T16:18:33+08:00",
+  "policy": {
+    "param": "auto",
+    "topology": "review",
+    "meta": "auto"
+  }
+}

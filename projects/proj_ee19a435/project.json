@@ -1,0 +1,12 @@
+{
+  "id": "proj_ee19a435",
+  "name": "03_cmos_latch",
+  "version": 2,
+  "created": "2026-11-15T22:11:13+08:00",
+  "modified": "2026-11-15T22:11:14+08:00",
+  "policy": {
+    "param": "auto",
+    "topology": "auto",
+    "meta": "auto"
+  }
+}

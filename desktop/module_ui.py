@@ -1,0 +1,356 @@
+"""模块相关界面：封装对话框 + 符号编辑器（直线/圆弧/圆/矩形/引脚）。"""
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
+from PySide6.QtWidgets import (
+    QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QInputDialog,
+    QLabel, QLineEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
+)
+
+from .core import Workspace
+
+INK = QColor("#111827")
+ACCENT = QColor("#2563eb")
+MUTED = QColor("#6b7280")
+
+
+def _pen(color: QColor, w: float = 2.0) -> QPen:
+    p = QPen(color, w)
+    p.setCosmetic(True)
+    p.setCapStyle(Qt.RoundCap)
+    p.setJoinStyle(Qt.RoundJoin)
+    return p
+
+
+def draw_shapes(p: QPainter, shapes: list[dict[str, Any]], color: QColor) -> None:
+    for sh in shapes:
+        k = sh.get("k")
+        if k in ("line", "poly"):
+            p.setPen(_pen(color, float(sh.get("w", 2)) * 0.7))
+            poly = QPolygonF([QPointF(pt[0], pt[1]) for pt in sh["pts"]])
+            if sh.get("fill") not in (None, "none", "#ffffff"):
+                p.setBrush(QColor(sh["fill"]))
+                p.drawPolygon(poly)
+                p.setBrush(Qt.NoBrush)
+            else:
+                p.drawPolyline(poly)
+        elif k == "rect":
+            p.setPen(_pen(color, 1.2))
+            r = QRectF(sh["x"], sh["y"], sh["w"], sh["h"])
+            if sh.get("fill") not in (None, "none"):
+                p.setBrush(QColor(sh["fill"]))
+            p.drawRect(r)
+            p.setBrush(Qt.NoBrush)
+        elif k == "circle":
+            p.setPen(_pen(color, 1.2))
+            if sh.get("fill") not in (None, "none"):
+                p.setBrush(QColor(sh["fill"]))
+            p.drawEllipse(QPointF(sh["cx"], sh["cy"]), sh["r"], sh["r"])
+            p.setBrush(Qt.NoBrush)
+
+
+def _circle_from_3(a, b, c):
+    ax, ay = a
+    bx, by = b
+    cx, cy = c
+    d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+    if abs(d) < 1e-9:
+        return None
+    ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay)
+          + (cx * cx + cy * cy) * (ay - by)) / d
+    uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx)
+          + (cx * cx + cy * cy) * (bx - ax)) / d
+    r = math.hypot(ax - ux, ay - uy)
+    a0 = math.atan2(ay - uy, ax - ux)
+    a1 = math.atan2(by - uy, bx - ux)
+    a2 = math.atan2(cy - uy, cx - ux)
+
+    def norm(t):
+        while t < 0:
+            t += 2 * math.pi
+        return t
+
+    # 判断经过中点的方向
+    span_ccw = norm(a2 - a0)
+    mid_ccw = norm(a1 - a0)
+    if mid_ccw > span_ccw:
+        span_ccw -= 2 * math.pi
+    return (ux, uy, r, a0, span_ccw)
+
+
+class SymbolCanvas(QWidget):
+    """符号绘制区：坐标以中心为原点，1 单位 ≈ 3 像素。"""
+
+    def __init__(self, shapes: list[dict], pins: list[dict], parent=None) -> None:
+        super().__init__(parent)
+        self.shapes = [dict(s) for s in shapes]
+        self.pins = [dict(p) for p in pins]
+        self.tool = "select"
+        self.pending: list[tuple[float, float]] = []
+        self.cursor: QPointF | None = None
+        self.drag_pin: dict | None = None
+        self.scale = 3.0
+        self.setMouseTracking(True)
+        self.setMinimumSize(560, 460)
+        self._font = QFont("Consolas", 8)
+
+    # ---- 坐标 ----
+    def to_screen(self, x: float, y: float) -> QPointF:
+        return QPointF(self.width() / 2 + x * self.scale, self.height() / 2 + y * self.scale)
+
+    def to_world(self, p: QPointF) -> tuple[float, float]:
+        return ((p.x() - self.width() / 2) / self.scale, (p.y() - self.height() / 2) / self.scale)
+
+    # ---- 绘制 ----
+    def paintEvent(self, ev) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        p.fillRect(self.rect(), QColor("#fbfbfd"))
+        # 网格
+        p.setPen(_pen(QColor("#eceff6"), 1))
+        step = 10 * self.scale
+        cx, cy = self.width() / 2, self.height() / 2
+        x = cx % step
+        while x < self.width():
+            p.drawLine(QPointF(x, 0), QPointF(x, self.height()))
+            x += step
+        y = cy % step
+        while y < self.height():
+            p.drawLine(QPointF(0, y), QPointF(self.width(), y))
+            y += step
+        # 原点
+        p.setPen(_pen(QColor("#c7d2fe"), 1))
+        p.drawLine(QPointF(0, cy), QPointF(self.width(), cy))
+        p.drawLine(QPointF(cx, 0), QPointF(cx, self.height()))
+
+        p.save()
+        p.translate(cx, cy)
+        p.scale(self.scale, self.scale)
+        draw_shapes(p, self.shapes, INK)
+        # 预览
+        if self.pending and self.cursor:
+            cur = self.to_world(self.cursor)
+            p.setPen(_pen(QColor("#0ea5e9"), 2))
+            if self.tool == "line":
+                p.drawLine(QPointF(*self.pending[0]), QPointF(*cur))
+            elif self.tool == "rect":
+                a = self.pending[0]
+                p.drawRect(QRectF(min(a[0], cur[0]), min(a[1], cur[1]),
+                                  abs(cur[0] - a[0]), abs(cur[1] - a[1])))
+            elif self.tool == "circle":
+                a = self.pending[0]
+                r = math.hypot(cur[0] - a[0], cur[1] - a[1])
+                p.drawEllipse(QPointF(*a), r, r)
+            elif self.tool == "arc":
+                pts = self.pending + [cur]
+                for i in range(len(pts) - 1):
+                    p.drawLine(QPointF(*pts[i]), QPointF(*pts[i + 1]))
+        p.restore()
+
+        # 引脚
+        p.setFont(self._font)
+        for pin in self.pins:
+            c = self.to_screen(float(pin["x"]), float(pin["y"]))
+            p.setPen(_pen(ACCENT, 2))
+            p.setBrush(QColor("#ffffff"))
+            p.drawEllipse(c, 5, 5)
+            p.setBrush(Qt.NoBrush)
+            side = pin.get("side", "left")
+            dx = -8 if side == "left" else 8 if side == "right" else 0
+            p.setPen(ACCENT)
+            p.drawText(QPointF(c.x() + dx + (-30 if side == "left" else 0),
+                               c.y() + (14 if side in ("left", "right") else -8)),
+                       f"{pin['name']}")
+
+    # ---- 交互 ----
+    def mouseMoveEvent(self, ev) -> None:
+        self.cursor = ev.position()
+        if self.drag_pin is not None:
+            w = self.to_world(ev.position())
+            self.drag_pin["x"] = round(w[0] / 5) * 5
+            self.drag_pin["y"] = round(w[1] / 5) * 5
+            self.drag_pin["side"] = ("left" if self.drag_pin["x"] < 0 else "right")
+        self.update()
+
+    def mousePressEvent(self, ev) -> None:
+        if ev.button() != Qt.LeftButton:
+            return
+        w = self.to_world(ev.position())
+        x, y = round(w[0] / 5) * 5, round(w[1] / 5) * 5
+        if self.tool == "select":
+            for pin in self.pins:
+                if math.hypot(pin["x"] - w[0], pin["y"] - w[1]) < 10:
+                    self.drag_pin = pin
+                    return
+            self.drag_pin = None
+            return
+        if self.tool == "pin":
+            name, ok = QInputDialog.getText(self, "新建引脚", "引脚名：", text=f"P{len(self.pins) + 1}")
+            if ok and name.strip():
+                self.pins.append({"name": name.strip(), "x": x, "y": y,
+                                  "side": "left" if x < 0 else "right"})
+                self.update()
+            return
+        self.pending.append((x, y))
+        need = {"line": 2, "rect": 2, "circle": 2, "arc": 3}.get(self.tool, 2)
+        if len(self.pending) >= need:
+            self._commit()
+        self.update()
+
+    def mouseReleaseEvent(self, ev) -> None:
+        self.drag_pin = None
+
+    def _commit(self) -> None:
+        t = self.tool
+        pts = self.pending
+        if t == "line":
+            self.shapes.append({"k": "line", "pts": [list(pts[0]), list(pts[1])], "w": 2})
+        elif t == "rect":
+            x0, y0 = pts[0]
+            x1, y1 = pts[1]
+            self.shapes.append({"k": "rect", "x": min(x0, x1), "y": min(y0, y1),
+                                "w": abs(x1 - x0), "h": abs(y1 - y0),
+                                "fill": "#ffffff", "w_line": 2})
+        elif t == "circle":
+            cx, cy = pts[0]
+            r = math.hypot(pts[1][0] - cx, pts[1][1] - cy)
+            self.shapes.append({"k": "circle", "cx": cx, "cy": cy, "r": round(r, 1),
+                                "fill": "none"})
+        elif t == "arc":
+            info = _circle_from_3(*pts)
+            if info:
+                ux, uy, r, a0, span = info
+                seg = 24
+                poly = [[round(ux + r * math.cos(a0 + span * i / seg), 1),
+                         round(uy + r * math.sin(a0 + span * i / seg), 1)] for i in range(seg + 1)]
+                self.shapes.append({"k": "poly", "pts": poly, "w": 2, "fill": "none"})
+            else:
+                self.shapes.append({"k": "line", "pts": [list(pts[0]), list(pts[2])], "w": 2})
+        self.pending = []
+
+    # ---- 工具 ----
+    def set_tool(self, tool: str) -> None:
+        self.tool = tool
+        self.pending = []
+        self.drag_pin = None
+        self.setCursor(Qt.CrossCursor if tool != "select" else Qt.ArrowCursor)
+        self.update()
+
+    def undo_step(self) -> None:
+        if self.shapes:
+            self.shapes.pop()
+        self.update()
+
+    def clear(self) -> None:
+        self.shapes = []
+        self.update()
+
+
+class SymbolEditor(QDialog):
+    def __init__(self, name: str, shapes: list[dict], pins: list[dict], parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(f"符号编辑器 — {name}")
+        self.resize(980, 640)
+        self.canvas = SymbolCanvas(shapes, pins)
+
+        root = QVBoxLayout(self)
+        head = QLabel(f"<b>{name}</b>　用直线 / 圆弧 / 圆 / 矩形画出器件外观，引脚可直接拖动")
+        head.setStyleSheet("color:#6b7280;")
+        root.addWidget(head)
+
+        row = QHBoxLayout()
+        self.buttons: dict[str, QPushButton] = {}
+        for key, label in (("select", "选择/拖引脚"), ("line", "直线"), ("arc", "圆弧(三点)"),
+                           ("circle", "圆"), ("rect", "矩形"), ("pin", "引脚")):
+            b = QPushButton(label)
+            b.setCheckable(True)
+            b.clicked.connect(lambda _=False, k=key: self._pick(k))
+            row.addWidget(b)
+            self.buttons[key] = b
+        row.addStretch(1)
+        undo = QPushButton("撤销一步")
+        clr = QPushButton("清空")
+        undo.clicked.connect(self.canvas.undo_step)
+        clr.clicked.connect(self.canvas.clear)
+        row.addWidget(undo)
+        row.addWidget(clr)
+        root.addLayout(row)
+        self.buttons["select"].setChecked(True)
+
+        root.addWidget(self.canvas, 1)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        root.addWidget(bb)
+
+    def _pick(self, key: str) -> None:
+        for k, b in self.buttons.items():
+            b.setChecked(k == key)
+        self.canvas.set_tool(key)
+
+    def result_data(self) -> tuple[list[dict], list[dict]]:
+        return self.canvas.shapes, self.canvas.pins
+
+
+class PackageDialog(QDialog):
+    """把当前电路（除电源/地）封装成模块，并选择哪些节点作为引脚。"""
+
+    def __init__(self, ws: Workspace, parent=None) -> None:
+        super().__init__(parent)
+        self.ws = ws
+        self.setWindowTitle("封装为模块")
+        self.resize(520, 560)
+
+        from app.modules import port_candidates
+
+        doc = ws.doc
+        self.inner = [d.id for d in doc.devices if d.type not in ("V", "I", "GND")]
+        self.cands = port_candidates(doc, self.inner)
+
+        root = QVBoxLayout(self)
+        root.addWidget(QLabel(f"把当前电路里的 <b>{len(self.inner)}</b> 个器件封装成一个可复用模块。"))
+        tip = QLabel("电源和地不会被打包；已有模块可作为子模块继续封装，地（0）在模块内部隐式连接。阵列仅是成员分组，不等同于可复用模块。")
+        tip.setStyleSheet("color:#6b7280;font-size:11px;")
+        tip.setWordWrap(True)
+        root.addWidget(tip)
+
+        form = QFormLayout()
+        self.name = QLineEdit(doc.name.replace(" ", "_"))
+        form.addRow("模块名（.subckt 名）", self.name)
+        root.addLayout(form)
+
+        root.addWidget(QLabel("选择作为引脚的节点："))
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        box = QWidget()
+        v = QVBoxLayout(box)
+        self.checks: list[tuple[QCheckBox, dict]] = []
+        for c in self.cands:
+            tag = []
+            if c["external"]:
+                tag.append("有外部连接")
+            if c["labeled"]:
+                tag.append("有网名")
+            if c["ground"]:
+                tag.append("地")
+            cb = QCheckBox(f"{c['spice']}   · {c['pins']} 个引脚" + (f"   ({'，'.join(tag)})" if tag else ""))
+            cb.setChecked(bool(c["default"]))
+            cb.setEnabled(not c["ground"])
+            v.addWidget(cb)
+            self.checks.append((cb, c))
+        v.addStretch(1)
+        area.setWidget(box)
+        root.addWidget(area, 1)
+
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        root.addWidget(bb)
+
+    def payload(self) -> tuple[str, list[str]]:
+        ports = [c["id"] for cb, c in self.checks if cb.isChecked() and not c["ground"]]
+        return self.name.text().strip(), ports

@@ -1,0 +1,352 @@
+{
+  "id": "desc_lib_cells_28nm",
+  "library_id": "lib_cells_28nm",
+  "name": "cells_28nm (用户自建单元库)",
+  "nature": "user_model",
+  "nature_note": "自建 28nm 数字单元库（.subckt 封装，inv/nand2/nor2/tg/mux2/latch/dff），本身不是工艺模型；其晶体管引用 predictive28 的 nch28/pch28",
+  "corners": [
+    {
+      "name": "tt",
+      "include": "cells_28nm.lib",
+      "section": null
+    }
+  ],
+  "devices": [
+    {
+      "entry_id": "inv",
+      "display": "SUBCKT inv",
+      "symbol": "SUBCKT",
+      "model": "inv",
+      "ports": [
+        "y",
+        "a",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "4 端口"
+    },
+    {
+      "entry_id": "buf",
+      "display": "SUBCKT buf",
+      "symbol": "SUBCKT",
+      "model": "buf",
+      "ports": [
+        "y",
+        "a",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "4 端口"
+    },
+    {
+      "entry_id": "nand2",
+      "display": "SUBCKT nand2",
+      "symbol": "SUBCKT",
+      "model": "nand2",
+      "ports": [
+        "y",
+        "a",
+        "b",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "5 端口"
+    },
+    {
+      "entry_id": "nor2",
+      "display": "SUBCKT nor2",
+      "symbol": "SUBCKT",
+      "model": "nor2",
+      "ports": [
+        "y",
+        "a",
+        "b",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "5 端口"
+    },
+    {
+      "entry_id": "tg",
+      "display": "SUBCKT tg",
+      "symbol": "SUBCKT",
+      "model": "tg",
+      "ports": [
+        "y",
+        "a",
+        "en",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "5 端口"
+    },
+    {
+      "entry_id": "mux2",
+      "display": "SUBCKT mux2",
+      "symbol": "SUBCKT",
+      "model": "mux2",
+      "ports": [
+        "y",
+        "a",
+        "b",
+        "sel",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "6 端口"
+    },
+    {
+      "entry_id": "latch",
+      "display": "SUBCKT latch",
+      "symbol": "SUBCKT",
+      "model": "latch",
+      "ports": [
+        "q",
+        "d",
+        "clk",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "5 端口"
+    },
+    {
+      "entry_id": "dff",
+      "display": "SUBCKT dff",
+      "symbol": "SUBCKT",
+      "model": "dff",
+      "ports": [
+        "q",
+        "d",
+        "clk",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "5 端口"
+    },
+    {
+      "entry_id": "xor2",
+      "display": "SUBCKT xor2",
+      "symbol": "SUBCKT",
+      "model": "xor2",
+      "ports": [
+        "y",
+        "a",
+        "b",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "5 端口"
+    },
+    {
+      "entry_id": "mux2s",
+      "display": "SUBCKT mux2s",
+      "symbol": "SUBCKT",
+      "model": "mux2s",
+      "ports": [
+        "y",
+        "a",
+        "b",
+        "sel",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "6 端口"
+    },
+    {
+      "entry_id": "inv_b",
+      "display": "SUBCKT inv_b",
+      "symbol": "SUBCKT",
+      "model": "inv_b",
+      "ports": [
+        "y",
+        "a",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "4 端口"
+    },
+    {
+      "entry_id": "nand2_b",
+      "display": "SUBCKT nand2_b",
+      "symbol": "SUBCKT",
+      "model": "nand2_b",
+      "ports": [
+        "y",
+        "a",
+        "b",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "5 端口"
+    },
+    {
+      "entry_id": "nand2_h",
+      "display": "SUBCKT nand2_h",
+      "symbol": "SUBCKT",
+      "model": "nand2_h",
+      "ports": [
+        "y",
+        "a",
+        "b",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "5 端口"
+    },
+    {
+      "entry_id": "mux2s_b",
+      "display": "SUBCKT mux2s_b",
+      "symbol": "SUBCKT",
+      "model": "mux2s_b",
+      "ports": [
+        "y",
+        "a",
+        "b",
+        "sel",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "6 端口"
+    },
+    {
+      "entry_id": "buf_b",
+      "display": "SUBCKT buf_b",
+      "symbol": "SUBCKT",
+      "model": "buf_b",
+      "ports": [
+        "y",
+        "a",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "4 端口"
+    },
+    {
+      "entry_id": "latch_b",
+      "display": "SUBCKT latch_b",
+      "symbol": "SUBCKT",
+      "model": "latch_b",
+      "ports": [
+        "q",
+        "d",
+        "clk",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "5 端口"
+    },
+    {
+      "entry_id": "dff_b",
+      "display": "SUBCKT dff_b",
+      "symbol": "SUBCKT",
+      "model": "dff_b",
+      "ports": [
+        "q",
+        "d",
+        "clk",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "5 端口"
+    },
+    {
+      "entry_id": "ser21",
+      "display": "SUBCKT ser21",
+      "symbol": "SUBCKT",
+      "model": "ser21",
+      "ports": [
+        "y",
+        "de",
+        "do",
+        "ck",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "6 端口"
+    },
+    {
+      "entry_id": "inv_h",
+      "display": "SUBCKT inv_h",
+      "symbol": "SUBCKT",
+      "model": "inv_h",
+      "ports": [
+        "y",
+        "a",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "4 端口"
+    },
+    {
+      "entry_id": "buf_h",
+      "display": "SUBCKT buf_h",
+      "symbol": "SUBCKT",
+      "model": "buf_h",
+      "ports": [
+        "y",
+        "a",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "4 端口"
+    },
+    {
+      "entry_id": "dff_r",
+      "display": "SUBCKT dff_r",
+      "symbol": "SUBCKT",
+      "model": "dff_r",
+      "ports": [
+        "q",
+        "d",
+        "clk",
+        "rst",
+        "vdd",
+        "vss"
+      ],
+      "model_kind": "subckt",
+      "params": {},
+      "note": "6 端口"
+    }
+  ],
+  "note": "第一版不直接实例化 .subckt；导入时展开为晶体管级（见导入功能）"
+}
