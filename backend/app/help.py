@@ -11,7 +11,7 @@ from . import symbols
 from .library import LibraryRegistry
 from .model import SimSettings
 
-VERSION = "1.5"
+VERSION = "1.6"
 SECTIONS: list[tuple[str, str]] = [
     ("overview", "这个平台能做什么、数据模型是什么"),
     ("endpoints", "全部 HTTP 端点（从运行中的路由表生成）"),
@@ -28,6 +28,8 @@ SECTIONS: list[tuple[str, str]] = [
     ("architecture", "大规模电路按功能模块分层、阵列化和规范布局的设计约束"),
     ("files", "工程目录结构：circuit.json / netlist.cir / sim.json / results/*.csv / project.log"),
     ("presence", "AI 在线名字与人类语言进展上报（/api/ai/hello、/api/ai/progress）"),
+    ("hierarchy", "AI 读取顺序：先看模块实例/端口/阵列/线束，再看扁平器件"),
+    ("modules", "封装为模块、模块库、实例化：/api/modules/package + op=add_block"),
 ]
 
 
@@ -104,8 +106,10 @@ def _op_specs() -> dict[str, dict[str, Any]]:
         "update_probe": {"class": "meta", "fields": {"probe_id": "探针 id", "label": "显示名", "color": "颜色"}},
         "delete_probe": {"class": "meta", "fields": {"probe_id": "探针 id"}},
         "add_block": {"class": "topology", "fields": {
-            "module": "模块定义（由封装生成）", "name": "实例名，自动加 X 前缀",
-            "layout": "{x,y,rot,mirror}"}, "example": '{"op":"add_block","module":{...},"layout":{"x":500,"y":300}}'},
+            "module": "完整模块定义（package 返回值）", "module_id": "模块 id（从模块库读取，二选一）",
+            "name": "实例名，自动加 X 前缀", "layout": "{x,y,rot,mirror}"},
+            "note": "block_pins 的 name 就是端口名；内部器件不进入顶层网表",
+            "example": '{"op":"add_block","module_id":"mod_tx_driver","name":"X1","layout":{"x":500,"y":300}}'},
         "update_block": {"class": "param", "fields": {
             "device_id": "模块实例 id", "shapes": "外观图元数组", "pins": "引脚数组"},
             "note": "改引脚位置时，接在旧位置上的导线端点会自动跟过去"},
@@ -173,6 +177,43 @@ def _text(topic: str, registry: LibraryRegistry, app) -> str:
             "界面会显示在线 AI 名字和这些句子；成功提交后系统也会自动追加“已修改：…”。\n"
             "GET /api/ai/presence 可读取在线名单和最近进展。"
         )
+    if topic == "hierarchy":
+        return (
+            "读取大型电路时，**先读层次，再读器件**：\n"
+            "  GET /api/ai/hierarchy\n"
+            "返回：\n"
+            "  counts / flat_by_type     各类数量（先判断规模）\n"
+            "  instances[]               顶层模块实例：device_id、module、pins[{name,net,dir,bundle}]、bbox\n"
+            "  interface_nets[]          模块实例之间实际相连的网络（按模块端口过滤）\n"
+            "  arrays[]                  规则阵列：base_device_id、count、pitch、param_exprs\n"
+            "  bundles[]                 线束：成员仍是独立网络\n"
+            "  module_library[]          已封装模块及引脚名\n"
+            "  hint                      推荐阅读顺序\n"
+            "也可以 GET /api/ai/circuit?include_hierarchy=true 一次拿全。\n"
+            "规则：\n"
+            "  1) 先根据 instances + interface_nets 画出顶层功能框图；\n"
+            "  2) 把每个 module 当作黑盒，只在需要核对外观/内部实现时才读它的 .subckt 或内部器件；\n"
+            "  3) 阵列只用来理解重复单元和参数梯度，不要把 n 个成员展开成 n 个独立设计决策；\n"
+            "  4) 线束只用来理解并行接口，Q[0]…Q[n] 是独立网络，禁止当成一根总线；\n"
+            "  5) 扁平器件数量很大且没有 instances 时，先按信号流识别功能簇，封装成模块，再继续设计。"
+        )
+    if topic == "modules":
+        return (
+            "封装 = 把选中的器件/内部连线生成可复用 .subckt，并保存到模块库。\n"
+            "  1) GET /api/ai/hierarchy 或 GET /api/ai/circuit 取 device_ids 和端口网络 id；\n"
+            "  2) POST /api/modules/package\n"
+            "     {\"name\":\"TX_DRIVER\", \"device_ids\":[...], \"port_net_ids\":[...]}\n"
+            "     也可用 port_names 按网名指定端口；端口名 Q[0] 会自动保留为线束分组。\n"
+            "     返回 {module, summary, ports, path}；module 里含 pins/shapes/subckt/dependencies。\n"
+            "  3) GET /api/modules 列模块；GET /api/modules/{id} 取完整定义；\n"
+            "     DELETE /api/modules/{id} 只删库，不影响已经放置的实例。\n"
+            "  4) 放置实例：POST /api/ai/apply\n"
+            "     {\"op\":\"add_block\",\"module\":<package 返回的 module>,\n"
+            "      \"name\":\"X1\",\"layout\":{\"x\":0,\"y\":0}}\n"
+            "     实例的引脚按 block_pins 的 name 连接，内部器件不会出现在顶层网表里。\n"
+            "重要：package 不会删除原器件；要真正替换成层次，需要再删除原器件、放置 block、\n"
+            "把顶层网络接到 block 引脚（建议先 dry_run 检查网表）。不要用标签伪造层次。"
+        )
     if topic == "architecture":
         return (
             "大型电路必须先做架构，再展开器件。先按系统职责拆顶层：时钟/数据输入、编码或序列化、驱动/FFE、偏置与电源、输出/负载、监测与测试；再逐层拆成有明确端口的功能模块。\n"
@@ -189,6 +230,7 @@ def _text(topic: str, registry: LibraryRegistry, app) -> str:
             "- arrays（规则阵列：基准器件 + count/pitch + 含 i 的参数表达式）、bundles（线束：视觉归并，成员独立）、probes（仿真探针）\n"
             "- 连接性由几何推导：导线端点落在引脚/导线上才算连接；T 型连接画结点；内部交叉不连接\n"
             "- 线束不是总线：粗线不导电，Q[0]…Q[n] 仍是各自独立的网络\n"
+            "- 模块：POST /api/modules/package 封装，GET /api/ai/hierarchy 先看层次，add_block 实例化\n"
             "- 网表永远由 CircuitDoc 生成，不能直接改网表\n"
             "- 每次修改都要带 base_version（乐观锁），冲突返回 409\n"
             "- 仿真绑定不可变快照（电路/模型 sha256/工艺角/温度）\n"
@@ -368,10 +410,12 @@ policy / errors / flow / files / presence / architecture），内容是从运行
   POST __BASE__/api/ai/progress {"name":"你的名字","text":"正在把 TX 输出级封装成模块"}
   界面只显示名字和这些句子，不会显示命令行；不要贴状态码。
 
-【架构先行】
+【架构先行 / 封装优先】
   开始大型电路前，先 GET __BASE__/api/ai/help?topic=architecture。
-  先给出顶层功能分解、信号流和端口，再逐层封装模块；重复单元用阵列/参数化模块管理。
-  必须分阶段实现并逐级校验，不要把一坨平铺晶体管当作完成的架构。
+  读取时先 GET __BASE__/api/ai/hierarchy（或 circuit?include_hierarchy=true）：
+  先看顶层模块实例、端口网络、阵列和线束，再看扁平器件；不要把模块内部展开到顶层。
+  需要封装时：POST __BASE__/api/modules/package，再用 op=add_block 放置实例。
+  具体语法见 help?topic=modules；重复单元用规则阵列，密集并行线用线束。
 
 【按需取细节】
   GET __BASE__/api/ai/help?topic=architecture  大型电路分层设计约束
@@ -379,6 +423,8 @@ policy / errors / flow / files / presence / architecture），内容是从运行
   GET __BASE__/api/ai/help?topic=schema     器件类型/参数/引脚/模型
   GET __BASE__/api/ai/help?topic=sim        分析类型、探针、.meas、extra_control
   GET __BASE__/api/ai/help?topic=files      工程目录、netlist.cir、sim.json、CSV 结果
+  GET __BASE__/api/ai/help?topic=hierarchy  先读层次：实例/端口/阵列/线束
+  GET __BASE__/api/ai/help?topic=modules    封装为模块、模块库、实例化
   GET __BASE__/api/ai/help?q=eye            关键词搜索（命中会返回所在主题片段）
 
 【常用调用】

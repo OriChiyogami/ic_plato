@@ -375,6 +375,34 @@ XU1 in out cell
         self.assertEqual(moved.labels[0].resolved_xy(moved), pin)
         self.assertEqual(moved.labels[0].anchor_pin, "2")
 
+    def test_add_block_can_load_module_from_library_by_id(self):
+        from app import modules
+        from app.model import CircuitDoc
+
+        with tempfile.TemporaryDirectory() as tmp:
+            old_dir = modules.MODULE_DIR
+            modules.MODULE_DIR = Path(tmp) / "modules"
+            try:
+                mod = {
+                    "id": "mod_test_driver", "name": "TEST_DRIVER",
+                    "pins": [{"name": "DIN", "x": -60, "y": 0, "side": "left"},
+                             {"name": "DOUT", "x": 60, "y": 0, "side": "right"}],
+                    "shapes": [], "subckt": ".subckt TEST_DRIVER DIN DOUT\nR1 DIN DOUT 1k\n.ends",
+                    "dependencies": [], "libs": [],
+                }
+                modules.save_module(mod)
+                applied = apply_ops(CircuitDoc(name="top"), [{
+                    "op": "add_block", "module_id": "mod_test_driver",
+                    "name": "X1", "layout": {"x": 100, "y": 0},
+                }], FakeRegistry())
+                block = applied.doc.device_by_name("X1")
+                self.assertIsNotNone(block)
+                self.assertEqual(block.type, "BLOCK")
+                self.assertEqual(block.block_module, "mod_test_driver")
+                self.assertEqual([p["name"] for p in block.block_pins], ["DIN", "DOUT"])
+            finally:
+                modules.MODULE_DIR = old_dir
+
     def test_nested_module_packaging_and_netlist_definition_order(self):
         from app.model import CircuitDoc, Device
         from app.modules import package

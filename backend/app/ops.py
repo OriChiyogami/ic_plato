@@ -368,8 +368,21 @@ def _add_device(doc: CircuitDoc, op: dict[str, Any], registry: LibraryRegistry,
 
 
 def _add_block(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps, idx: int) -> None:
-    """放置一个模块实例（电路封装后的黑盒）。"""
-    mod = op.get("module") or {}
+    """放置一个模块实例（电路封装后的黑盒）。
+
+    可以传完整 module 对象，也可以只传 module_id（从模块库读取）。
+    """
+    mod = op.get("module")
+    module_id = op.get("module_id")
+    if isinstance(mod, str):
+        module_id = mod
+        mod = None
+    if not mod and module_id:
+        from .modules import load_module
+        mod = load_module(str(module_id))
+        if not mod:
+            raise ValueError(f"模块库中不存在 {module_id}")
+    mod = mod or {}
     pins = mod.get("pins") or []
     if not pins:
         raise ValueError("模块没有引脚，无法放置")

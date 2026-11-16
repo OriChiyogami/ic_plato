@@ -85,6 +85,34 @@ python run_desktop.pyw
 规则阵列：选中一个基准器件 → 编辑菜单「以选中器件批量生成阵列…」→ 数量、间距、`i` 表达式（如 `(1+i)*1u`）。
 线束分线器：左侧器件栏「线束分线器」，属性里填 bundle 名和成员列表。
 
+### AI 使用（封装优先）
+
+AI 读取电路时先看层次，不要直接拉平铺器件：
+
+```http
+GET  /api/ai/hierarchy
+GET  /api/ai/circuit?include_hierarchy=true
+```
+
+`GET /api/ai/circuit` 默认已经带回 `hierarchy`（模块实例、端口网络、阵列、线束、扁平器件统计）；`include_hierarchy=false` 才会省略。
+
+封装与实例化：
+
+```http
+POST /api/modules/package
+{"name":"TX_DRIVER","device_ids":["dev_a","dev_b"],"port_names":["DIN","DOUT","VDD","VSS"]}
+
+POST /api/ai/apply
+{"base_version":12,"ops":[{"op":"add_block","module_id":"mod_tx_driver",
+ "name":"X1","layout":{"x":400,"y":0}}]}
+```
+
+`GET /api/modules` 列模块，`GET /api/modules/{id}` 看 `.subckt`，`DELETE /api/modules/{id}` 只删库、不影响已放置实例。
+
+完整的 AI 操作规范在 [`skills/ic-plato-circuit-design/SKILL.md`](skills/ic-plato-circuit-design/SKILL.md)，
+包含“界面动作 ↔ API 语法”一一对应表、封装/阵列/线束/探针示例和完成检查清单。
+也可以直接 `GET /api/ai/help?topic=hierarchy` / `?topic=modules`。
+
 ### 浏览器版
 
 ```bash

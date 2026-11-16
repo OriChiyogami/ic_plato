@@ -226,7 +226,34 @@ res = call("GET", f"/api/ai/results/{run['run_id']}")
 print(res["op"]["nodes"])
 ```
 
-## 7. 尚未提供
+## 7. 封装优先示例
+
+```python
+# 先读层次，不要直接拉全部器件
+h = call("GET", "/api/ai/hierarchy")
+print(h["counts"], h["instances"], h["module_library"])
+
+# 把一组器件封装成模块
+pkg = call("POST", "/api/modules/package", {
+    "name": "TX_DRIVER",
+    "device_ids": ["dev_a", "dev_b"],
+    "port_names": ["DIN", "DOUT", "VDD", "VSS"],
+    "base_version": h["project"]["version"],
+    "author": "ai", "ai_name": "我的名字",
+})
+
+# 用 module_id 放实例，不必内联整个 subckt
+call("POST", "/api/ai/apply", {
+    "base_version": h["project"]["version"],
+    "author": "ai",
+    "ops": [{"op": "add_block", "module_id": pkg["summary"]["id"],
+             "name": "X1", "layout": {"x": 400, "y": 0}}],
+})
+```
+
+完整规范见 `skills/ic-plato-circuit-design/SKILL.md`。
+
+## 8. 尚未提供
 
 - MCP server（按需求，先把本地 REST 闭环跑通；接口已按 MCP 工具的粒度设计，后续包装成本低）
 - 流式波形（当前一次性返回数组；大瞬态可后续改分块读取）

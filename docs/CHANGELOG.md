@@ -1,5 +1,23 @@
 # ic_plato 更新日志
 
+## 2026-11-17 · 封装 API、层次读取与 AI Skill
+
+- 新增模块封装 API：
+  - `GET /api/modules` 列出模块库；
+  - `GET /api/modules/{id}` 取完整 `.subckt` 定义；
+  - `POST /api/modules/package` 把选中器件封装成模块（支持 `port_net_ids` 或 `port_names`；
+    同名模块默认拒绝，需用版本名或显式 `overwrite=true`）；
+  - `DELETE /api/modules/{id}` 只删库，不影响已放置实例。
+- `add_block` 现在支持 `module_id`，AI 不需要内联整个模块 JSON。
+- 新增 `GET /api/ai/hierarchy`，并支持 `GET /api/ai/circuit?include_hierarchy=true`：
+  先返回模块实例、端口网络、阵列、线束、扁平器件统计，避免 AI 一上来读 2775 个平铺器件。
+- 封装模块保存 `port_net_ids` / `port_names`，`Q[0]` 端口会自动排成线束外观。
+- 帮助文档新增 `hierarchy`、`modules` 主题，接入提示词改为“封装优先”。
+- 新增 AI Skill：`skills/ic-plato-circuit-design/SKILL.md`，并安装到
+  `~/.workbuddy/skills/ic-plato-circuit-design/SKILL.md`。包含读取顺序、
+  界面动作与 API 语法一一对应表、封装/阵列/线束/探针规范、常见错误和完成检查清单。
+
+
 ## 2026-11-16 · 大规模电路编辑与 Virtuoso 式交互
 
 ### 规则阵列（不是旧的分组折叠）

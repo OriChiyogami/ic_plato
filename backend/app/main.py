@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Any, Literal
 
@@ -21,6 +22,13 @@ from pydantic import BaseModel, Field
 from .connectivity import build_view
 from .library import NATURE_LABEL, LibraryRegistry
 from .model import CircuitDoc, SimSettings
+from .modules import (
+    delete_module,
+    list_modules,
+    load_module,
+    package as package_module,
+    save_module,
+)
 from .netlist import build_deck
 from .ops import OpError, apply_ops
 from .sim import SimManager
@@ -364,6 +372,108 @@ def circuit_apply(body: ApplyBody) -> dict[str, Any]:
             "payload": _project_payload()}
 
 
+def _module_summary(mod: dict[str, Any]) -> dict[str, Any]:
+    pins = mod.get("pins") or []
+    return {
+        "id": mod.get("id"),
+        "name": mod.get("name"),
+        "pins": [p.get("name") for p in pins],
+        "pin_count": len(pins),
+        "source": mod.get("source"),
+        "has_subckt": bool(mod.get("subckt")),
+    }
+
+
+def _hierarchy_payload(doc: CircuitDoc, view) -> dict[str, Any]:
+    """给 AI 的层次视图：先看模块实例/端口，再看扁平器件。
+
+    这是只读视图，不改变网表；目的是防止 AI 把 2775 个晶体管当成一张平铺网表阅读。
+    """
+    dev_by_id = {d.id: d for d in doc.devices}
+    net_by_id = {n.id: n for n in view.nets}
+    instances = []
+    for dev in doc.devices:
+        if dev.type != "BLOCK":
+            continue
+        pins = []
+        for pin in dev.block_pins:
+            name = pin.get("name")
+            nid = view.pin_net.get(f"{dev.id}:{name}")
+            net = net_by_id.get(nid)
+            pins.append({
+                "name": name,
+                "net_id": nid,
+                "net": net.name if net else None,
+                "dir": pin.get("side", "left"),
+                "bundle": pin.get("bundle"),
+            })
+        xy = list(dev.pin_positions().values())
+        instances.append({
+            "device_id": dev.id,
+            "name": dev.name,
+            "module_id": dev.block_module,
+            "module": dev.block_name,
+            "pins": pins,
+            "position": dev.layout.model_dump(),
+            "bbox": ([min(p[0] for p in xy), min(p[1] for p in xy),
+                      max(p[0] for p in xy), max(p[1] for p in xy)] if xy else None),
+        })
+
+    arrays = [{
+        "id": a.id, "name": a.name, "base_device_id": a.base_device_id,
+        "count": len(a.device_ids), "collapsed": a.collapsed,
+        "pitch_x": a.rule.pitch_x, "pitch_y": a.rule.pitch_y,
+        "param_exprs": a.rule.param_exprs,
+    } for a in doc.arrays]
+
+    bundles = [{
+        "id": b.id, "name": b.name, "count": len(b.members),
+        "members": b.members[:64],
+        "note": "线束成员仍是独立网络，不是总线",
+    } for b in doc.bundles]
+
+    flat = [d for d in doc.devices if d.type not in ("BLOCK", "BUSTAP")]
+    by_type = Counter(d.type for d in flat)
+    block_names = [i["module"] for i in instances if i.get("module")]
+    interface_net_ids = {
+        nid for inst in instances for p in inst["pins"] if (nid := p.get("net_id"))
+    }
+    interface_nets = []
+    for net in view.nets:
+        if net.id not in interface_net_ids:
+            continue
+        interface_nets.append({
+            "id": net.id, "name": net.name, "spice": net.spice_name,
+            "pins": len(net.pins),
+            "blocks": sorted({p.device_name for p in net.pins
+                              if dev_by_id.get(p.device_id)
+                              and dev_by_id[p.device_id].type == "BLOCK"}),
+        })
+
+    return {
+        "counts": {
+            "devices": len(doc.devices),
+            "block_instances": len(instances),
+            "flat_devices": len(flat),
+            "arrays": len(arrays),
+            "bundles": len(bundles),
+            "probes": len(doc.probes),
+            "nets": len(view.nets),
+        },
+        "flat_by_type": dict(sorted(by_type.items())),
+        "instances": instances,
+        "interface_nets": interface_nets,
+        "arrays": arrays,
+        "bundles": bundles,
+        "module_library": [_module_summary(m) for m in list_modules()],
+        "hint": (
+            "先读 instances/interface_nets/module_library，理解顶层功能与端口；"
+            "只有需要核对外观或内部实现时才读平铺器件。"
+            "封装用 POST /api/modules/package，实例化用 op=add_block。"
+        ),
+    }
+
+
 def _deck_errors(doc: CircuitDoc) -> list[str]:
     try:
         return build_deck(doc, registry).errors
@@ -672,8 +782,107 @@ def put_policy(body: PolicyBody) -> dict[str, Any]:
 # AI 接口（与界面同一套操作层，额外提供查询便捷入口）
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# 模块封装：与界面「封装为模块」一一对应
+# ---------------------------------------------------------------------------
+
+class PackageModuleBody(BaseModel):
+    name: str
+    device_ids: list[str]
+    port_net_ids: list[str] = Field(default_factory=list)
+    port_names: list[str] = Field(default_factory=list)
+    note: str = ""
+    author: Literal["human", "ai"] = "ai"
+    ai_name: str = ""
+    base_version: int | None = None
+    overwrite: bool = False
+
+
+@app.get("/api/modules")
+def modules_list(include_subckt: bool = False) -> dict[str, Any]:
+    mods = list_modules()
+    if include_subckt:
+        return {"modules": mods}
+    return {"modules": [_module_summary(m) for m in mods]}
+
+
+@app.post("/api/modules/package")
+def modules_package(body: PackageModuleBody) -> dict[str, Any]:
+    """把选中的器件封装成可复用 .subckt 模块（不删除原器件）。"""
+    proj = store.require()
+    if body.base_version is not None and body.base_version != proj.version:
+        raise _bad("电路在请求期间被修改，请重新读取后再封装", 409,
+                   {"code": "version_conflict", "current_version": proj.version})
+    view = build_view(proj.doc)
+    device_ids = [d for d in body.device_ids if proj.doc.device(d)]
+    if not device_ids:
+        raise _bad("device_ids 为空或器件不存在", 422)
+    port_ids = list(dict.fromkeys(body.port_net_ids))
+    for name in body.port_names:
+        net = next((n for n in view.nets
+                    if n.name == name or n.spice_name == name), None)
+        if net is None:
+            raise _bad(f"找不到端口网络 {name}", 422)
+        if net.id not in port_ids:
+            port_ids.append(net.id)
+    try:
+        mod = package_module(proj.doc, body.name, device_ids, port_ids)
+    except ValueError as e:
+        raise _bad(str(e), 422, {"code": "package_failed"}) from None
+    existing = load_module(mod["id"])
+    if existing and not body.overwrite:
+        raise _bad(
+            f"模块 {mod['name']} 已存在。换一个版本名（如 {mod['name']}_v2），"
+            "或确认覆盖传 overwrite=true。",
+            409, {"code": "module_exists", "module_id": mod["id"]})
+    path = save_module(mod)
+    proj.log(body.author, f"封装模块 {mod['name']}（{len(mod['pins'])} 引脚）")
+    if body.author == "ai":
+        _ai_say(body.ai_name or "AI",
+                f"已封装模块 {mod['name']}（{len(mod['pins'])} 个端口）", "done")
+    return {
+        "module": mod,
+        "summary": _module_summary(mod),
+        "path": str(path),
+        "ports": [{"name": p["name"], "net_id": nid, "net": next(
+            (n.name for n in view.nets if n.id == nid), None)}
+            for p, nid in zip(mod["pins"], mod.get("port_net_ids", []))],
+        "hint": "用 POST /api/ai/apply 的 op=add_block 放置该 module；block_module 填 module.id。",
+    }
+
+
+@app.get("/api/modules/{mid}")
+def modules_get(mid: str) -> dict[str, Any]:
+    mod = load_module(mid)
+    if not mod:
+        raise _bad("模块不存在", 404)
+    return {"module": mod}
+
+
+@app.delete("/api/modules/{mid}")
+def modules_delete(mid: str) -> dict[str, Any]:
+    if not load_module(mid):
+        raise _bad("模块不存在", 404)
+    delete_module(mid)
+    return {"deleted": mid,
+            "warning": "已放置的模块实例仍保留其 block_subckt，不受影响；只是不能再新建实例。"}
+
+
+@app.get("/api/ai/hierarchy")
+def ai_hierarchy() -> dict[str, Any]:
+    """先读层次，再读器件：顶层模块实例、端口网络、阵列、线束与扁平器件统计。"""
+    proj = store.require()
+    view = build_view(proj.doc)
+    return {
+        "project": {"id": proj.id, "name": proj.name, "version": proj.version},
+        "hierarchy": _hierarchy_payload(proj.doc, view),
+        "diagnostics": [d.model_dump() for d in view.diagnostics if d.level == "error"],
+    }
+
+
 @app.get("/api/ai/circuit")
-def ai_circuit(include_view: bool = True) -> dict[str, Any]:
+def ai_circuit(include_view: bool = True,
+               include_hierarchy: bool = True) -> dict[str, Any]:
     proj = store.require()
     payload: dict[str, Any] = {
         "project": {"id": proj.id, "name": proj.name, "version": proj.version},
@@ -681,17 +890,22 @@ def ai_circuit(include_view: bool = True) -> dict[str, Any]:
         "electrical_hash": proj.doc.electrical_hash(),
         "policy": proj.policy,
     }
+    view = build_view(proj.doc)
     if include_view:
-        view = build_view(proj.doc)
         payload["view"] = json.loads(view.model_dump_json())
+    if include_hierarchy:
+        payload["hierarchy"] = _hierarchy_payload(proj.doc, view)
     return payload
 
 
 @app.get("/api/ai/query")
-def ai_query(kind: Literal["device", "net", "devices", "nets", "diagnostics", "pins"],
+def ai_query(kind: Literal["device", "net", "devices", "nets", "diagnostics",
+                          "pins", "hierarchy"],
              id: str | None = None, name: str | None = None) -> dict[str, Any]:
     proj = store.require()
     view = build_view(proj.doc)
+    if kind == "hierarchy":
+        return {"hierarchy": _hierarchy_payload(proj.doc, view)}
     if kind == "devices":
         return {"devices": [
             {"id": d.id, "name": d.name, "type": d.type, "params": d.params,
@@ -790,8 +1004,11 @@ def ai_examples() -> dict[str, Any]:
     f = ROOT / "docs" / "ai_api_examples.md"
     return {"markdown": f.read_text(encoding="utf-8") if f.exists() else "",
             "endpoints": [
-                "GET  /api/ai/circuit",
-                "GET  /api/ai/query?kind=devices|nets|device|net|pins|diagnostics",
+                "GET  /api/ai/circuit?include_hierarchy=true",
+                "GET  /api/ai/hierarchy",
+                "GET  /api/ai/query?kind=devices|nets|device|net|pins|diagnostics|hierarchy",
+                "GET  /api/modules",
+                "POST /api/modules/package {name, device_ids, port_net_ids|port_names}",
                 "POST /api/ai/apply  {base_version, ops, dry_run}",
                 "POST /api/ai/simulate {analysis, settings, base_version}",
                 "GET  /api/ai/results/{run_id}",
