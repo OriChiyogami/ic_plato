@@ -531,7 +531,7 @@ class MainWindow(QMainWindow):
             self, "关于 ic_plato",
             "ic_plato — 晶体管级原理图与仿真\n\n"
             "• 原理图编辑 / 参数编辑 / 工作点标注\n"
-            "• 真实 ngspice 仿真（OP / 瞬态 / AC）\n"
+            "• 真实 ngspice 仿真（OP / 瞬态 / AC / DC / 噪声 / 传输函数）\n"
             "• 界面与 AI 共用同一份电路与同一套操作\n"
             f"• ngspice：{self.ws.ngspice_info().get('version') or '未找到'}\n"
             "• AI 接口：http://127.0.0.1:8017")

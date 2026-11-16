@@ -512,7 +512,8 @@ class PropertiesPanel(QWidget):
             v.addWidget(lb)
         self.lay.addWidget(box2)
 
-        tip = QLabel("提示：点击器件/导线/标签查看属性；从引脚拖出可直接连线。")
+        tip = QLabel("提示：点击器件/导线/标签查看属性；按 R 从引脚或导线开始走线，"
+                     "按 N 放网名，按 B 画线束，按 P 加探针。")
         tip.setWordWrap(True)
         tip.setStyleSheet("color:#6b7280;font-size:11px;")
         self.lay.addWidget(tip)

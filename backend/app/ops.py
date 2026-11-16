@@ -78,6 +78,12 @@ def _snap(v: float) -> float:
     return round(float(v) / GRID) * GRID
 
 
+def _param_text(value: Any) -> str:
+    if isinstance(value, (list, tuple)):
+        return ", ".join(str(x) for x in value)
+    return str(value)
+
+
 def _cls_of(op: dict[str, Any]) -> str:
     name = op.get("op")
     if name in ("toggle_array", "add_bundle", "update_bundle", "delete_bundle",
@@ -325,7 +331,7 @@ def _add_device(doc: CircuitDoc, op: dict[str, Any], registry: LibraryRegistry,
     if doc.device_by_name(name):
         raise ValueError(f"器件名 {name} 已存在")
 
-    params = {k: str(v) for k, v in (op.get("params") or {}).items()}
+    params = {k: _param_text(v) for k, v in (op.get("params") or {}).items()}
     # 补默认值（只补缺失的，不覆盖调用者给的）
     for k, ps in spec.get("params", {}).items():
         if k not in params and ps.get("default") is not None and not ps.get("group"):
@@ -495,7 +501,7 @@ def _update_device(doc: CircuitDoc, op: dict[str, Any], registry: LibraryRegistr
             if v is None:
                 merged.pop(k, None)
             else:
-                merged[k] = str(v)
+                merged[k] = _param_text(v)
         _check_params(dev.type, merged)
         dev.params = merged
         _sync_array_member(doc, dev.id, params=merged, changed_keys=set(patch))
@@ -1461,7 +1467,7 @@ def _set_param_batch(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
             if v is None:
                 merged.pop(k, None)
             else:
-                merged[k] = str(v)
+                merged[k] = _param_text(v)
         _check_params(dev.type, merged)
         dev.params = merged
         _sync_array_member(doc, dev.id, params=merged, changed_keys=changed_keys)
