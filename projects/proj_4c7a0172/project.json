@@ -1,0 +1,12 @@
+{
+  "id": "proj_4c7a0172",
+  "name": "TX_tx_prbs7_serializer_ffe_off_3in_raw_import",
+  "version": 1,
+  "created": "2026-11-15T23:58:33+08:00",
+  "modified": "2026-11-15T23:58:38+08:00",
+  "policy": {
+    "param": "auto",
+    "topology": "review",
+    "meta": "auto"
+  }
+}

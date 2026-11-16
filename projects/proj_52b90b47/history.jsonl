@@ -1,0 +1,2 @@
+{"version": 0, "ts": "2026-11-16T14:41:56+08:00", "author": "system", "summary": "创建工程", "ops": [], "hash": "fbbf74566a7e48c64e534495ad577ce6f528395417acbd7166bb0efb5e25a234"}
+{"version": 1, "ts": "2026-11-16T14:41:56+08:00", "author": "human", "summary": "+1 器件", "ops": [{"op": "add_device", "type": "R", "name": "R1", "params": {"r": "1k"}}], "hash": "40dcb0ef4a01bfd300b572f169fa2e49b4ab29e89c49875955961731fb404904"}

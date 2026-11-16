@@ -1,0 +1,173 @@
+* ============================================================
+* cells.lib — 28nm 数字单元库（晶体管级，L=30nm）
+*
+* 约定：
+*   - 全部 NMOS/PMOS 用 nch28/pch28，L=30n（最小线宽）
+*   - 逻辑电平 0 / 0.9V，VDD 节点由外部提供
+*   - 单元名：inv / nand2 / nor2 / tg / mux2 / latch / dff / xor2 / buf
+*   - 端口顺序：输出在前，时钟在最后
+* ============================================================
+
+* ---- 反相器 ----
+.subckt inv y a vdd vss
+MP y a vdd vdd pch28 W=1.0u L=30n
+MN y a vss vss nch28 W=0.6u L=30n
+.ends
+
+* ---- 缓冲器（两级）----
+.subckt buf y a vdd vss
+X1 n1 a vdd vss inv
+X2 y n1 vdd vss inv
+.ends
+
+* ---- 与非 ----
+.subckt nand2 y a b vdd vss
+MP1 y a vdd vdd pch28 W=1.0u L=30n
+MP2 y b vdd vdd pch28 W=1.0u L=30n
+MN1 y a n1 vss nch28 W=0.6u L=30n
+MN2 n1 b vss vss nch28 W=0.6u L=30n
+.ends
+
+* ---- 或非 ----
+.subckt nor2 y a b vdd vss
+MP1 y a n1 vdd pch28 W=1.0u L=30n
+MP2 n1 b vdd vdd pch28 W=1.0u L=30n
+MN1 y a vss vss nch28 W=0.6u L=30n
+MN2 y b vss vss nch28 W=0.6u L=30n
+.ends
+
+* ---- 传输门（en=1 导通）----
+.subckt tg y a en vdd vss
+X0 enb en vdd vss inv
+MN y en a vss nch28 W=0.6u L=30n
+MP y enb a vdd pch28 W=0.9u L=30n
+.ends
+
+* ---- 2:1 MUX（sel=1 选 a）----
+.subckt mux2 y a b sel vdd vss
+X0 selb sel vdd vss inv
+MN1 y sel a vss nch28 W=0.6u L=30n
+MP1 y selb a vdd pch28 W=0.9u L=30n
+MN2 y selb b vss nch28 W=0.6u L=30n
+MP2 y sel b vdd pch28 W=0.9u L=30n
+.ends
+
+* ---- 锁存器（clk=1 透明）----
+.subckt latch q d clk vdd vss
+X0 clkb clk vdd vss inv
+MN1 q clk d vss nch28 W=0.6u L=30n
+MP1 q clkb d vdd pch28 W=0.9u L=30n
+X1 qb q vdd vss inv
+X2 q2 qb vdd vss inv
+MN2 q clkb q2 vss nch28 W=0.6u L=30n
+MP2 q clk q2 vdd pch28 W=0.9u L=30n
+.ends
+
+* ---- D 触发器（上升沿，主从）----
+.subckt dff q d clk vdd vss
+X0 clkb clk vdd vss inv
+X1 m d clkb vdd vss latch
+X2 q m clk vdd vss latch
+.ends
+
+* ---- 异或（a=0 传 b，a=1 传 b 的反相）----
+.subckt xor2 y a b vdd vss
+X0 bnb b vdd vss inv
+X1 y bnb b a vdd vss mux2
+.ends
+
+* ---- 静态 2:1 MUX（NAND 实现，sel=1 选 a）----
+.subckt mux2s y a b sel vdd vss
+X0 selb sel vdd vss inv
+X1 n1 a sel vdd vss nand2
+X2 n2 b selb vdd vss nand2
+X3 y n1 n2 vdd vss nand2
+.ends
+
+* ---- 7Gb/s 级加大版（4x 驱动）----
+.subckt inv_b y a vdd vss
+MP y a vdd vdd pch28 W=4.0u L=30n
+MN y a vss vss nch28 W=2.4u L=30n
+.ends
+.subckt nand2_b y a b vdd vss
+MP1 y a vdd vdd pch28 W=4.0u L=30n
+MP2 y b vdd vdd pch28 W=4.0u L=30n
+MN1 y a n1 vss nch28 W=2.4u L=30n
+MN2 n1 b vss vss nch28 W=2.4u L=30n
+.ends
+.subckt nand2_h y a b vdd vss
+MP1 y a vdd vdd pch28 W=12.0u L=30n
+MP2 y b vdd vdd pch28 W=12.0u L=30n
+MN1 y a n1 vss nch28 W=7.2u L=30n
+MN2 n1 b vss vss nch28 W=7.2u L=30n
+.ends
+.subckt mux2s_b y a b sel vdd vss
+* Static 2:1 MUX with NAND logic; sel=1 selects a.
+X0 selb sel vdd vss inv_b
+X1 n1 a sel vdd vss nand2_b
+X2 n2 b selb vdd vss nand2_b
+X3 y n1 n2 vdd vss nand2_b
+.ends
+.subckt buf_b y a vdd vss
+X1 n1 a vdd vss inv_b
+X2 y n1 vdd vss inv_b
+.ends
+
+* ============================================================
+* 7Gb/s 级：锁存器/触发器加大版 + 论文 4.3.2 的 2:1 串化子单元
+* ============================================================
+
+* ---- 锁存器（加大版，clk=1 透明）----
+.subckt latch_b q d clk vdd vss
+X0 clkb clk vdd vss inv_b
+MN1 q clk d vss nch28 W=2.4u L=30n
+MP1 q clkb d vdd pch28 W=4.0u L=30n
+X1 qb q vdd vss inv_b
+X2 q2 qb vdd vss inv_b
+MN2 q clkb q2 vss nch28 W=2.4u L=30n
+MP2 q clk q2 vdd pch28 W=4.0u L=30n
+.ends
+
+* ---- D 触发器（加大版，上升沿主从）----
+.subckt dff_b q d clk vdd vss
+X0 clkb clk vdd vss inv_b
+X1 m d clkb vdd vss latch_b
+X2 q m clk vdd vss latch_b
+.ends
+
+* ---- 2:1 串化子单元（论文 4.3.2 / 图 2:1串化器波形）----
+* DE 经 DFF 重定时后直接进 MUX；
+* DO 经 DFF 后再过一级 Latch，额外延后半个时钟周期，
+* 避免 MUX 切换瞬间落在 DO 的建立时间窗口内。
+* mux2s_b 实现 sel=1 选 a，因此 ck=1 选 DE，ck=0 选 DO（锁存后的值）
+.subckt ser21 y de do ck vdd vss
+X0 ckb ck vdd vss inv_b
+X1 qe de ck vdd vss dff_b
+X2 qo do ck vdd vss dff_b
+X3 qol qo ckb vdd vss latch_b
+X4 y qe qol ck vdd vss mux2s_b
+.ends
+
+* ---- 时钟树强驱动（12x）----
+.subckt inv_h y a vdd vss
+MP y a vdd vdd pch28 W=12u L=30n
+MN y a vss vss nch28 W=7.2u L=30n
+.ends
+.subckt buf_h y a vdd vss
+X1 n1 a vdd vss inv_h
+X2 y n1 vdd vss inv_h
+.ends
+
+* ---- 带异步复位的 D 触发器（rst 高有效，直接把 q 拉低）----
+* 复位管直接并在输出 q 上，且比锁存器反馈管宽（3um vs 0.9um），确保拉得动。
+.subckt dff_r q d clk rst vdd vss
+X0 clkb clk vdd vss inv
+X1 m d clkb vdd vss latch
+MN1 q clk m vss nch28 W=0.6u L=30n
+MP1 q clkb m vdd pch28 W=0.9u L=30n
+X1b qb q vdd vss inv
+X2 q2 qb vdd vss inv
+MN2 q clkb q2 vss nch28 W=0.6u L=30n
+MP2 q clk q2 vdd pch28 W=0.9u L=30n
+MNr q rst vss vss nch28 W=3.0u L=30n
+.ends

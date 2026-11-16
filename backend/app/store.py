@@ -1,0 +1,392 @@
+"""工程持久化、版本、历史（撤销/重做）与差异。
+
+一个工程 = 一个目录：
+  project.json      元信息（名称、创建时间、当前版本）
+  circuit.json      权威电路文档
+  history.jsonl     每次提交的审计记录（谁、什么时候、做了什么操作、前后哈希）
+  revisions/xxxxxx.json  历史快照（支持撤销到任意点）
+  runs/<run_id>/    仿真运行（不可变快照 + 网表 + 日志 + 数据）
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import time
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from .model import CircuitDoc, CircuitView, Device, Label, Wire
+
+MAX_REVISIONS = 200
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def _atomic_write(path: Path, text: str) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+@dataclass
+class Revision:
+    version: int
+    ts: str
+    author: str
+    summary: str
+    ops: list[dict[str, Any]]
+    hash: str
+
+
+@dataclass
+class Project:
+    id: str
+    name: str
+    path: Path
+    doc: CircuitDoc
+    version: int = 0
+    created: str = field(default_factory=_now)
+    modified: str = field(default_factory=_now)
+    history: list[Revision] = field(default_factory=list)
+    undo_stack: list[CircuitDoc] = field(default_factory=list)
+    redo_stack: list[CircuitDoc] = field(default_factory=list)
+    pending_reviews: dict[str, dict[str, Any]] = field(default_factory=dict)
+    policy: dict[str, str] = field(default_factory=lambda: {
+        "param": "auto", "topology": "review", "meta": "auto",
+    })
+
+    # ---- 文件 ----
+    @property
+    def circuit_file(self) -> Path:
+        return self.path / "circuit.json"
+
+    @property
+    def meta_file(self) -> Path:
+        return self.path / "project.json"
+
+    @property
+    def history_file(self) -> Path:
+        return self.path / "history.jsonl"
+
+    @property
+    def runs_dir(self) -> Path:
+        d = self.path / "runs"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    @property
+    def sim_file(self) -> Path:
+        return self.path / "sim.json"
+
+    @property
+    def netlist_file(self) -> Path:
+        return self.path / "netlist.cir"
+
+    @property
+    def results_dir(self) -> Path:
+        d = self.path / "results"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def save_doc(self) -> None:
+        _atomic_write(self.circuit_file, self.doc.model_dump_json(indent=2))
+        _atomic_write(self.meta_file, json.dumps({
+            "id": self.id, "name": self.name, "version": self.version,
+            "created": self.created, "modified": self.modified,
+            "policy": self.policy,
+        }, indent=2, ensure_ascii=False))
+        self.save_sim_setup()
+
+    def save_sim_setup(self) -> None:
+        """仿真操作文件：AI 可以直接写这个 JSON，也可以走 API。"""
+        _atomic_write(self.sim_file, json.dumps({
+            "format": "ic_plato.sim/1",
+            "project": self.name,
+            "version": self.version,
+            "analysis": self.doc.sim.analysis,
+            "settings": self.doc.sim.model_dump(mode="json"),
+            "probes": [p.model_dump(mode="json") for p in self.doc.probes],
+        }, indent=2, ensure_ascii=False))
+
+    def write_netlist(self, text: str) -> None:
+        if text:
+            _atomic_write(self.netlist_file, text)
+
+    def write_result_csv(self, run_id: str, result: dict[str, Any]) -> Path:
+        """把一次仿真保存成可直接放进 Excel / Python 的数据点文件。"""
+        import csv
+
+        target = self.results_dir / f"{run_id}.csv"
+        rows = max([len(result.get("scale") or [])]
+                   + [len(s.get("values") or []) for s in result.get("series") or []])
+        if rows == 0:
+            rows = 1
+        scale = result.get("scale") or list(range(rows))
+        header = [("index" if result.get("mode") == "op" else "scale")]
+        for series in result.get("series") or []:
+            header.append(str(series.get("expr") or series.get("label") or "value"))
+            if series.get("complex"):
+                header.append(f"{series.get('expr') or 'value'}_phase")
+        with target.open("w", encoding="utf-8", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow(header)
+            for i in range(rows):
+                row = [scale[i] if i < len(scale) else ""]
+                for series in result.get("series") or []:
+                    values = series.get("values") or []
+                    row.append(values[i] if i < len(values) else "")
+                    if series.get("complex"):
+                        phase = series.get("phase") or []
+                        row.append(phase[i] if i < len(phase) else "")
+                writer.writerow(row)
+        return target
+
+    def log(self, author: str, summary: str) -> None:
+        try:
+            with (self.path / "project.log").open("a", encoding="utf-8") as f:
+                f.write(f"{_now()} [{author}] {summary}\n")
+        except OSError:
+            pass
+
+    def append_history(self, rev: Revision) -> None:
+        self.history.append(rev)
+        with self.history_file.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({
+                "version": rev.version, "ts": rev.ts, "author": rev.author,
+                "summary": rev.summary, "ops": rev.ops, "hash": rev.hash,
+            }, ensure_ascii=False) + "\n")
+        revdir = self.path / "revisions"
+        revdir.mkdir(exist_ok=True)
+        _atomic_write(revdir / f"{rev.version:06d}.json", self.doc.model_dump_json())
+        # 清理过老快照
+        files = sorted(revdir.glob("*.json"))
+        if len(files) > MAX_REVISIONS:
+            for f in files[: len(files) - MAX_REVISIONS]:
+                f.unlink(missing_ok=True)
+
+
+class Store:
+    def __init__(self, root: Path) -> None:
+        self.root = Path(root)
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.projects: dict[str, Project] = {}
+        self.active: Project | None = None
+        self._bootstrap_examples()
+
+    # ---- 创建/打开 ----
+    def create(self, name: str) -> Project:
+        pid = "proj_" + uuid.uuid4().hex[:8]
+        p = self.root / pid
+        p.mkdir(parents=True, exist_ok=True)
+        doc = CircuitDoc(name=name)
+        proj = Project(id=pid, name=name, path=p, doc=doc, version=0)
+        proj.save_doc()
+        proj.append_history(Revision(0, _now(), "system", "创建工程", [], doc.content_hash()))
+        self.projects[pid] = proj
+        self.active = proj
+        return proj
+
+    def open(self, pid: str) -> Project:
+        if pid in self.projects:
+            self.active = self.projects[pid]
+            return self.active
+        p = self.root / pid
+        if not p.exists():
+            raise FileNotFoundError(pid)
+        meta = json.loads((p / "project.json").read_text(encoding="utf-8"))
+        doc = CircuitDoc.model_validate_json((p / "circuit.json").read_text(encoding="utf-8"))
+        proj = Project(
+            id=meta["id"], name=meta.get("name", doc.name), path=p, doc=doc,
+            version=int(meta.get("version", 0)),
+            created=meta.get("created", _now()), modified=meta.get("modified", _now()),
+        )
+        proj.policy.update(meta.get("policy") or {})
+        hf = p / "history.jsonl"
+        if hf.exists():
+            for line in hf.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    r = json.loads(line)
+                    proj.history.append(Revision(
+                        r["version"], r["ts"], r.get("author", "?"),
+                        r.get("summary", ""), r.get("ops", []), r.get("hash", ""),
+                    ))
+        self.projects[pid] = proj
+        self.active = proj
+        return proj
+
+    def list(self) -> list[dict[str, Any]]:
+        out = []
+        for p in sorted(self.root.iterdir()):
+            if not p.is_dir():
+                continue
+            mf = p / "project.json"
+            if not mf.exists():
+                continue
+            try:
+                meta = json.loads(mf.read_text(encoding="utf-8"))
+            except Exception:  # noqa: BLE001
+                continue
+            runs = list((p / "runs").glob("*/result.json")) if (p / "runs").exists() else []
+            out.append({
+                "id": meta.get("id", p.name),
+                "name": meta.get("name", p.name),
+                "version": meta.get("version", 0),
+                "modified": meta.get("modified", ""),
+                "runs": len(runs),
+                "active": bool(self.active and self.active.id == meta.get("id", p.name)),
+            })
+        return sorted(out, key=lambda x: x["modified"], reverse=True)
+
+    # ---- 提交 ----
+    def commit(self, new_doc: CircuitDoc, *, author: str, summary: str,
+               ops: list[dict[str, Any]]) -> Project:
+        proj = self.require()
+        proj.undo_stack.append(proj.doc)
+        proj.undo_stack = proj.undo_stack[-50:]
+        proj.redo_stack.clear()
+        proj.doc = new_doc
+        proj.version += 1
+        proj.modified = _now()
+        proj.save_doc()
+        proj.append_history(Revision(proj.version, proj.modified, author, summary, ops,
+                                     new_doc.content_hash()))
+        proj.log(author, f"v{proj.version} {summary}")
+        return proj
+
+    def undo(self, author: str = "human") -> Project:
+        proj = self.require()
+        if not proj.undo_stack:
+            raise ValueError("没有可撤销的操作")
+        proj.redo_stack.append(proj.doc)
+        proj.doc = proj.undo_stack.pop()
+        proj.version += 1
+        proj.modified = _now()
+        proj.save_doc()
+        proj.append_history(Revision(proj.version, proj.modified, author, "撤销", [],
+                                     proj.doc.content_hash()))
+        proj.log(author, f"v{proj.version} 撤销")
+        return proj
+
+    def redo(self, author: str = "human") -> Project:
+        proj = self.require()
+        if not proj.redo_stack:
+            raise ValueError("没有可重做的操作")
+        proj.undo_stack.append(proj.doc)
+        proj.doc = proj.redo_stack.pop()
+        proj.version += 1
+        proj.modified = _now()
+        proj.save_doc()
+        proj.append_history(Revision(proj.version, proj.modified, author, "重做", [],
+                                     proj.doc.content_hash()))
+        proj.log(author, f"v{proj.version} 重做")
+        return proj
+
+    def restore(self, version: int, author: str = "human") -> Project:
+        """恢复到某个历史版本（生成新版本，不删除历史）。"""
+        proj = self.require()
+        f = proj.path / "revisions" / f"{version:06d}.json"
+        if not f.exists():
+            raise FileNotFoundError(f"版本 {version} 的快照不存在")
+        doc = CircuitDoc.model_validate_json(f.read_text(encoding="utf-8"))
+        return self.commit(doc, author=author, summary=f"恢复到版本 {version}", ops=[])
+
+    def require(self) -> Project:
+        if self.active is None:
+            raise RuntimeError("没有打开的工程")
+        return self.active
+
+    def _bootstrap_examples(self) -> None:
+        """首次启动时给一个空工程，避免界面空白。"""
+        if any(self.root.iterdir()):
+            return
+        self.create("untitled")
+
+
+# ---------------------------------------------------------------------------
+# 差异
+# ---------------------------------------------------------------------------
+
+def _dev_sig(d: Device) -> dict[str, Any]:
+    return {"type": d.type, "name": d.name, "params": d.params,
+            "model": d.model.model_dump() if d.model else None}
+
+
+def diff_docs(a: CircuitDoc, b: CircuitDoc) -> dict[str, Any]:
+    A = {d.id: d for d in a.devices}
+    B = {d.id: d for d in b.devices}
+    Wa = {w.id: w for w in a.wires}
+    Wb = {w.id: w for w in b.wires}
+    La = {l.id: l for l in a.labels}
+    Lb = {l.id: l for l in b.labels}
+
+    added_dev = [{"id": i, "name": B[i].name, "type": B[i].type} for i in B if i not in A]
+    removed_dev = [{"id": i, "name": A[i].name, "type": A[i].type} for i in A if i not in B]
+    changed_dev = []
+    moved_dev = []
+    for i in A.keys() & B.keys():
+        sa, sb = _dev_sig(A[i]), _dev_sig(B[i])
+        if sa != sb:
+            changed = {}
+            for k in ("name", "params", "model", "type"):
+                if sa[k] != sb[k]:
+                    if k == "params":
+                        keys = set(sa[k]) | set(sb[k])
+                        changed["params"] = {
+                            kk: {"from": sa[k].get(kk), "to": sb[k].get(kk)}
+                            for kk in keys if sa[k].get(kk) != sb[k].get(kk)
+                        }
+                    else:
+                        changed[k] = {"from": sa[k], "to": sb[k]}
+            changed_dev.append({"id": i, "name": B[i].name, "changes": changed})
+        if A[i].layout.model_dump() != B[i].layout.model_dump():
+            moved_dev.append({"id": i, "name": B[i].name,
+                              "from": A[i].layout.model_dump(), "to": B[i].layout.model_dump()})
+
+    return {
+        "from_version": None,
+        "devices": {"added": added_dev, "removed": removed_dev,
+                    "changed": changed_dev, "moved": moved_dev},
+        "wires": {
+            "added": [{"id": i, "points": Wb[i].points} for i in Wb if i not in Wa],
+            "removed": [{"id": i, "points": Wa[i].points} for i in Wa if i not in Wb],
+            "changed": [
+                {"id": i, "from": Wa[i].points, "to": Wb[i].points}
+                for i in Wa.keys() & Wb.keys() if Wa[i].points != Wb[i].points
+            ],
+        },
+        "labels": {
+            "added": [{"id": i, "text": Lb[i].text} for i in Lb if i not in La],
+            "removed": [{"id": i, "text": La[i].text} for i in La if i not in Lb],
+            "changed": [
+                {"id": i, "from": La[i].text, "to": Lb[i].text}
+                for i in La.keys() & Lb.keys() if La[i].text != Lb[i].text
+            ],
+        },
+        "sim": {"from": a.sim.model_dump(), "to": b.sim.model_dump()} if a.sim != b.sim else None,
+        "summary": _diff_summary(added_dev, removed_dev, changed_dev, moved_dev,
+                                 len(Wb) - len(Wa), len(Lb) - len(La)),
+    }
+
+
+def _diff_summary(added: list, removed: list, changed: list, moved: list,
+                  dw: int, dl: int) -> str:
+    parts = []
+    if added:
+        parts.append(f"+{len(added)} 器件")
+    if removed:
+        parts.append(f"-{len(removed)} 器件")
+    if changed:
+        parts.append(f"改 {len(changed)} 器件参数")
+    if moved:
+        parts.append(f"移动 {len(moved)}")
+    if dw:
+        parts.append(f"{'+' if dw > 0 else ''}{dw} 导线")
+    if dl:
+        parts.append(f"{'+' if dl > 0 else ''}{dl} 标签")
+    return "，".join(parts) or "无变化"

@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Build / runtime artifacts
+.build/
+dist_win/
+frontend/node_modules/
+frontend/dist/
+.simwork/
+logs/
+*.spec
+
+# Large simulation artifacts (keep project definitions, not waveforms)
+projects/*/runs/
+projects/*/revisions/
+projects/*/results/*.csv
+projects/*/results/*.json
+
+# Old backups
+.attic_old/
+.attic_final/
+.attic_projects/
+.attic_zz/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

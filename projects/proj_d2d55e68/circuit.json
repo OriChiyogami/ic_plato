@@ -1,0 +1,432 @@
+{
+  "schema_version": 1,
+  "name": "05_tx_eye",
+  "devices": [
+    {
+      "id": "dev_075af3b1da",
+      "type": "V",
+      "name": "VDD",
+      "params": {
+        "waveform": "dc",
+        "dc": "1.0",
+        "ac": "0"
+      },
+      "model": null,
+      "layout": {
+        "x": 200.0,
+        "y": 300.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_17923854f9",
+      "type": "GND",
+      "name": "GND1",
+      "params": {},
+      "model": null,
+      "layout": {
+        "x": 200.0,
+        "y": 380.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_cbf38f0cd7",
+      "type": "V",
+      "name": "VDATA",
+      "params": {
+        "waveform": "pwl",
+        "pwl": "0 1.0 9.25e-11 1.0 1.075e-10 0.0 3.925e-10 0.0 4.075e-10 1.0 4.925e-10 1.0 5.075e-10 0.0 6.925e-10 0.0 7.075e-10 1.0 7.925e-10 1.0 8.075e-10 0.0 9.925e-10 0.0 1.008e-09 1.0 1.192e-09 1.0 1.208e-09 0.0 1.293e-09 0.0 1.308e-09 1.0 1.492e-09 1.0 1.508e-09 0.0 1.593e-09 0.0 1.608e-09 1.0 1.693e-09 1.0 1.708e-09 0.0 1.792e-09 0.0 1.808e-09 1.0 1.993e-09 1.0 2.007e-09 0.0 2.093e-09 0.0 2.108e-09 1.0 2.493e-09 1.0 2.507e-09 0.0 2.593e-09 0.0 2.607e-09 1.0 2.793e-09 1.0 2.808e-09 0.0 3.093e-09 0.0 3.107e-09 1.0 3.293e-09 1.0 3.308e-09 0.0 3.393e-09 0.0 3.408e-09 1.0 3.493e-09 1.0 3.508e-09 0.0 3.693e-09 0.0 3.707e-09 1.0 3.792e-09 1.0 3.808e-09 0.0 3.892e-09 0.0 3.908e-09 1.0 4.193e-09 1.0 4.208e-09 0.0 4.293e-09 0.0 4.308e-09 1.0 4.592e-09 1.0 4.608e-09 0.0 4.792e-09 0.0 4.808e-09 1.0 4.992e-09 1.0 5.008e-09 0.0 5.193e-09 0.0 5.208e-09 1.0 5.293e-09 1.0 5.308e-09 0.0 5.393e-09 0.0 5.408e-09 1.0 5.493e-09 1.0 5.508e-09 0.0 5.593e-09 0.0 5.608e-09 1.0 5.693e-09 1.0 5.708e-09 0.0 5.792e-09 0.0 5.808e-09 1.0 6.4e-09 1.0",
+        "dc": "1",
+        "ac": "0"
+      },
+      "model": null,
+      "layout": {
+        "x": 100.0,
+        "y": 520.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_251209462f",
+      "type": "PMOS",
+      "name": "MP",
+      "params": {
+        "w": "4u",
+        "l": "30n",
+        "m": "1",
+        "nf": "1"
+      },
+      "model": {
+        "library_id": "lib_predictive28",
+        "model": "pch28",
+        "entry_id": "pch28"
+      },
+      "layout": {
+        "x": 520.0,
+        "y": 240.0,
+        "rot": 180,
+        "mirror": true
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_f1a9c77025",
+      "type": "NMOS",
+      "name": "MN",
+      "params": {
+        "w": "2u",
+        "l": "30n",
+        "m": "1",
+        "nf": "1"
+      },
+      "model": {
+        "library_id": "lib_predictive28",
+        "model": "nch28",
+        "entry_id": "nch28"
+      },
+      "layout": {
+        "x": 520.0,
+        "y": 420.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_374a7b90f5",
+      "type": "C",
+      "name": "CL",
+      "params": {
+        "c": "10f"
+      },
+      "model": null,
+      "layout": {
+        "x": 700.0,
+        "y": 330.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_dc609d6eaa",
+      "type": "GND",
+      "name": "GND2",
+      "params": {},
+      "model": null,
+      "layout": {
+        "x": 760.0,
+        "y": 680.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    }
+  ],
+  "wires": [
+    {
+      "id": "wire_66b9a27f7c",
+      "points": [
+        [
+          200.0,
+          270.0
+        ],
+        [
+          200.0,
+          120.0
+        ],
+        [
+          560.0,
+          120.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_6771bc74fa",
+      "points": [
+        [
+          520.0,
+          120.0
+        ],
+        [
+          520.0,
+          200.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_c3dc762dec",
+      "points": [
+        [
+          560.0,
+          120.0
+        ],
+        [
+          560.0,
+          240.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_be6c2c4294",
+      "points": [
+        [
+          200.0,
+          330.0
+        ],
+        [
+          200.0,
+          380.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_ec2ae005d8",
+      "points": [
+        [
+          520.0,
+          620.0
+        ],
+        [
+          760.0,
+          620.0
+        ],
+        [
+          760.0,
+          680.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_ca8e5e697f",
+      "points": [
+        [
+          520.0,
+          460.0
+        ],
+        [
+          520.0,
+          620.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_0f1f4cd194",
+      "points": [
+        [
+          560.0,
+          420.0
+        ],
+        [
+          560.0,
+          620.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_32877c8f6c",
+      "points": [
+        [
+          700.0,
+          360.0
+        ],
+        [
+          700.0,
+          620.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_976905c68c",
+      "points": [
+        [
+          100.0,
+          550.0
+        ],
+        [
+          100.0,
+          620.0
+        ],
+        [
+          520.0,
+          620.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_a4df6c17a4",
+      "points": [
+        [
+          480.0,
+          240.0
+        ],
+        [
+          480.0,
+          420.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_b991366b50",
+      "points": [
+        [
+          100.0,
+          490.0
+        ],
+        [
+          100.0,
+          470.0
+        ],
+        [
+          460.0,
+          470.0
+        ],
+        [
+          460.0,
+          420.0
+        ],
+        [
+          480.0,
+          420.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_3cfa106f4b",
+      "points": [
+        [
+          520.0,
+          280.0
+        ],
+        [
+          520.0,
+          380.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_50bbec548a",
+      "points": [
+        [
+          700.0,
+          300.0
+        ],
+        [
+          700.0,
+          280.0
+        ],
+        [
+          520.0,
+          280.0
+        ]
+      ],
+      "width": 2.0
+    }
+  ],
+  "labels": [
+    {
+      "id": "lbl_7782c5c4c8",
+      "text": "OUT",
+      "x": 520.0,
+      "y": 330.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_da9bd15550",
+      "text": "IN",
+      "x": 300.0,
+      "y": 470.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_7f235afcb7",
+      "text": "VDD",
+      "x": 400.0,
+      "y": 120.0,
+      "rot": 0
+    }
+  ],
+  "notes": "",
+  "sim": {
+    "analysis": "tran",
+    "tran_step": "2p",
+    "tran_stop": "6.4n",
+    "tran_start": "0",
+    "ac_dec": 10,
+    "ac_fstart": "1",
+    "ac_fstop": "10G",
+    "temperature": 27.0,
+    "corner": "tt",
+    "extra_options": "reltol=1e-5 abstol=1e-12 vntol=1e-7",
+    "measures": [],
+    "extra_control": []
+  }
+}

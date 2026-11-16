@@ -1,0 +1,12 @@
+{
+  "id": "proj_52b90b47",
+  "name": "editable",
+  "version": 1,
+  "created": "2026-11-16T14:41:56+08:00",
+  "modified": "2026-11-16T14:41:56+08:00",
+  "policy": {
+    "param": "auto",
+    "topology": "review",
+    "meta": "auto"
+  }
+}

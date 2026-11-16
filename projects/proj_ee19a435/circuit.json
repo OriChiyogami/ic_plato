@@ -1,0 +1,1344 @@
+{
+  "schema_version": 1,
+  "name": "03_cmos_latch",
+  "devices": [
+    {
+      "id": "dev_8f8c4186ee",
+      "type": "PMOS",
+      "name": "M_X0_MP",
+      "params": {
+        "w": "1.0u",
+        "l": "30n",
+        "m": "1",
+        "nf": "1"
+      },
+      "model": {
+        "library_id": "lib_predictive28",
+        "model": "pch28",
+        "entry_id": "pch28"
+      },
+      "layout": {
+        "x": 260.0,
+        "y": 220.0,
+        "rot": 180,
+        "mirror": true
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_56bf3b497a",
+      "type": "NMOS",
+      "name": "M_X0_MN",
+      "params": {
+        "w": "0.6u",
+        "l": "30n",
+        "m": "1",
+        "nf": "1"
+      },
+      "model": {
+        "library_id": "lib_predictive28",
+        "model": "nch28",
+        "entry_id": "nch28"
+      },
+      "layout": {
+        "x": 260.0,
+        "y": 600.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_ec720f3064",
+      "type": "NMOS",
+      "name": "MN1",
+      "params": {
+        "w": "0.6u",
+        "l": "30n",
+        "m": "1",
+        "nf": "1"
+      },
+      "model": {
+        "library_id": "lib_predictive28",
+        "model": "nch28",
+        "entry_id": "nch28"
+      },
+      "layout": {
+        "x": 460.0,
+        "y": 600.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_61244c6f85",
+      "type": "PMOS",
+      "name": "MP1",
+      "params": {
+        "w": "0.9u",
+        "l": "30n",
+        "m": "1",
+        "nf": "1"
+      },
+      "model": {
+        "library_id": "lib_predictive28",
+        "model": "pch28",
+        "entry_id": "pch28"
+      },
+      "layout": {
+        "x": 460.0,
+        "y": 220.0,
+        "rot": 180,
+        "mirror": true
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_9457428622",
+      "type": "PMOS",
+      "name": "M_X1_MP",
+      "params": {
+        "w": "1.0u",
+        "l": "30n",
+        "m": "1",
+        "nf": "1"
+      },
+      "model": {
+        "library_id": "lib_predictive28",
+        "model": "pch28",
+        "entry_id": "pch28"
+      },
+      "layout": {
+        "x": 660.0,
+        "y": 220.0,
+        "rot": 180,
+        "mirror": true
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_a83de5b64d",
+      "type": "NMOS",
+      "name": "M_X1_MN",
+      "params": {
+        "w": "0.6u",
+        "l": "30n",
+        "m": "1",
+        "nf": "1"
+      },
+      "model": {
+        "library_id": "lib_predictive28",
+        "model": "nch28",
+        "entry_id": "nch28"
+      },
+      "layout": {
+        "x": 660.0,
+        "y": 600.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_56a44c1d39",
+      "type": "PMOS",
+      "name": "M_X2_MP",
+      "params": {
+        "w": "1.0u",
+        "l": "30n",
+        "m": "1",
+        "nf": "1"
+      },
+      "model": {
+        "library_id": "lib_predictive28",
+        "model": "pch28",
+        "entry_id": "pch28"
+      },
+      "layout": {
+        "x": 860.0,
+        "y": 220.0,
+        "rot": 180,
+        "mirror": true
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_b2b2a99771",
+      "type": "NMOS",
+      "name": "M_X2_MN",
+      "params": {
+        "w": "0.6u",
+        "l": "30n",
+        "m": "1",
+        "nf": "1"
+      },
+      "model": {
+        "library_id": "lib_predictive28",
+        "model": "nch28",
+        "entry_id": "nch28"
+      },
+      "layout": {
+        "x": 860.0,
+        "y": 600.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_eee251f167",
+      "type": "NMOS",
+      "name": "MN2",
+      "params": {
+        "w": "0.6u",
+        "l": "30n",
+        "m": "1",
+        "nf": "1"
+      },
+      "model": {
+        "library_id": "lib_predictive28",
+        "model": "nch28",
+        "entry_id": "nch28"
+      },
+      "layout": {
+        "x": 1060.0,
+        "y": 600.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_4be44870fe",
+      "type": "PMOS",
+      "name": "MP2",
+      "params": {
+        "w": "0.9u",
+        "l": "30n",
+        "m": "1",
+        "nf": "1"
+      },
+      "model": {
+        "library_id": "lib_predictive28",
+        "model": "pch28",
+        "entry_id": "pch28"
+      },
+      "layout": {
+        "x": 1060.0,
+        "y": 220.0,
+        "rot": 180,
+        "mirror": true
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_2ddbde77c0",
+      "type": "V",
+      "name": "VDD",
+      "params": {
+        "waveform": "dc",
+        "dc": "1.0",
+        "ac": "0"
+      },
+      "model": null,
+      "layout": {
+        "x": 100.0,
+        "y": 200.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_8bfb62ca31",
+      "type": "V",
+      "name": "VCLK",
+      "params": {
+        "waveform": "pulse",
+        "v1": "0",
+        "v2": "1.0",
+        "td": "0",
+        "tr": "20p",
+        "tf": "20p",
+        "pw": "1n",
+        "per": "2n",
+        "dc": "1",
+        "ac": "0"
+      },
+      "model": null,
+      "layout": {
+        "x": 100.0,
+        "y": 400.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    },
+    {
+      "id": "dev_13916cc0c4",
+      "type": "V",
+      "name": "VD",
+      "params": {
+        "waveform": "pulse",
+        "v1": "0",
+        "v2": "1.0",
+        "td": "0.25n",
+        "tr": "20p",
+        "tf": "20p",
+        "pw": "1.6n",
+        "per": "4n",
+        "dc": "1",
+        "ac": "0"
+      },
+      "model": null,
+      "layout": {
+        "x": 100.0,
+        "y": 600.0,
+        "rot": 0,
+        "mirror": false
+      },
+      "locked": false,
+      "comment": "",
+      "block_module": null,
+      "block_name": null,
+      "block_pins": [],
+      "block_shapes": [],
+      "block_subckt": null,
+      "block_libs": []
+    }
+  ],
+  "wires": [
+    {
+      "id": "wire_9bb34ff23e",
+      "points": [
+        [
+          260.0,
+          100.0
+        ],
+        [
+          1100.0,
+          100.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_7258eb1b04",
+      "points": [
+        [
+          260.0,
+          700.0
+        ],
+        [
+          1100.0,
+          700.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_65a81448aa",
+      "points": [
+        [
+          260.0,
+          640.0
+        ],
+        [
+          260.0,
+          700.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_d2dc0b9369",
+      "points": [
+        [
+          300.0,
+          600.0
+        ],
+        [
+          300.0,
+          700.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_4eb3f35f05",
+      "points": [
+        [
+          500.0,
+          600.0
+        ],
+        [
+          500.0,
+          700.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_94d3aa2594",
+      "points": [
+        [
+          660.0,
+          640.0
+        ],
+        [
+          660.0,
+          700.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_92beac1c73",
+      "points": [
+        [
+          700.0,
+          600.0
+        ],
+        [
+          700.0,
+          700.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_8c409c2c4b",
+      "points": [
+        [
+          860.0,
+          640.0
+        ],
+        [
+          860.0,
+          700.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_fcd47ee095",
+      "points": [
+        [
+          900.0,
+          600.0
+        ],
+        [
+          900.0,
+          700.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_67875d10c2",
+      "points": [
+        [
+          1100.0,
+          600.0
+        ],
+        [
+          1100.0,
+          700.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_a3fbf104e0",
+      "points": [
+        [
+          220.0,
+          220.0
+        ],
+        [
+          190.0,
+          220.0
+        ],
+        [
+          190.0,
+          300.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_e957f804ba",
+      "points": [
+        [
+          220.0,
+          600.0
+        ],
+        [
+          180.0,
+          600.0
+        ],
+        [
+          180.0,
+          300.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_2a7378d1be",
+      "points": [
+        [
+          420.0,
+          600.0
+        ],
+        [
+          390.0,
+          600.0
+        ],
+        [
+          390.0,
+          300.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_eaa5e82156",
+      "points": [
+        [
+          1020.0,
+          220.0
+        ],
+        [
+          990.0,
+          220.0
+        ],
+        [
+          990.0,
+          300.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_c003429310",
+      "points": [
+        [
+          180.0,
+          300.0
+        ],
+        [
+          990.0,
+          300.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_b50d07aeb1",
+      "points": [
+        [
+          460.0,
+          640.0
+        ],
+        [
+          520.0,
+          640.0
+        ],
+        [
+          520.0,
+          320.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_10bf2ff4ce",
+      "points": [
+        [
+          460.0,
+          180.0
+        ],
+        [
+          400.0,
+          180.0
+        ],
+        [
+          400.0,
+          320.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_9be24b3586",
+      "points": [
+        [
+          400.0,
+          320.0
+        ],
+        [
+          520.0,
+          320.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_df9ab9676f",
+      "points": [
+        [
+          460.0,
+          560.0
+        ],
+        [
+          460.0,
+          340.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_afbf9985fa",
+      "points": [
+        [
+          460.0,
+          260.0
+        ],
+        [
+          530.0,
+          260.0
+        ],
+        [
+          530.0,
+          340.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_22ed1c6566",
+      "points": [
+        [
+          620.0,
+          220.0
+        ],
+        [
+          590.0,
+          220.0
+        ],
+        [
+          590.0,
+          340.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_7d11698ec6",
+      "points": [
+        [
+          620.0,
+          600.0
+        ],
+        [
+          580.0,
+          600.0
+        ],
+        [
+          580.0,
+          340.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_481b4697da",
+      "points": [
+        [
+          1060.0,
+          560.0
+        ],
+        [
+          1060.0,
+          340.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_4f48e32abe",
+      "points": [
+        [
+          1060.0,
+          260.0
+        ],
+        [
+          1120.0,
+          260.0
+        ],
+        [
+          1120.0,
+          340.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_2925b69e2a",
+      "points": [
+        [
+          460.0,
+          340.0
+        ],
+        [
+          1120.0,
+          340.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_86a76c97bc",
+      "points": [
+        [
+          260.0,
+          180.0
+        ],
+        [
+          260.0,
+          100.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_d9e8d855c4",
+      "points": [
+        [
+          300.0,
+          220.0
+        ],
+        [
+          300.0,
+          100.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_9139584c3c",
+      "points": [
+        [
+          500.0,
+          220.0
+        ],
+        [
+          500.0,
+          100.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_14e0e8e6f0",
+      "points": [
+        [
+          660.0,
+          180.0
+        ],
+        [
+          660.0,
+          100.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_6a2c85290c",
+      "points": [
+        [
+          700.0,
+          220.0
+        ],
+        [
+          700.0,
+          100.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_9c9398f509",
+      "points": [
+        [
+          860.0,
+          180.0
+        ],
+        [
+          860.0,
+          100.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_033449ec31",
+      "points": [
+        [
+          900.0,
+          220.0
+        ],
+        [
+          900.0,
+          100.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_cebd76462b",
+      "points": [
+        [
+          1100.0,
+          220.0
+        ],
+        [
+          1100.0,
+          100.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_6c0c2b5df2",
+      "points": [
+        [
+          260.0,
+          260.0
+        ],
+        [
+          320.0,
+          260.0
+        ],
+        [
+          320.0,
+          360.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_cfe1119d2f",
+      "points": [
+        [
+          260.0,
+          560.0
+        ],
+        [
+          260.0,
+          360.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_c318e5ac00",
+      "points": [
+        [
+          420.0,
+          220.0
+        ],
+        [
+          380.0,
+          220.0
+        ],
+        [
+          380.0,
+          360.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_1c3c48bcaf",
+      "points": [
+        [
+          1020.0,
+          600.0
+        ],
+        [
+          990.0,
+          600.0
+        ],
+        [
+          990.0,
+          360.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_b8efb7cf51",
+      "points": [
+        [
+          260.0,
+          360.0
+        ],
+        [
+          990.0,
+          360.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_d7c5f64a00",
+      "points": [
+        [
+          860.0,
+          260.0
+        ],
+        [
+          920.0,
+          260.0
+        ],
+        [
+          920.0,
+          380.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_969b1b7389",
+      "points": [
+        [
+          860.0,
+          560.0
+        ],
+        [
+          860.0,
+          380.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_f9750e8ae3",
+      "points": [
+        [
+          1060.0,
+          640.0
+        ],
+        [
+          1120.0,
+          640.0
+        ],
+        [
+          1120.0,
+          380.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_d59d82b75c",
+      "points": [
+        [
+          1060.0,
+          180.0
+        ],
+        [
+          1000.0,
+          180.0
+        ],
+        [
+          1000.0,
+          380.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_30897a0215",
+      "points": [
+        [
+          860.0,
+          380.0
+        ],
+        [
+          1120.0,
+          380.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_422e3ee522",
+      "points": [
+        [
+          660.0,
+          260.0
+        ],
+        [
+          720.0,
+          260.0
+        ],
+        [
+          720.0,
+          400.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_577e621fa9",
+      "points": [
+        [
+          660.0,
+          560.0
+        ],
+        [
+          660.0,
+          400.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_db02f6b14e",
+      "points": [
+        [
+          820.0,
+          220.0
+        ],
+        [
+          790.0,
+          220.0
+        ],
+        [
+          790.0,
+          400.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_a5f07f7964",
+      "points": [
+        [
+          820.0,
+          600.0
+        ],
+        [
+          780.0,
+          600.0
+        ],
+        [
+          780.0,
+          400.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_3a5e6e5d78",
+      "points": [
+        [
+          660.0,
+          400.0
+        ],
+        [
+          790.0,
+          400.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_283c6db5a6",
+      "points": [
+        [
+          100.0,
+          170.0
+        ],
+        [
+          100.0,
+          120.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_055b19c416",
+      "points": [
+        [
+          100.0,
+          230.0
+        ],
+        [
+          100.0,
+          270.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_c91edcff84",
+      "points": [
+        [
+          100.0,
+          370.0
+        ],
+        [
+          100.0,
+          330.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_b58ee61564",
+      "points": [
+        [
+          100.0,
+          430.0
+        ],
+        [
+          100.0,
+          470.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_38221240d8",
+      "points": [
+        [
+          100.0,
+          570.0
+        ],
+        [
+          100.0,
+          530.0
+        ]
+      ],
+      "width": 2.0
+    },
+    {
+      "id": "wire_5cd9ca2b80",
+      "points": [
+        [
+          100.0,
+          630.0
+        ],
+        [
+          100.0,
+          670.0
+        ]
+      ],
+      "width": 2.0
+    }
+  ],
+  "labels": [
+    {
+      "id": "lbl_44eaf6931e",
+      "text": "0",
+      "x": 1100.0,
+      "y": 700.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_3700a91f56",
+      "text": "CLK",
+      "x": 180.0,
+      "y": 300.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_a68c8a982a",
+      "text": "D",
+      "x": 400.0,
+      "y": 320.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_f8081f3692",
+      "text": "Q",
+      "x": 460.0,
+      "y": 340.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_cb0400f4ed",
+      "text": "VDD",
+      "x": 1100.0,
+      "y": 100.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_5870e96f61",
+      "text": "clkb",
+      "x": 260.0,
+      "y": 360.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_b36a0d23f2",
+      "text": "q2",
+      "x": 860.0,
+      "y": 380.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_2ac6ce0ba0",
+      "text": "qb",
+      "x": 660.0,
+      "y": 400.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_b0a44ec9cb",
+      "text": "VDD",
+      "x": 100.0,
+      "y": 120.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_702dae8cea",
+      "text": "0",
+      "x": 100.0,
+      "y": 270.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_52e48d8953",
+      "text": "CLK",
+      "x": 100.0,
+      "y": 330.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_094442618f",
+      "text": "0",
+      "x": 100.0,
+      "y": 470.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_98961029b7",
+      "text": "D",
+      "x": 100.0,
+      "y": 530.0,
+      "rot": 0
+    },
+    {
+      "id": "lbl_0f0f65c458",
+      "text": "0",
+      "x": 100.0,
+      "y": 670.0,
+      "rot": 0
+    }
+  ],
+  "notes": "",
+  "sim": {
+    "analysis": "tran",
+    "tran_step": "5p",
+    "tran_stop": "4n",
+    "tran_start": "0",
+    "ac_dec": 10,
+    "ac_fstart": "1",
+    "ac_fstop": "10G",
+    "temperature": 27.0,
+    "corner": "tt",
+    "extra_options": "reltol=1e-5 abstol=1e-12 vntol=1e-7",
+    "measures": [],
+    "extra_control": []
+  }
+}

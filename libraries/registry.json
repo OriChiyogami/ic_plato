@@ -1,0 +1,515 @@
+{
+  "libraries": [
+    {
+      "id": "lib_predictive28",
+      "name": "predictive28",
+      "path": "D:/ic_plato/libraries/predictive28.lib",
+      "kind": "model",
+      "nature": "predictive_model",
+      "nature_note": "28nm HPC 预测性 BSIM4（level=54）模型，由解析式标定得到，非 TSMC/GF 等代工厂 PDK，不可用于签核",
+      "source_note": "源自现有 SerDes 复现工程的 02_设计库/process/predictive28.lib（副本）",
+      "models": [
+        {
+          "name": "nch28",
+          "type": "nmos",
+          "level": "54",
+          "params": {
+            "level": "54",
+            "lmin": "3.0e-8",
+            "lmax": "2.0e-6",
+            "wmin": "3.0e-8",
+            "wmax": "2.0e-3",
+            "toxe": "1.35e-9",
+            "ndep": "2.0e18",
+            "vth0": "0.37679",
+            "k1": "0.0",
+            "k2": "0.0",
+            "k3": "0.0",
+            "u0": "120",
+            "ua": "1.6e-10",
+            "ub": "1.2e-19",
+            "uc": "8.0e-12",
+            "vsat": "1.6e5",
+            "rdsw": "240",
+            "dvt0": "1.10",
+            "dvt1": "0.55",
+            "eta0": "0.0025",
+            "pclm": "1.2",
+            "mobmod": "1",
+            "cgso": "1.8e-10",
+            "cgdo": "1.8e-10",
+            "xj": "8.0e-9",
+            "lint": "1.6e-9",
+            "wint": "8.0e-10"
+          }
+        },
+        {
+          "name": "pch28",
+          "type": "pmos",
+          "level": "54",
+          "params": {
+            "level": "54",
+            "lmin": "3.0e-8",
+            "lmax": "2.0e-6",
+            "wmin": "3.0e-8",
+            "wmax": "2.0e-3",
+            "toxe": "1.35e-9",
+            "ndep": "2.0e18",
+            "vth0": "-0.39316",
+            "k1": "0.0",
+            "k2": "0.0",
+            "k3": "0.0",
+            "u0": "90",
+            "ua": "3.0e-10",
+            "ub": "1.5e-19",
+            "uc": "1.2e-11",
+            "vsat": "1.4e5",
+            "rdsw": "470",
+            "dvt0": "1.05",
+            "dvt1": "0.55",
+            "eta0": "0.0020",
+            "pclm": "1.2",
+            "mobmod": "1",
+            "cgso": "1.8e-10",
+            "cgdo": "1.8e-10",
+            "xj": "8.0e-9",
+            "lint": "1.6e-9",
+            "wint": "8.0e-10"
+          }
+        },
+        {
+          "name": "nch28_lvt",
+          "type": "nmos",
+          "level": "54",
+          "params": {
+            "level": "54",
+            "lmin": "3.0e-8",
+            "lmax": "2.0e-6",
+            "wmin": "3.0e-8",
+            "wmax": "2.0e-3",
+            "toxe": "1.35e-9",
+            "ndep": "2.0e18",
+            "vth0": "0.2968",
+            "k1": "0.0",
+            "k2": "0.0",
+            "k3": "0.0",
+            "u0": "120",
+            "ua": "1.6e-10",
+            "ub": "1.2e-19",
+            "uc": "8.0e-12",
+            "vsat": "1.6e5",
+            "rdsw": "240",
+            "dvt0": "1.10",
+            "dvt1": "0.55",
+            "eta0": "0.0025",
+            "pclm": "1.2",
+            "mobmod": "1",
+            "cgso": "1.8e-10",
+            "cgdo": "1.8e-10",
+            "xj": "8.0e-9",
+            "lint": "1.6e-9",
+            "wint": "8.0e-10"
+          }
+        },
+        {
+          "name": "pch28_lvt",
+          "type": "pmos",
+          "level": "54",
+          "params": {
+            "level": "54",
+            "lmin": "3.0e-8",
+            "lmax": "2.0e-6",
+            "wmin": "3.0e-8",
+            "wmax": "2.0e-3",
+            "toxe": "1.35e-9",
+            "ndep": "2.0e18",
+            "vth0": "-0.4732",
+            "k1": "0.0",
+            "k2": "0.0",
+            "k3": "0.0",
+            "u0": "90",
+            "ua": "3.0e-10",
+            "ub": "1.5e-19",
+            "uc": "1.2e-11",
+            "vsat": "1.4e5",
+            "rdsw": "470",
+            "dvt0": "1.05",
+            "dvt1": "0.55",
+            "eta0": "0.0020",
+            "pclm": "1.2",
+            "mobmod": "1",
+            "cgso": "1.8e-10",
+            "cgdo": "1.8e-10",
+            "xj": "8.0e-9",
+            "lint": "1.6e-9",
+            "wint": "8.0e-10"
+          }
+        },
+        {
+          "name": "nch28_hvt",
+          "type": "nmos",
+          "level": "54",
+          "params": {
+            "level": "54",
+            "lmin": "3.0e-8",
+            "lmax": "2.0e-6",
+            "wmin": "3.0e-8",
+            "wmax": "2.0e-3",
+            "toxe": "1.35e-9",
+            "ndep": "2.0e18",
+            "vth0": "0.4568",
+            "k1": "0.0",
+            "k2": "0.0",
+            "k3": "0.0",
+            "u0": "120",
+            "ua": "1.6e-10",
+            "ub": "1.2e-19",
+            "uc": "8.0e-12",
+            "vsat": "1.6e5",
+            "rdsw": "240",
+            "dvt0": "1.10",
+            "dvt1": "0.55",
+            "eta0": "0.0025",
+            "pclm": "1.2",
+            "mobmod": "1",
+            "cgso": "1.8e-10",
+            "cgdo": "1.8e-10",
+            "xj": "8.0e-9",
+            "lint": "1.6e-9",
+            "wint": "8.0e-10"
+          }
+        },
+        {
+          "name": "pch28_hvt",
+          "type": "pmos",
+          "level": "54",
+          "params": {
+            "level": "54",
+            "lmin": "3.0e-8",
+            "lmax": "2.0e-6",
+            "wmin": "3.0e-8",
+            "wmax": "2.0e-3",
+            "toxe": "1.35e-9",
+            "ndep": "2.0e18",
+            "vth0": "-0.3132",
+            "k1": "0.0",
+            "k2": "0.0",
+            "k3": "0.0",
+            "u0": "90",
+            "ua": "3.0e-10",
+            "ub": "1.5e-19",
+            "uc": "1.2e-11",
+            "vsat": "1.4e5",
+            "rdsw": "470",
+            "dvt0": "1.05",
+            "dvt1": "0.55",
+            "eta0": "0.0020",
+            "pclm": "1.2",
+            "mobmod": "1",
+            "cgso": "1.8e-10",
+            "cgdo": "1.8e-10",
+            "xj": "8.0e-9",
+            "lint": "1.6e-9",
+            "wint": "8.0e-10"
+          }
+        },
+        {
+          "name": "nch28_io",
+          "type": "nmos",
+          "level": "54",
+          "params": {
+            "level": "54",
+            "lmin": "1.2e-7",
+            "lmax": "2.0e-6",
+            "wmin": "3.0e-8",
+            "wmax": "2.0e-3",
+            "toxe": "2.2e-9",
+            "ndep": "1.6e18",
+            "vth0": "0.42",
+            "k1": "0.0",
+            "k2": "0.0",
+            "k3": "0.0",
+            "u0": "42.0",
+            "ua": "1.0e-10",
+            "ub": "1.2e-19",
+            "uc": "8.0e-12",
+            "vsat": "6.0e4",
+            "rdsw": "320",
+            "dvt0": "0.9",
+            "dvt1": "0.55",
+            "eta0": "0.0025",
+            "pclm": "1.2",
+            "mobmod": "1",
+            "cgso": "2.4e-10",
+            "cgdo": "2.4e-10",
+            "xj": "8.0e-9",
+            "lint": "1.6e-9",
+            "wint": "8.0e-10"
+          }
+        },
+        {
+          "name": "pch28_io",
+          "type": "pmos",
+          "level": "54",
+          "params": {
+            "level": "54",
+            "lmin": "1.2e-7",
+            "lmax": "2.0e-6",
+            "wmin": "3.0e-8",
+            "wmax": "2.0e-3",
+            "toxe": "2.2e-9",
+            "ndep": "1.6e18",
+            "vth0": "-0.44",
+            "k1": "0.0",
+            "k2": "0.0",
+            "k3": "0.0",
+            "u0": "32.0",
+            "ua": "2.0e-10",
+            "ub": "1.5e-19",
+            "uc": "1.2e-11",
+            "vsat": "5.5e4",
+            "rdsw": "520",
+            "dvt0": "0.9",
+            "dvt1": "0.55",
+            "eta0": "0.0020",
+            "pclm": "1.2",
+            "mobmod": "1",
+            "cgso": "2.4e-10",
+            "cgdo": "2.4e-10",
+            "xj": "8.0e-9",
+            "lint": "1.6e-9",
+            "wint": "8.0e-10"
+          }
+        }
+      ],
+      "subckts": [],
+      "sha256": "f255f37bf621f039306512241d73be02ea09c0cbe1a542128807f2da78f1149f",
+      "descriptor_id": "desc_lib_predictive28",
+      "includes": []
+    },
+    {
+      "id": "lib_cells_28nm",
+      "name": "cells_28nm",
+      "path": "D:/ic_plato/libraries/cells_28nm.lib",
+      "kind": "subckt",
+      "nature": "user_model",
+      "nature_note": "自建 28nm 数字单元库（.subckt 封装，inv/nand2/nor2/tg/mux2/latch/dff），本身不是工艺模型；其晶体管引用 predictive28 的 nch28/pch28",
+      "source_note": "源自现有 SerDes 复现工程的 02_设计库/cells/cells.lib（副本，仅导入用）",
+      "models": [],
+      "subckts": [
+        {
+          "name": "inv",
+          "ports": [
+            "y",
+            "a",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "buf",
+          "ports": [
+            "y",
+            "a",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "nand2",
+          "ports": [
+            "y",
+            "a",
+            "b",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "nor2",
+          "ports": [
+            "y",
+            "a",
+            "b",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "tg",
+          "ports": [
+            "y",
+            "a",
+            "en",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "mux2",
+          "ports": [
+            "y",
+            "a",
+            "b",
+            "sel",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "latch",
+          "ports": [
+            "q",
+            "d",
+            "clk",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "dff",
+          "ports": [
+            "q",
+            "d",
+            "clk",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "xor2",
+          "ports": [
+            "y",
+            "a",
+            "b",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "mux2s",
+          "ports": [
+            "y",
+            "a",
+            "b",
+            "sel",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "inv_b",
+          "ports": [
+            "y",
+            "a",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "nand2_b",
+          "ports": [
+            "y",
+            "a",
+            "b",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "nand2_h",
+          "ports": [
+            "y",
+            "a",
+            "b",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "mux2s_b",
+          "ports": [
+            "y",
+            "a",
+            "b",
+            "sel",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "buf_b",
+          "ports": [
+            "y",
+            "a",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "latch_b",
+          "ports": [
+            "q",
+            "d",
+            "clk",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "dff_b",
+          "ports": [
+            "q",
+            "d",
+            "clk",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "ser21",
+          "ports": [
+            "y",
+            "de",
+            "do",
+            "ck",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "inv_h",
+          "ports": [
+            "y",
+            "a",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "buf_h",
+          "ports": [
+            "y",
+            "a",
+            "vdd",
+            "vss"
+          ]
+        },
+        {
+          "name": "dff_r",
+          "ports": [
+            "q",
+            "d",
+            "clk",
+            "rst",
+            "vdd",
+            "vss"
+          ]
+        }
+      ],
+      "sha256": "570acfac7b55ba0761defd12c149e2159d04edaa3902d6b218937b097bbb7901",
+      "descriptor_id": "desc_lib_cells_28nm",
+      "includes": []
+    }
+  ]
+}

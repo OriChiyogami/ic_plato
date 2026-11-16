@@ -1,0 +1,94 @@
+* ============================================================
+* predictive28.lib  v3  (calibrated)
+* 28nm HPC 预测性 BSIM4 模型（非 TSMC 官方 PDK，不可用于签核）
+*
+* 目标（tt, 27C, VDD=1.0V, W=1um/L=30nm）:
+*   NMOS: Vth ~ +0.30V, Idsat ~ 1.2 mA/um, Ron*W ~ 1.4 kohm*um
+*   PMOS: Vth ~ -0.32V, Idsat ~ 0.6 mA/um, Ron*W ~ 2.8 kohm*um
+*
+* 说明:
+*  - 关闭 K1/K2 体效应项（本设计所有器件源-体短接，Vbs=0）
+*  - 保留短沟道阈值滚降(DVT0/1)、速度饱和(VSAT)、源漏电阻(RDSW)、
+*    沟道长度调制(PCLM)、迁移率退化(UA/UB/UC)
+*  - 已剔除会造成阈值异常的 PDIBLC/PSBCE/DSUB/ETAB 组
+*  - VTH0 由 calibrate_vth.py 闭环标定，见 校准报告.md
+* ============================================================
+
+.model nch28 nmos level=54
++ LMIN=3.0e-8 LMAX=2.0e-6 WMIN=3.0e-8 WMAX=2.0e-3
++ TOXE=1.35e-9 NDEP=2.0e18
++ VTH0=0.4168 K1=0.0 K2=0.0 K3=0.0
++ U0=108.00 UA=1.6e-10 UB=1.2e-19 UC=8.0e-12
++ VSAT=1.6e5 RDSW=240
++ DVT0=1.10 DVT1=0.55 ETA0=0.0025
++ PCLM=1.2 MOBMOD=1
++ CGSO=1.8e-10 CGDO=1.8e-10
++ XJ=8.0e-9 LINT=1.6e-9 WINT=8.0e-10
+
+.model pch28 pmos level=54
++ LMIN=3.0e-8 LMAX=2.0e-6 WMIN=3.0e-8 WMAX=2.0e-3
++ TOXE=1.35e-9 NDEP=2.0e18
++ VTH0=-0.4332 K1=0.0 K2=0.0 K3=0.0
++ U0=81.00 UA=3.0e-10 UB=1.5e-19 UC=1.2e-11
++ VSAT=1.4e5 RDSW=470
++ DVT0=1.05 DVT1=0.55 ETA0=0.0020
++ PCLM=1.2 MOBMOD=1
++ CGSO=1.8e-10 CGDO=1.8e-10
++ XJ=8.0e-9 LINT=1.6e-9 WINT=8.0e-10
+
+* ============================================================
+* 器件档位（flavors）—— 同一工艺下的多阈值/多栅氧选项
+*   _lvt : 低阈值，高速数字（漏电大）
+*   _hvt : 高阈值，低漏电（电源开关/常开逻辑）
+*   _io  : 厚栅氧 2.2nm，1.8V IO / 部分 PLL 偏置
+* 说明：由 predictive28.lib 基础卡平移 Vth 得到，非 foundry 正式档位
+* ============================================================
+
+.model nch28_lvt nmos level=54
++ LMIN=3.0e-8 LMAX=2.0e-6 WMIN=3.0e-8 WMAX=2.0e-3
++ TOXE=1.35e-9 NDEP=2.0e18 VTH0=0.3368 K1=0.0 K2=0.0 K3=0.0
++ U0=108.00 UA=1.6e-10 UB=1.2e-19 UC=8.0e-12
++ VSAT=1.6e5 RDSW=240 DVT0=1.10 DVT1=0.55 ETA0=0.0025
++ PCLM=1.2 MOBMOD=1 CGSO=1.8e-10 CGDO=1.8e-10
++ XJ=8.0e-9 LINT=1.6e-9 WINT=8.0e-10
+
+.model pch28_lvt pmos level=54
++ LMIN=3.0e-8 LMAX=2.0e-6 WMIN=3.0e-8 WMAX=2.0e-3
++ TOXE=1.35e-9 NDEP=2.0e18 VTH0=-0.5132 K1=0.0 K2=0.0 K3=0.0
++ U0=81.00 UA=3.0e-10 UB=1.5e-19 UC=1.2e-11
++ VSAT=1.4e5 RDSW=470 DVT0=1.05 DVT1=0.55 ETA0=0.0020
++ PCLM=1.2 MOBMOD=1 CGSO=1.8e-10 CGDO=1.8e-10
++ XJ=8.0e-9 LINT=1.6e-9 WINT=8.0e-10
+
+.model nch28_hvt nmos level=54
++ LMIN=3.0e-8 LMAX=2.0e-6 WMIN=3.0e-8 WMAX=2.0e-3
++ TOXE=1.35e-9 NDEP=2.0e18 VTH0=0.4968 K1=0.0 K2=0.0 K3=0.0
++ U0=108.00 UA=1.6e-10 UB=1.2e-19 UC=8.0e-12
++ VSAT=1.6e5 RDSW=240 DVT0=1.10 DVT1=0.55 ETA0=0.0025
++ PCLM=1.2 MOBMOD=1 CGSO=1.8e-10 CGDO=1.8e-10
++ XJ=8.0e-9 LINT=1.6e-9 WINT=8.0e-10
+
+.model pch28_hvt pmos level=54
++ LMIN=3.0e-8 LMAX=2.0e-6 WMIN=3.0e-8 WMAX=2.0e-3
++ TOXE=1.35e-9 NDEP=2.0e18 VTH0=-0.3532 K1=0.0 K2=0.0 K3=0.0
++ U0=81.00 UA=3.0e-10 UB=1.5e-19 UC=1.2e-11
++ VSAT=1.4e5 RDSW=470 DVT0=1.05 DVT1=0.55 ETA0=0.0020
++ PCLM=1.2 MOBMOD=1 CGSO=1.8e-10 CGDO=1.8e-10
++ XJ=8.0e-9 LINT=1.6e-9 WINT=8.0e-10
+
+* 厚栅氧 IO 器件：TOXE 2.2nm，额定 1.8V（本设计用作 PLL 偏置/去耦，不参与高速翻转）
+.model nch28_io nmos level=54
++ LMIN=1.2e-7 LMAX=2.0e-6 WMIN=3.0e-8 WMAX=2.0e-3
++ TOXE=2.2e-9 NDEP=1.6e18 VTH0=0.4600 K1=0.0 K2=0.0 K3=0.0
++ U0=37.80 UA=1.0e-10 UB=1.2e-19 UC=8.0e-12
++ VSAT=6.0e4 RDSW=320 DVT0=0.9 DVT1=0.55 ETA0=0.0025
++ PCLM=1.2 MOBMOD=1 CGSO=2.4e-10 CGDO=2.4e-10
++ XJ=8.0e-9 LINT=1.6e-9 WINT=8.0e-10
+
+.model pch28_io pmos level=54
++ LMIN=1.2e-7 LMAX=2.0e-6 WMIN=3.0e-8 WMAX=2.0e-3
++ TOXE=2.2e-9 NDEP=1.6e18 VTH0=-0.4800 K1=0.0 K2=0.0 K3=0.0
++ U0=28.80 UA=2.0e-10 UB=1.5e-19 UC=1.2e-11
++ VSAT=5.5e4 RDSW=520 DVT0=0.9 DVT1=0.55 ETA0=0.0020
++ PCLM=1.2 MOBMOD=1 CGSO=2.4e-10 CGDO=2.4e-10
++ XJ=8.0e-9 LINT=1.6e-9 WINT=8.0e-10

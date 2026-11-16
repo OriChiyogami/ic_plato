@@ -1,0 +1,55 @@
+
+== A. 环境与库性质 ==
+  [PASS] ngspice 可用 — ngspice-47
+  [PASS] predictive28 已注册为模型库 — ['nch28', 'pch28', 'nch28_lvt']
+  [PASS] predictive28 标注为预测性模型（非 foundry PDK） — 预测性模型（非代工厂 PDK）
+  [PASS] cells_28nm 识别为 .subckt 单元库（非工艺模型） — 21 个 subckt
+
+== B. 阶段 1：RC 低通（保存/网表/真实瞬态） ==
+  [PASS] 网表由电路生成且含 R1/C1/源
+  [PASS] 网表含 .temp / .options / .control
+  [PASS] τ=1us 处 V(OUT)≈0.632V — 0.6334 V
+  [PASS] 5τ 后接近 1V — 0.9933 V
+  [PASS] 结果绑定电路版本 — v1
+
+== C. 阶段 2：CMOS 反相器（模型/引脚/OP/瞬态） ==
+  [PASS] MOS 四端映射 D/G/S/B 正确 — {'D': 'OUT', 'G': 'IN', 'S': '0', 'B': '0'}
+  [PASS] NMOS 绑定真实模型 nch28
+  [PASS] 网表 MOS 行顺序为 D G S B
+  [PASS] VIN=0 时输出高电平 — 1.0000 V
+  [PASS] OP 给出 NMOS 工作点 Vgs/Vds/Vth/gm — Vth=0.300 V, Id=150.9 nA
+  [PASS] NMOS Vth 与模型标定值(~0.30V)一致 — 0.3000 V
+  [PASS] PMOS |Vth| 与模型标定值(~0.32V)一致 — 0.3207 V
+  [PASS] 反相器翻转（输入高→输出低，输入低→输出高） — OUT@1ns=0.000 V, OUT@3ns=1.000 V
+
+== D. 阶段 3：导入的 CMOS 锁存器（内部节点/保持/改尺寸） ==
+  [PASS] 展开为 10 个晶体管（3 个反相器 + 2 个传输门） — 10 个
+  [PASS] 展开后的器件名符合 SPICE 首字母规则
+  [PASS] CLK=0 时锁存保持（D 已回 0 而 Q 仍为 1） — Q=1.000, D=0.000
+  [PASS] 能观察内部节点 qb / q2 — qb=0.000, q2=1.000
+  [PASS] AI 批量改参数被接受 — 改 2 器件参数
+  [PASS] 网表随参数修改更新
+  [PASS] 电路修改后旧结果不再标记为当前
+  [PASS] 加宽传输门后 D→Q 延迟变小 — 4.4 ps → 2.2 ps
+  [PASS] 改尺寸后仍保持锁存功能
+
+== E. AC 小信号 ==
+  [PASS] AC 复数数据解析（增益/相位）
+  [PASS] -3dB 频率与 1/(2πRC) 一致 — 159.18 kHz vs 理论 159.15 kHz
+  [PASS] 10×fc 处衰减 ≈0.0995
+
+== F. 修改记录 / 版本 / 撤销 / 差异 ==
+  [PASS] 参数修改立即生效
+  [PASS] 过期 base_version 被拒绝（409） — (409, 'version_conflict')
+  [PASS] 所有修改有审计记录（作者/摘要） — 3 条历史
+  [PASS] 可查看版本差异 — 改 1 器件参数
+  [PASS] 撤销恢复原值 — r=1k
+  [PASS] 重做可用
+  [PASS] 可恢复到历史版本（示例工程复原）
+
+== G. 权限策略（AI 拓扑修改需审阅） ==
+  [PASS] AI 拓扑修改进入待审阅而非直接生效 — pending_review
+  [PASS] 可拒绝待审阅修改
+  [PASS] 策略可切回自动
+
+===== 汇总: 39/39 项通过 =====
