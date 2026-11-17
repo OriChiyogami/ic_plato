@@ -253,7 +253,33 @@ call("POST", "/api/ai/apply", {
 
 完整规范见 `skills/ic-plato-circuit-design/SKILL.md`。
 
-## 8. 尚未提供
+## 8. 自定义仿真脚本
+
+```python
+script = {
+  "name": "eye_scan", "title": "眼图扫描",
+  "analysis": "tran",
+  "settings": {"tran_step": "5p", "tran_stop": "2n"},
+  "vectors": [{"expr": "v(OUT)", "label": "VOUT", "kind": "voltage"}],
+  "measures": ["meas tran vmax MAX v(OUT)"],
+  "control": [],
+  "plots": [{"kind": "wave", "title": "输出", "y": ["VOUT"]}],
+}
+call("PUT", "/api/sim/scripts/eye_scan", script)
+run = call("POST", "/api/sim/scripts/eye_scan/run", {"base_version": 12})
+while True:
+    info = call("GET", f"/api/sim/{run['run_id']}")
+    if info["status"] in ("done", "failed", "cancelled"):
+        break
+    time.sleep(0.2)
+res = call("GET", f"/api/ai/results/{run['run_id']}")
+print(res["series"], res["measures"])
+```
+
+`vectors` 支持 `v(out)`、`@m1[id]`、`i(v1)` 等 ngspice 表达式；脚本保存在
+工程 `simulations/<name>.json`，下次可直接 `POST /api/sim/scripts/{name}/run`。
+
+## 9. 尚未提供
 
 - MCP server（按需求，先把本地 REST 闭环跑通；接口已按 MCP 工具的粒度设计，后续包装成本低）
 - 流式波形（当前一次性返回数组；大瞬态可后续改分块读取）

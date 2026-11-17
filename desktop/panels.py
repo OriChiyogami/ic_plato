@@ -3,11 +3,12 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QFrame, QGroupBox,
     QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QMessageBox,
     QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QTableWidget,
     QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
@@ -16,6 +17,20 @@ from .canvas import fmt_si
 from .core import Workspace, nature_label
 
 MONO = QFont("Consolas", 9)
+
+
+class ClickLabel(QLabel):
+    clicked = Signal(object)
+
+    def __init__(self, text: str, payload: dict, parent=None) -> None:
+        super().__init__(text, parent)
+        self.payload = payload
+        self.setCursor(Qt.PointingHandCursor)
+        self.setToolTip("点击定位到问题位置并闪烁")
+
+    def mousePressEvent(self, ev) -> None:  # noqa: N802
+        self.clicked.emit(self.payload)
+        super().mousePressEvent(ev)
 
 
 def clear_layout(lay) -> None:
@@ -30,12 +45,14 @@ def clear_layout(lay) -> None:
 
 class PropertiesPanel(QWidget):
     def __init__(self, ws: Workspace, apply_cb: Callable[[list, str], None],
-                 add_wave: Callable[[str], None], select_cb: Callable[[dict | None], None]) -> None:
+                 add_wave: Callable[[str], None], select_cb: Callable[[dict | None], None],
+                 focus_cb: Callable[[dict], None] | None = None) -> None:
         super().__init__()
         self.ws = ws
         self.apply_cb = apply_cb
         self.add_wave = add_wave
         self.select_cb = select_cb
+        self.focus_cb = focus_cb
         self.sel: dict[str, str] | None = None
         self.result: dict[str, Any] | None = None
         self.wave_sel: set[str] = set()
@@ -117,10 +134,15 @@ class PropertiesPanel(QWidget):
         form = QFormLayout(box)
         form.setLabelAlignment(Qt.AlignRight)
         wf = dev.params.get("waveform", "dc")
+        array = next((a for a in self.ws.doc.arrays if dev.id in a.device_ids), None)
+        from app.arrays import evaluate, format_param
+
         for key, spec in defn.get("params", {}).items():
             group = spec.get("group")
             if group and group != wf:
                 continue
+            label = f"{spec.get('label', key)} ({spec.get('unit', '')})"
+            governed = bool(array and key in array.rule.param_exprs)
             if spec.get("kind") == "enum":
                 cb = QComboBox()
                 cb.addItems(spec.get("choices", []))
@@ -128,28 +150,87 @@ class PropertiesPanel(QWidget):
                 cb.currentTextChanged.connect(
                     lambda v, k=key: self._apply([{"op": "update_device",
                                                    "device_id": dev.id, "params": {k: v}}]))
-                form.addRow(spec.get("label", key), cb)
+                form.addRow(label, cb)
+            elif governed and array:
+                idx = dev.array_index if dev.array_index is not None else 0
+                base = self.ws.doc.device(array.base_device_id) or dev
+                expr = array.rule.param_exprs.get(key, "")
+                try:
+                    array_value = format_param(key, evaluate(expr, idx)) if expr else base.params.get(key, "")
+                except Exception:  # noqa: BLE001
+                    array_value = dev.params.get(key, "")
+                row = QWidget()
+                h = QHBoxLayout(row)
+                h.setContentsMargins(0, 0, 0, 0)
+                h.setSpacing(4)
+                av = QLabel(array_value)
+                av.setStyleSheet("background:#f1f5f9;color:#334155;border-radius:4px;padding:2px 6px;")
+                av.setToolTip("阵列值：由阵列规则控制，不能单独改")
+                off = QLineEdit(dev.array_offsets.get(key, ""))
+                off.setPlaceholderText("自身偏移，如 0.2u")
+                off.setToolTip("最终值 = 阵列值 + 自身偏移；只影响这一个器件")
+                off.editingFinished.connect(
+                    lambda k=key, e=off: self._apply([{
+                        "op": "update_device", "device_id": dev.id,
+                        "array_offsets": {k: e.text().strip()}}]))
+                h.addWidget(QLabel("阵列"))
+                h.addWidget(av, 1)
+                h.addWidget(QLabel("+偏移"))
+                h.addWidget(off, 1)
+                form.addRow(label, row)
             else:
                 ed = QLineEdit(dev.params.get(key, ""))
                 ed.editingFinished.connect(
                     lambda k=key, e=ed: self._apply([{"op": "update_device",
                                                       "device_id": dev.id, "params": {k: e.text()}}]))
-                form.addRow(f"{spec.get('label', key)} ({spec.get('unit', '')})", ed)
+                form.addRow(label, ed)
         self.lay.addWidget(box)
-        array = next((a for a in self.ws.doc.arrays if dev.id in a.device_ids), None)
         if array:
+            box_arr = QGroupBox("阵列属性（全体成员）")
+            fa = QFormLayout(box_arr)
             governed = ", ".join(sorted(array.rule.param_exprs)) or "（无）"
-            note = QLabel(
-                f"阵列成员：{array.name}（{len(array.device_ids)} 个）。"
-                f"受 i 表达式控制的参数：{governed}；改这些参数请编辑阵列规则。"
-                "其余参数或模型改一个，全组同步；器件位置仍可自由移动。")
+            count = QSpinBox()
+            count.setRange(2, 256)
+            count.setValue(array.rule.count)
+            px = QDoubleSpinBox()
+            px.setRange(-2000, 2000)
+            px.setValue(array.rule.pitch_x)
+            py = QDoubleSpinBox()
+            py.setRange(-2000, 2000)
+            py.setValue(array.rule.pitch_y)
+            pair = QWidget()
+            ph = QHBoxLayout(pair)
+            ph.setContentsMargins(0, 0, 0, 0)
+            ph.setSpacing(4)
+            ph.addWidget(px)
+            ph.addWidget(py)
+            fa.addRow("成员数 n", count)
+            fa.addRow("初始间距 X/Y", pair)
+            fa.addRow("受控参数", QLabel(governed))
+            note = QLabel("阵列值由规则统一控制；单个器件的差异改上面的“自身偏移”。")
             note.setWordWrap(True)
             note.setStyleSheet("color:#0f766e;font-size:11px;")
-            self.lay.addWidget(note)
-            edit_rule = QPushButton("编辑阵列规则（i 表达式 / 数量）")
+            fa.addRow(note)
+            hb = QHBoxLayout()
+            apply_arr = QPushButton("应用数量/间距")
+            apply_arr.clicked.connect(lambda: self._apply([{
+                "op": "update_array", "array_id": array.id,
+                "rule": {"count": count.value(), "pitch_x": px.value(),
+                         "pitch_y": py.value(),
+                         "name_pattern": array.rule.name_pattern,
+                         "param_exprs": array.rule.param_exprs},
+            }]))
+            edit_rule = QPushButton("编辑 i 表达式")
             edit_rule.clicked.connect(
                 lambda _=False, aid=array.id: self.select_cb({"kind": "array", "id": aid}))
-            self.lay.addWidget(edit_rule)
+            hb.addWidget(apply_arr)
+            hb.addWidget(edit_rule)
+            fa.addRow(hb)
+            detach = QPushButton("让此器件脱离阵列…")
+            detach.setProperty("kind", "danger")
+            detach.clicked.connect(lambda: self.detach_array_dialog(dev, array))
+            fa.addRow(detach)
+            self.lay.addWidget(box_arr)
 
         if defn.get("needs_model"):
             box2 = QGroupBox("工艺模型（模型参数在库文件里，不在此修改）")
@@ -505,14 +586,18 @@ class PropertiesPanel(QWidget):
         if not view.diagnostics:
             v.addWidget(QLabel("没有发现问题"))
         for d in errs[:12]:
-            lb = QLabel("✕ " + d.message)
+            lb = ClickLabel("✕ " + d.message, d.model_dump())
             lb.setWordWrap(True)
             lb.setStyleSheet("color:#b91c1c;font-size:11px;")
+            if self.focus_cb:
+                lb.clicked.connect(self.focus_cb)
             v.addWidget(lb)
         for d in warns[:8]:
-            lb = QLabel("! " + d.message)
+            lb = ClickLabel("! " + d.message, d.model_dump())
             lb.setWordWrap(True)
             lb.setStyleSheet("color:#b45309;font-size:11px;")
+            if self.focus_cb:
+                lb.clicked.connect(self.focus_cb)
             v.addWidget(lb)
         self.lay.addWidget(box2)
 
@@ -522,6 +607,24 @@ class PropertiesPanel(QWidget):
         tip.setStyleSheet("color:#6b7280;font-size:11px;")
         self.lay.addWidget(tip)
 
+    def detach_array_dialog(self, dev, array) -> None:
+        box = QMessageBox(self)
+        box.setWindowTitle("脱离阵列")
+        box.setText(
+            f"{dev.name} 将脱离「{array.name}」，保留当前参数（阵列值 + 自身偏移）。\n\n"
+            "其余成员怎么处理？")
+        keep = box.addButton("保持原序号", QMessageBox.AcceptRole)
+        fill = box.addButton("自动补位", QMessageBox.ActionRole)
+        box.addButton(QMessageBox.Cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked not in (keep, fill):
+            return
+        self._apply([{
+            "op": "detach_array_member", "device_id": dev.id,
+            "renumber": clicked is fill,
+        }])
+
     def _apply(self, ops: list) -> None:
         self.apply_cb(ops, "")
 
@@ -530,7 +633,8 @@ class SimPanel(QWidget):
     def __init__(self, ws: Workspace, run_cb: Callable[[str, dict], None],
                  cancel_cb: Callable[[], None], refresh_nl: Callable[[], dict],
                  batch_cb: Callable[[int], None] | None = None,
-                 apply_cb: Callable[[list, str], None] | None = None) -> None:
+                 apply_cb: Callable[[list, str], None] | None = None,
+                 script_cb: Callable[[], None] | None = None) -> None:
         super().__init__()
         self.ws = ws
         self.run_cb = run_cb
@@ -538,6 +642,7 @@ class SimPanel(QWidget):
         self.refresh_nl = refresh_nl
         self.batch_cb = batch_cb
         self.apply_cb = apply_cb
+        self.script_cb = script_cb
         self.run_id: str | None = None
 
         lay = QVBoxLayout(self)
@@ -636,6 +741,10 @@ class SimPanel(QWidget):
         b_load.clicked.connect(self._load_setup)
         h4.addWidget(b_save, 1)
         h4.addWidget(b_load, 1)
+        if script_cb:
+            b_script = QPushButton("自定义脚本…")
+            b_script.clicked.connect(script_cb)
+            h4.addWidget(b_script, 1)
         lay.addLayout(h4)
 
         self.status = QLabel("就绪")

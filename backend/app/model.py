@@ -85,6 +85,10 @@ class Device(BaseModel):
     source_expr: str | None = None
     raw_spice: str | None = None
 
+    # ---- 阵列成员元数据（不属于电气本身）----
+    array_index: int | None = None                  # 在规则里的原始 i；脱离后为 None
+    array_offsets: dict[str, str] = Field(default_factory=dict)  # 自身偏移：参数名 -> 带单位数值
+
     # ---- 模块实例（type == "BLOCK"）----
     block_module: str | None = None                  # 模块 id
     block_name: str | None = None                    # 模块名（也是 .subckt 名）
@@ -226,6 +230,7 @@ class SimSettings(BaseModel):
     measures: list[str] = Field(default_factory=list)      # 自定义 .meas 语句
     extra_control: list[str] = Field(default_factory=list)  # 追加到 .control 的命令
     extra_analyses: list[str] = Field(default_factory=list)  # 追加分析行（AI 可直接写）
+    extra_vectors: list[dict[str, str]] = Field(default_factory=list)  # 自定义采集向量
 
     def analyses(self) -> list[str]:
         if self.analysis == "op":
@@ -264,6 +269,7 @@ class DeviceArray(BaseModel):
     id: str
     name: str
     base_device_id: str = ""
+    base_name: str = ""          # 命名模板的 {base}，脱离基准后仍保留
     device_ids: list[str] = Field(default_factory=list)
     collapsed: bool = False
     rule: ArrayRule = Field(default_factory=ArrayRule)
@@ -415,6 +421,7 @@ class Diagnostic(BaseModel):
     device_id: str | None = None
     wire_id: str | None = None
     net_id: str | None = None
+    label_id: str | None = None
 
 
 class CircuitView(BaseModel):

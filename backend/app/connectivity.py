@@ -197,7 +197,7 @@ def build_view(doc: CircuitDoc) -> CircuitView:
                     break
         if target is None:
             diags.append(Diagnostic(
-                level="error", code="label_floating",
+                level="error", code="label_floating", label_id=lb.id,
                 message=f"标签 “{lb.text}” 没有落在任何导线或引脚上，网表里不会生效",
             ))
             continue

@@ -11,7 +11,7 @@ from . import symbols
 from .library import LibraryRegistry
 from .model import SimSettings
 
-VERSION = "1.6"
+VERSION = "1.7"
 SECTIONS: list[tuple[str, str]] = [
     ("overview", "这个平台能做什么、数据模型是什么"),
     ("endpoints", "全部 HTTP 端点（从运行中的路由表生成）"),
@@ -30,6 +30,7 @@ SECTIONS: list[tuple[str, str]] = [
     ("presence", "AI 在线名字与人类语言进展上报（/api/ai/hello、/api/ai/progress）"),
     ("hierarchy", "AI 读取顺序：先看模块实例/端口/阵列/线束，再看扁平器件"),
     ("modules", "封装为模块、模块库、实例化：/api/modules/package + op=add_block"),
+    ("custom_sim", "AI 自定义仿真脚本：分析 + 采集向量 + .meas/control + 绘图指令，可保存复用"),
 ]
 
 
@@ -42,6 +43,7 @@ def _op_specs() -> dict[str, dict[str, Any]]:
         "delete_device": {"class": "topology", "fields": {"device_id": "器件 id"}},
         "update_device": {"class": "param", "fields": {
             "device_id": "器件 id", "name": "改名", "params": "参数补丁",
+            "array_offsets": "阵列成员的自身偏移 {参数: 带单位数值}",
             "model": "换模型", "locked": "锁定/解锁"},
             "example": '{"op":"update_device","device_id":"dev_ab","params":{"w":"2u"}}'},
         "move_device": {"class": "param", "fields": {
@@ -84,14 +86,17 @@ def _op_specs() -> dict[str, dict[str, Any]]:
             "pitch_x": "初始 X 间距", "pitch_y": "初始 Y 间距",
             "name_pattern": "如 {base}_{i}", "param_exprs": "参数→含 i 的表达式，如 {\"w\":\"(1+i)*1u\"}",
             "collapsed": "是否折叠显示"},
-            "note": "以基准器件复制 n 个；i 从 0 开始。列进 param_exprs 的参数由规则统一控制，不能单独改成员；未列出的参数改一个全组同步。位置可自由移动。",
+            "note": "以基准器件复制 n 个；i 从 0 开始。列进 param_exprs 的参数是阵列值，由规则统一控制；单个成员只能用 array_offsets 加自身偏移。未列出的参数改一个全组同步。位置可自由移动。",
             "example": '{"op":"create_array","device_id":"dev_a","count":8,"pitch_x":120,"param_exprs":{"w":"(1+i)*1u"}}'},
         "toggle_array": {"class": "meta", "fields": {"array_id": "阵列 id", "collapsed": "可选 bool；省略则切换"}},
         "update_array": {"class": "topology", "fields": {
             "array_id": "阵列 id", "name": "新名称",
             "rule": "{count,pitch_x,pitch_y,name_pattern,param_exprs}"},
-            "note": "改 count 会增删成员；改 param_exprs 会按 i 重算全组参数"},
+            "note": "改 count 会增删成员；改 param_exprs 会按 i 重算全组阵列值，并保留每个成员的 array_offsets"},
         "delete_array": {"class": "meta", "fields": {"array_id": "解除分组，不删除成员"}},
+        "detach_array_member": {"class": "topology", "fields": {
+            "device_id": "要脱离的成员 id", "renumber": "true=其余成员自动补位；false=保持原序号"},
+            "note": "脱离后器件保留当前参数（阵列值+自身偏移），array_index/array_offsets 清空"},
         "add_bundle": {"class": "meta", "fields": {
             "name": "线束名", "members": "成员网名数组，如 [\"Q[0]\",\"Q[1]\"]",
             "points": "线束折点"},
@@ -213,6 +218,30 @@ def _text(topic: str, registry: LibraryRegistry, app) -> str:
             "     实例的引脚按 block_pins 的 name 连接，内部器件不会出现在顶层网表里。\n"
             "重要：package 不会删除原器件；要真正替换成层次，需要再删除原器件、放置 block、\n"
             "把顶层网络接到 block 引脚（建议先 dry_run 检查网表）。不要用标签伪造层次。"
+        )
+    if topic == "custom_sim":
+        return (
+            "自定义仿真脚本 = 分析类型 + 设置 + 采集向量 + .meas/control + 绘图指令。\n"
+            "保存格式 ic_plato.simscript/1，工程内路径 simulations/<name>.json。\n"
+            "接口：\n"
+            "  GET  /api/sim/scripts                 列出\n"
+            "  GET  /api/sim/scripts/{name}          读取\n"
+            "  PUT  /api/sim/scripts/{name}          保存（body 就是脚本 JSON）\n"
+            "  DELETE /api/sim/scripts/{name}        删除\n"
+            "  POST /api/ai/simulate/custom          运行（body: {script, base_version, save, ai_name}）\n"
+            "  POST /api/sim/scripts/{name}/run      运行已保存脚本\n"
+            "脚本字段：\n"
+            "  analysis: op|tran|ac|dc|noise|xf\n"
+            "  settings: 与 sim.json 相同（tran_step/tran_stop/ac_*/temperature…）\n"
+            "  vectors: [{\"expr\":\"v(out)\",\"label\":\"VOUT\",\"kind\":\"voltage\"},"
+            " {\"expr\":\"@m1[id]\",\"label\":\"IM1\",\"kind\":\"current\"}]\n"
+            "  measures: [\"meas tran vmax MAX v(out)\"]\n"
+            "  control: [\"let ...\", \"...\"] 追加到 .control\n"
+            "  plots: [{\"kind\":\"wave\",\"title\":\"输出\",\"x\":\"time\",\"y\":[\"VOUT\"]},"
+            " {\"kind\":\"eye\",\"y\":[\"VOUT\"]}]\n"
+            "返回 run_id；用 GET /api/sim/{run_id} 轮询，GET /api/ai/results/{run_id} 取 series/measures。\n"
+            "桌面版：仿真菜单「运行自定义仿真脚本…」或仿真页「自定义脚本…」可直接编辑、保存、运行；\n"
+            "vectors 会直接出现在波形窗口，plots 里的 y 标签用于自动选中要画的曲线。"
         )
     if topic == "architecture":
         return (
@@ -425,6 +454,7 @@ policy / errors / flow / files / presence / architecture），内容是从运行
   GET __BASE__/api/ai/help?topic=files      工程目录、netlist.cir、sim.json、CSV 结果
   GET __BASE__/api/ai/help?topic=hierarchy  先读层次：实例/端口/阵列/线束
   GET __BASE__/api/ai/help?topic=modules    封装为模块、模块库、实例化
+  GET __BASE__/api/ai/help?topic=custom_sim 自定义仿真脚本（采集向量 + .meas + 绘图）
   GET __BASE__/api/ai/help?q=eye            关键词搜索（命中会返回所在主题片段）
 
 【常用调用】

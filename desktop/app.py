@@ -91,6 +91,8 @@ class MainWindow(QMainWindow):
         self.canvas.editBlock.connect(self._edit_block)
         self.canvas.bundleRequested.connect(self._create_bundle)
         self.canvas.modeRequested.connect(self._set_tool_kind)
+        self.canvas.arrayDetachRequested.connect(self._detach_array_by_id)
+        self.canvas.propertiesRequested.connect(lambda: self.tabs.setCurrentWidget(self.props))
         import os as _os
         want = _os.environ.get("ICPLATO_OPEN")
         if not want and getattr(sys, "frozen", False):
@@ -156,6 +158,7 @@ class MainWindow(QMainWindow):
         m_sim.addSeparator()
         m_sim.addAction("打开仿真结果…", self._choose_run)
         m_sim.addAction("从 CSV 加载结果…", self._load_csv_result)
+        m_sim.addAction("运行自定义仿真脚本…", self._open_script_dialog)
         m_sim.addAction("导入 .subckt…", self._import_subckt)
 
         m_help = mb.addMenu("帮助(&H)")
@@ -207,7 +210,7 @@ class MainWindow(QMainWindow):
         self.act_fit = QAction("适应窗口", self)
         tb.addAction(self.act_fit)
         self.act_ana = QAction("分析 / 眼图", self)
-        self.act_ana.setEnabled(False)
+        self.act_ana.setToolTip("没有仿真结果时会提示先运行瞬态/AC；有结果时打开眼图/频谱/统计")
         self.act_ana.triggered.connect(self._open_analysis)
         tb.addAction(self.act_ana)
 
@@ -313,9 +316,10 @@ class MainWindow(QMainWindow):
         dock.setMinimumWidth(340)
         self.tabs = QTabWidget()
         self.props = PropertiesPanel(
-            self.ws, self.apply_ops, self._add_wave, self.canvas.set_selection)
+            self.ws, self.apply_ops, self._add_wave, self.canvas.set_selection,
+            self.canvas.focus_diagnostic)
         self.sim = SimPanel(self.ws, self._run, self._cancel, self._netlist,
-                            self._open_batch, self.apply_ops)
+                            self._open_batch, self.apply_ops, self._open_script_dialog)
         self.history = HistoryPanel(self.ws, self._undo, self._redo, self._restore)
         self.ai = AiPanel(self.ws, self._policy, self._review, self.open_review,
                           self._show_help, self._toggle_http,
@@ -503,6 +507,15 @@ class MainWindow(QMainWindow):
         payload = dlg.payload()
         op = {"op": "create_array", "device_id": dev.id, **payload}
         self.apply_ops([op], f"批量生成阵列 {payload['name']}")
+
+    def _detach_array_by_id(self, device_id: str) -> None:
+        dev = self.ws.doc.device(device_id)
+        array = self.ws.doc.array_of(device_id) if dev else None
+        if not dev or not array:
+            return
+        self.canvas.set_selection({"kind": "device", "id": device_id})
+        self.tabs.setCurrentWidget(self.props)
+        self.props.detach_array_dialog(dev, array)
 
     def _create_bundle(self, points: list) -> None:
         from .array_ui import BundleDialog
@@ -808,6 +821,7 @@ class MainWindow(QMainWindow):
         self.run_id = None
         self.job = None          # 旧工程的仿真留在后台，结果仍在 runs/ 里
         self.wave_sel = set()
+        self._pending_script = None
         self.canvas.set_op(None, False)
         self.act_op.setEnabled(False)
         self.wave_dock.hide()
@@ -873,6 +887,23 @@ class MainWindow(QMainWindow):
 
     def _run_current(self) -> None:
         self._run(self.sim.analysis.currentData(), {})
+
+    def _open_script_dialog(self) -> None:
+        from .script_ui import ScriptDialog
+
+        ScriptDialog(self.ws, self._run_script, self).exec()
+
+    def _run_script(self, script: dict) -> None:
+        analysis = str(script.get("analysis") or "tran")
+        settings = dict(script.get("settings") or {})
+        vectors = script.get("vectors") or []
+        settings["extra_vectors"] = [dict(v) for v in vectors if isinstance(v, dict)]
+        if script.get("measures") is not None:
+            settings["measures"] = [str(x) for x in script.get("measures") or []]
+        if script.get("control") is not None:
+            settings["extra_control"] = [str(x) for x in script.get("control") or []]
+        self._pending_script = dict(script)
+        self._run(analysis, settings)
 
     def _run(self, analysis: str, settings: dict) -> None:
         # 允许"边跑边改"：旧的仿真留在后台继续（可随时切回看结果），
@@ -949,12 +980,30 @@ class MainWindow(QMainWindow):
             series = [s["expr"] for s in result["series"] if s["kind"] == "voltage"][:4]
             if not series:
                 series = [s["expr"] for s in result["series"][:3]]
+            script = getattr(self, "_pending_script", None)
+            if script:
+                wanted = set()
+                for item in script.get("plots") or []:
+                    wanted.update(str(x) for x in (item.get("y") or []))
+                if not wanted:
+                    for item in script.get("vectors") or []:
+                        wanted.add(str(item.get("label") or item.get("expr") or ""))
+                picked = {s["expr"] for s in result["series"]
+                          if s.get("label") in wanted or s["expr"] in wanted}
+                if picked:
+                    series = sorted(picked)
             self.wave_sel = set(series) or init
             self.wave.set_chosen(self.wave_sel)
             self.wave.set_result(result)
             self.wave_dock.show()
             self.wave_dock.raise_()
             self.act_ana.setEnabled(True)
+            if script:
+                self.statusBar().showMessage(
+                    f"自定义仿真完成：{script.get('title') or script.get('name') or ''}", 8000)
+                if any(str(p.get("kind")) == "eye" for p in script.get("plots") or []):
+                    QTimer.singleShot(0, lambda r=result: AnalysisDialog(r, self).exec())
+                self._pending_script = None
             self.statusBar().showMessage(
                 "瞬态完成 · 点工具栏「分析 / 眼图」看眼图、频谱和边沿统计", 12000)
         cur_job = self.job

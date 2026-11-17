@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import time
 import uuid
@@ -26,6 +27,11 @@ MAX_REVISIONS = 200
 
 def _now() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def _safe_name(name: str) -> str:
+    text = re.sub(r"[^0-9A-Za-z_\-\u4e00-\u9fff]+", "_", str(name or "").strip())
+    return text.strip("_")[:64] or "script"
 
 
 def _atomic_write(path: Path, text: str) -> None:
@@ -93,6 +99,47 @@ class Project:
         d = self.path / "results"
         d.mkdir(parents=True, exist_ok=True)
         return d
+
+    @property
+    def scripts_dir(self) -> Path:
+        d = self.path / "simulations"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def list_sim_scripts(self) -> list[dict[str, Any]]:
+        out = []
+        for f in sorted(self.scripts_dir.glob("*.json")):
+            try:
+                data = json.loads(f.read_text(encoding="utf-8"))
+            except Exception:  # noqa: BLE001
+                continue
+            out.append({"name": f.stem, "title": data.get("title") or f.stem,
+                        "analysis": data.get("analysis"),
+                        "vectors": len(data.get("vectors") or []),
+                        "modified": f.stat().st_mtime})
+        return out
+
+    def save_sim_script(self, name: str, script: dict[str, Any]) -> Path:
+        key = _safe_name(name)
+        data = dict(script)
+        data["format"] = "ic_plato.simscript/1"
+        data["name"] = key
+        target = self.scripts_dir / f"{key}.json"
+        _atomic_write(target, json.dumps(data, indent=2, ensure_ascii=False))
+        return target
+
+    def load_sim_script(self, name: str) -> dict[str, Any] | None:
+        f = self.scripts_dir / f"{_safe_name(name)}.json"
+        if not f.exists():
+            return None
+        return json.loads(f.read_text(encoding="utf-8"))
+
+    def delete_sim_script(self, name: str) -> bool:
+        f = self.scripts_dir / f"{_safe_name(name)}.json"
+        if f.exists():
+            f.unlink()
+            return True
+        return False
 
     def save_doc(self) -> None:
         _atomic_write(self.circuit_file, self.doc.model_dump_json(indent=2))

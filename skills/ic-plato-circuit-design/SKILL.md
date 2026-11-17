@@ -243,6 +243,32 @@ POST /api/ai/apply
 
 不要写出 `v(Q)` 这种把线束当总线的表达式。
 
+## 5.1 阵列成员的自身偏移与脱离
+
+阵列值是全组共享的参数；单个器件只能加“自身偏移”：
+
+```http
+POST /api/ai/apply
+{"base_version":12,"ops":[
+  {"op":"update_device","device_id":"dev_m3",
+   "array_offsets":{"w":"0.2u"}}
+]}
+```
+
+最终 `w = 阵列值 + 0.2u`。不要直接改 `params.w`，那会被规则覆盖。
+
+让成员脱离：
+
+```http
+POST /api/ai/apply
+{"base_version":12,"ops":[
+  {"op":"detach_array_member","device_id":"dev_m3","renumber":true}
+]}
+```
+
+`renumber=true` 其余成员自动补位；`false` 保持原序号。脱离后器件保留当前最终参数，
+`array_index` 和 `array_offsets` 清空。UI 会在脱离时询问这两种策略。
+
 ## 6. 探针与仿真
 
 有探针时，仿真只保存探针曲线；没有探针时保存全部节点。
@@ -269,6 +295,41 @@ POST /api/ai/simulate
 GET /api/ai/results/{run_id}
 GET /api/results/{run_id}/csv
 ```
+
+### 6.1 自定义仿真脚本（采集 + 测量 + 绘图）
+
+当内置 OP/TRAN/AC/DC/NOISE/XF 不够时，AI 可以写 `ic_plato.simscript/1` 脚本：
+
+```json
+{
+  "name": "eye_scan",
+  "title": "眼图扫描",
+  "analysis": "tran",
+  "settings": {"tran_step": "5p", "tran_stop": "2n"},
+  "vectors": [
+    {"expr": "v(OUT)", "label": "VOUT", "kind": "voltage"},
+    {"expr": "@m1[id]", "label": "IM1", "kind": "current"}
+  ],
+  "measures": ["meas tran vmax MAX v(OUT)"],
+  "control": [],
+  "plots": [{"kind": "wave", "title": "输出", "x": "time", "y": ["VOUT"]}]
+}
+```
+
+接口：
+
+```http
+PUT  /api/sim/scripts/eye_scan       保存脚本（body 就是上面的 JSON）
+GET  /api/sim/scripts                列出
+POST /api/sim/scripts/eye_scan/run   运行已保存脚本
+POST /api/ai/simulate/custom         直接运行（body: {script, base_version, save})
+```
+
+`vectors` 里可以写任意 ngspice 表达式（`v(out)`、`@m1[id]`、`i(v1)`）；
+`measures` 是 `.meas` 语句；`control` 追加到 `.control`。运行后用
+`GET /api/sim/{run_id}` 轮询，`GET /api/ai/results/{run_id}` 取 `series/measures`。
+脚本保存在工程 `simulations/<name>.json`，下次可直接运行；桌面版仿真菜单
+「运行自定义仿真脚本…」提供编辑/保存/运行。
 
 ## 7. 写操作流程（不要跳步）
 

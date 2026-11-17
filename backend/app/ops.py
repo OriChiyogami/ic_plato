@@ -18,6 +18,7 @@ from typing import Any
 from .arrays import (
     ArrayExprError,
     evaluate_params,
+    format_param,
     member_name,
 )
 from .connectivity import build_view
@@ -37,6 +38,7 @@ from .model import (
     new_id,
 )
 from .symbols import SYMBOLS, pin_dirs, rotate_vec
+from .units import parse_value
 
 
 def _pin_dirs(dev: Device) -> dict[str, tuple[float, float]]:
@@ -52,6 +54,7 @@ def _pin_dirs(dev: Device) -> dict[str, tuple[float, float]]:
     return pin_dirs(dev.type, dev.layout.model_dump())
 
 GRID = 10.0
+PIN_ATTACH_TOL = 12.0  # 导线端点距引脚一格左右，视为已经接上（防止旧图/手画端点差一格就断线）
 
 
 class OpError(ValueError):
@@ -91,7 +94,7 @@ def _cls_of(op: dict[str, Any]) -> str:
                 "add_probe", "update_probe", "delete_probe",
                 "set_sim", "set_policy", "set_name", "load_sim_setup"):
         return "meta"
-    if name in ("create_array", "update_array", "delete_array",
+    if name in ("create_array", "update_array", "delete_array", "detach_array_member",
                 "import_raw_spice", "add_block", "add_device", "delete_device",
                 "add_wire", "delete_wire", "update_wire", "split_wire",
                 "connect_pins", "add_label", "delete_label",
@@ -276,7 +279,16 @@ def apply_ops(
             elif name == "update_array":
                 _update_array(work, op)
             elif name == "delete_array":
+                for arr in work.arrays:
+                    if arr.id == op.get("array_id"):
+                        for did in arr.device_ids:
+                            member = work.device(did)
+                            if member:
+                                member.array_index = None
+                                member.array_offsets = {}
                 work.arrays = [a for a in work.arrays if a.id != op.get("array_id")]
+            elif name == "detach_array_member":
+                _detach_array_member(work, op, out)
             elif name == "toggle_array":
                 _toggle_array(work, op)
             elif name == "set_sim":
@@ -460,13 +472,75 @@ def _delete_device(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
     doc.devices = [d for d in doc.devices if d.id != did]
 
 
+def _offset_value(param: str, value: str, offset: str) -> str:
+    """阵列值 + 自身偏移；无法解析时保持阵列值。"""
+    if not offset:
+        return value
+    try:
+        return format_param(param, parse_value(value) + parse_value(offset))
+    except (ValueError, TypeError):
+        return value
+
+
+def _array_index_of(doc: CircuitDoc, array: DeviceArray, dev: Device) -> int:
+    if dev.array_index is not None:
+        return int(dev.array_index)
+    try:
+        return array.device_ids.index(dev.id)
+    except ValueError:
+        return 0
+
+
+def _array_effective_params(doc: CircuitDoc, array: DeviceArray, dev: Device) -> dict[str, str]:
+    base = doc.device(array.base_device_id) or dev
+    index = _array_index_of(doc, array, dev)
+    # 基准器件自己的偏移不属于阵列值；先扣掉，避免把基准的 offset 复制给全组。
+    base_values = dict(base.params)
+    for key, off in base.array_offsets.items():
+        if key in base_values:
+            try:
+                base_values[key] = format_param(
+                    key, parse_value(base_values[key]) - parse_value(off))
+            except (ValueError, TypeError):
+                pass
+    try:
+        base_values.update(evaluate_params(array.rule.param_exprs, index))
+    except ArrayExprError as e:
+        raise ValueError(str(e)) from None
+    for key, off in dev.array_offsets.items():
+        if key in base_values:
+            base_values[key] = _offset_value(key, base_values[key], off)
+    return base_values
+
+
+def _apply_array_member(doc: CircuitDoc, array: DeviceArray, dev: Device) -> None:
+    merged = dict(dev.params)
+    merged.update(_array_effective_params(doc, array, dev))
+    _check_params(dev.type, merged)
+    dev.params = merged
+
+
 def _sync_array_member(doc: CircuitDoc, device_id: str, *,
                        params: dict[str, str] | None = None,
                        changed_keys: set[str] | None = None,
                        model: ModelRef | None = None,
-                       sync_model: bool = False) -> None:
+                       sync_model: bool = False,
+                       offsets: dict[str, str | None] | None = None) -> None:
     array = doc.array_of(device_id)
     if not array:
+        return
+    if offsets is not None:
+        dev = doc.device(device_id)
+        if not dev:
+            return
+        for key, value in offsets.items():
+            if key not in array.rule.param_exprs:
+                raise ValueError(f"{key} 不是由阵列规则控制的参数，不能设自身偏移")
+            if value is None or str(value).strip() == "":
+                dev.array_offsets.pop(key, None)
+            else:
+                dev.array_offsets[key] = str(value).strip()
+        _apply_array_member(doc, array, dev)
         return
     if params is not None and changed_keys:
         governed = sorted(k for k in changed_keys if k in array.rule.param_exprs)
@@ -518,6 +592,9 @@ def _update_device(doc: CircuitDoc, op: dict[str, Any], registry: LibraryRegistr
         _check_params(dev.type, merged)
         dev.params = merged
         _sync_array_member(doc, dev.id, params=merged, changed_keys=set(patch))
+
+    if "array_offsets" in op:
+        _sync_array_member(doc, dev.id, offsets=op["array_offsets"] or {})
 
     if "model" in op:
         m = op["model"]
@@ -631,7 +708,7 @@ def _remap_wires(doc: CircuitDoc, old: dict[str, tuple[float, float]],
             for end_index, other_index in ((0, 1), (1, 0)):
                 p0, q = pts[end_index], pts[other_index]
                 for _name, ov, nv in moves:
-                    if abs(p0[0] - ov[0]) >= 0.6 or abs(p0[1] - ov[1]) >= 0.6:
+                    if abs(p0[0] - ov[0]) > PIN_ATTACH_TOL or abs(p0[1] - ov[1]) > PIN_ATTACH_TOL:
                         continue
                     if (round(q[0], 3), round(q[1], 3)) in pin_points:
                         continue  # 另一端也是引脚：器件对器件，保持原逻辑
@@ -675,7 +752,7 @@ def _remap_wires(doc: CircuitDoc, old: dict[str, tuple[float, float]],
         for end_index, nb, key in endpoints:
             p0, q = pts[end_index], pts[nb]
             for _name, ov, nv in moves:
-                if abs(p0[0] - ov[0]) >= 0.6 or abs(p0[1] - ov[1]) >= 0.6:
+                if abs(p0[0] - ov[0]) > PIN_ATTACH_TOL or abs(p0[1] - ov[1]) > PIN_ATTACH_TOL:
                     continue
                 newp = [round(nv[0], 3), round(nv[1], 3)]
                 vertical = abs(p0[0] - q[0]) < 0.6
@@ -1178,8 +1255,10 @@ def _remove_device_artifacts(doc: CircuitDoc, did: str) -> None:
                   if not (p.target or {}).get("device_id") == did]
 
 
-def _unique_name(doc: CircuitDoc, wanted: str, reserved: set[str] | None = None) -> str:
-    used = {d.name.lower() for d in doc.devices}
+def _unique_name(doc: CircuitDoc, wanted: str, reserved: set[str] | None = None,
+                 ignore_ids: set[str] | None = None) -> str:
+    ignore = ignore_ids or set()
+    used = {d.name.lower() for d in doc.devices if d.id not in ignore}
     used |= {x.lower() for x in (reserved or set())}
     name = wanted
     k = 2
@@ -1239,6 +1318,8 @@ def _create_array(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) -> None:
         rule.param_exprs = {str(k): str(v) for k, v in exprs.items() if str(v).strip()}
     _validate_rule(rule)
 
+    base.array_index = 0
+    base.array_offsets = dict(base.array_offsets)
     try:
         params0 = dict(base.params)
         params0.update(evaluate_params(rule.param_exprs, 0))
@@ -1256,6 +1337,8 @@ def _create_array(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) -> None:
         copy = base.model_copy(deep=True)
         copy.id = new_id("dev")
         copy.name = name
+        copy.array_index = i
+        copy.array_offsets = {}
         copy.params = dict(base.params)
         try:
             copy.params.update(evaluate_params(rule.param_exprs, i))
@@ -1273,9 +1356,14 @@ def _create_array(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) -> None:
     aid = "arr_" + uuid.uuid4().hex[:10]
     array_name = str(op.get("name") or f"{base.name}_阵列").strip() or f"{base.name}_阵列"
     array = DeviceArray(id=aid, name=array_name, base_device_id=base.id,
-                        device_ids=members, collapsed=bool(op.get("collapsed", False)),
+                        base_name=base.name, device_ids=members, collapsed=bool(op.get("collapsed", False)),
                         rule=rule)
     doc.arrays.append(array)
+    # 基准器件已有的自身偏移要保留，用统一规则重算一遍。
+    for did in members:
+        dev = doc.device(did)
+        if dev:
+            _apply_array_member(doc, array, dev)
     out.created[aid] = array.name
     out.summary.append(f"创建阵列 {array.name}（{len(members)} 个器件，按 i 规则生成）")
 
@@ -1296,10 +1384,16 @@ def _group_existing_array(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) 
     aid = "arr_" + uuid.uuid4().hex[:10]
     array_name = str(op.get("name") or "器件阵列").strip() or "器件阵列"
     array = DeviceArray(
-        id=aid, name=array_name, base_device_id=ids[0], device_ids=ids,
+        id=aid, name=array_name, base_device_id=ids[0], base_name=actual[0].name,
+        device_ids=ids,
         collapsed=bool(op.get("collapsed", False)),
         rule=ArrayRule(count=len(ids), pitch_x=120.0, param_exprs={}),
     )
+    for i, did in enumerate(ids):
+        dev = doc.device(did)
+        if dev:
+            dev.array_index = i
+            dev.array_offsets = {}
     doc.arrays.append(array)
     out.created[aid] = array.name
     out.summary.append(f"创建阵列 {array.name}（{len(ids)} 个器件）")
@@ -1336,46 +1430,91 @@ def _update_array(doc: CircuitDoc, op: dict[str, Any]) -> None:
         base = members[0]
         array.base_device_id = base.id
 
-    # 统一按 i 规则改写参数（未列入表达式的参数保持统一值）
-    for i, dev in enumerate(members):
-        merged = dict(dev.params)
-        if i == 0:
-            merged.update(base.params)
-        else:
-            merged.update(members[0].params)
-        try:
-            merged.update(evaluate_params(array.rule.param_exprs, i))
-        except ArrayExprError as e:
-            raise ValueError(str(e)) from None
-        _check_params(dev.type, merged)
-        dev.params = merged
+    # 统一按每个成员的原始 i 重算“阵列值 + 自身偏移”。
+    for dev in members:
+        _apply_array_member(doc, array, dev)
 
     count = array.rule.count
-    if count < len(array.device_ids):
-        for did in array.device_ids[count:]:
-            _remove_device_artifacts(doc, did)
-            doc.devices = [d for d in doc.devices if d.id != did]
-        array.device_ids = array.device_ids[:count]
-    elif count > len(array.device_ids):
-        template = base
+    indexed = [( _array_index_of(doc, array, d), d) for d in members]
+    keep = [(i, d) for i, d in indexed if i < count]
+    drop = [d for i, d in indexed if i >= count]
+    for dev in drop:
+        _remove_device_artifacts(doc, dev.id)
+        array.device_ids = [x for x in array.device_ids if x != dev.id]
+        doc.devices = [d for d in doc.devices if d.id != dev.id]
+
+    existing = {i for i, _d in keep}
+    for i in range(count):
+        if i in existing:
+            continue
+        wanted = member_name(array.rule.name_pattern, base.name, i)
+        name = _unique_name(doc, wanted, set())
+        copy = base.model_copy(deep=True)
+        copy.id = new_id("dev")
+        copy.name = name
+        copy.array_index = i
+        copy.array_offsets = {}
+        copy.params = dict(base.params)
+        _apply_array_member(doc, array, copy)
+        copy.layout = Layout(
+            x=_snap(base.layout.x + i * array.rule.pitch_x),
+            y=_snap(base.layout.y + i * array.rule.pitch_y),
+            rot=base.layout.rot, mirror=base.layout.mirror,
+        )
+        doc.devices.append(copy)
+        array.device_ids.append(copy.id)
+    array.device_ids.sort(
+        key=lambda did: (_array_index_of(doc, array, doc.device(did))
+                         if doc.device(did) else 0))
+
+
+def _detach_array_member(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) -> None:
+    dev = doc.device(str(op.get("device_id") or ""))
+    if not dev:
+        raise ValueError("器件不存在")
+    array = doc.array_of(dev.id)
+    if not array:
+        raise ValueError(f"{dev.name} 不属于任何阵列")
+    renumber = bool(op.get("renumber", True))
+    array.device_ids = [x for x in array.device_ids if x != dev.id]
+    dev.array_index = None
+    dev.array_offsets = {}
+
+    remaining = [doc.device(x) for x in array.device_ids]
+    remaining = [d for d in remaining if d is not None]
+    if len(remaining) < 2:
+        for d in remaining:
+            d.array_index = None
+            d.array_offsets = {}
+        doc.arrays = [a for a in doc.arrays if a.id != array.id]
+        out.summary.append(f"{dev.name} 脱离阵列；成员不足 2 个，阵列已解散")
+        return
+
+    if array.base_device_id == dev.id:
+        array.base_device_id = min(remaining, key=lambda d: d.array_index if d.array_index is not None else 0).id
+
+    if renumber:
+        remaining.sort(key=lambda d: d.array_index if d.array_index is not None else 0)
+        base = doc.device(array.base_device_id) or remaining[0]
+        base_name = array.base_name or base.name
+        new_names = []
         reserved: set[str] = set()
-        for i in range(len(array.device_ids), count):
-            wanted = member_name(array.rule.name_pattern, base.name, i)
-            name = _unique_name(doc, wanted, reserved)
+        for i, _d in enumerate(remaining):
+            name = _unique_name(doc, member_name(array.rule.name_pattern, base_name, i),
+                                reserved, {d.id for d in remaining})
             reserved.add(name)
-            copy = template.model_copy(deep=True)
-            copy.id = new_id("dev")
-            copy.name = name
-            copy.params = dict(members[0].params)
-            copy.params.update(evaluate_params(array.rule.param_exprs, i))
-            _check_params(copy.type, copy.params)
-            copy.layout = Layout(
-                x=_snap(base.layout.x + i * array.rule.pitch_x),
-                y=_snap(base.layout.y + i * array.rule.pitch_y),
-                rot=base.layout.rot, mirror=base.layout.mirror,
-            )
-            doc.devices.append(copy)
-            array.device_ids.append(copy.id)
+            new_names.append(name)
+        for i, d in enumerate(remaining):
+            d.array_index = i
+            d.name = new_names[i]
+            _apply_array_member(doc, array, d)
+        array.rule.count = len(remaining)
+        array.device_ids = [d.id for d in remaining]
+        out.summary.append(f"{dev.name} 脱离阵列，其余 {len(remaining)} 个自动补位")
+    else:
+        max_index = max((d.array_index if d.array_index is not None else 0) for d in remaining)
+        array.rule.count = max_index + 1
+        out.summary.append(f"{dev.name} 脱离阵列，其余成员保持原序号")
 
 
 def _toggle_array(doc: CircuitDoc, op: dict[str, Any]) -> None:

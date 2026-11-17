@@ -323,6 +323,44 @@ XU1 in out cell
             v["expr"] for v in deck.vectors if v["expr"].startswith("v(") and
             v["expr"] != "v(" + net.spice_name + ")"])
 
+    def test_custom_vectors_replace_default_netlist_vectors(self):
+        from app.model import CircuitDoc, Device, Layout, SimSettings
+
+        doc = CircuitDoc(name="vec", devices=[
+            Device(id="r1", type="R", name="R1", params={"r": "1k"}, layout=Layout(x=0, y=0)),
+        ])
+        st = SimSettings(analysis="tran", extra_vectors=[
+            {"expr": "v(out)", "label": "VOUT", "kind": "voltage"},
+            {"expr": "@r1[i]", "label": "IR1", "kind": "current"},
+        ])
+        deck = build_deck(doc, FakeRegistry(), st)
+        self.assertEqual([v["expr"] for v in deck.vectors], ["v(out)", "@r1[i]"])
+        self.assertEqual([v["label"] for v in deck.vectors], ["VOUT", "IR1"])
+
+    def test_array_offsets_and_detach_keep_final_value(self):
+        from app.model import CircuitDoc, Device, Layout
+
+        doc = CircuitDoc(name="array", devices=[
+            Device(id="m0", type="NMOS", name="M1", params={"w": "1u", "l": "30n"},
+                   layout=Layout(x=0, y=0)),
+        ])
+        doc = apply_ops(doc, [{
+            "op": "create_array", "device_id": "m0", "count": 3,
+            "param_exprs": {"w": "(1+i)*1u"},
+        }], FakeRegistry()).doc
+        doc = apply_ops(doc, [{
+            "op": "update_device", "device_id": doc.devices[1].id,
+            "array_offsets": {"w": "0.5u"},
+        }], FakeRegistry()).doc
+        self.assertEqual(doc.devices[1].params["w"], "2.5u")
+        doc = apply_ops(doc, [{
+            "op": "detach_array_member", "device_id": doc.devices[1].id,
+            "renumber": False,
+        }], FakeRegistry()).doc
+        self.assertIsNone(doc.devices[1].array_index)
+        self.assertEqual(doc.devices[1].params["w"], "2.5u")
+        self.assertEqual(len(doc.arrays[0].device_ids), 2)
+
     def test_extended_analyses_lines(self):
         from app.model import SimSettings
 
@@ -374,6 +412,16 @@ XU1 in out cell
         pin = moved.device("r1").pin_positions()["2"]
         self.assertEqual(moved.labels[0].resolved_xy(moved), pin)
         self.assertEqual(moved.labels[0].anchor_pin, "2")
+
+    def test_moving_ground_follows_wire_with_one_grid_rounding(self):
+        from app.model import CircuitDoc, Device, Layout, Wire
+
+        doc = CircuitDoc(name="gnd", devices=[
+            Device(id="g", type="GND", name="GND2", params={}, layout=Layout(x=200, y=220)),
+        ], wires=[Wire(id="w", points=[[0, 50], [200, 50], [200, 210]])])
+        moved = apply_ops(doc, [{"op": "move_device", "device_id": "g",
+                                 "x": 240, "y": 260}], FakeRegistry()).doc
+        self.assertEqual(moved.wires[0].points[-1], [240.0, 260.0])
 
     def test_moving_mos_slides_t_junctions_and_keeps_branches_straight(self):
         from app.model import CircuitDoc, Device, Layout

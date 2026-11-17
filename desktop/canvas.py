@@ -6,13 +6,14 @@
 from __future__ import annotations
 
 import math
+import time
 from typing import Any, Callable
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor, QCursor, QFont, QPainter, QPen, QPolygonF,
 )
-from PySide6.QtWidgets import QInputDialog, QWidget
+from PySide6.QtWidgets import QInputDialog, QMenu, QWidget
 
 from .core import Workspace, pin_dirs, pin_positions
 from .display import labels_visible, segment_rect_interval
@@ -82,6 +83,8 @@ class SchematicCanvas(QWidget):
     editBlock = Signal(str)              # 双击模块实例 -> 打开符号编辑器
     bundleRequested = Signal(object)     # 线束折点 -> 主窗口弹名称/成员对话框
     modeRequested = Signal(str)          # 键盘切换模式 -> 主窗口同步按钮
+    arrayDetachRequested = Signal(str)   # 右键“脱离阵列” -> 主窗口询问序号策略
+    propertiesRequested = Signal()       # 右键“属性” -> 切换到属性页
 
     def __init__(self, ws: Workspace, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -105,6 +108,7 @@ class SchematicCanvas(QWidget):
         self.bundle_pts: list[list[float]] = []
         self.hover_wire_point: tuple[float, float] | None = None
         self.hover_bundle = None
+        self._flash: dict[str, Any] | None = None
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setCursor(QCursor(Qt.ArrowCursor))
@@ -208,6 +212,17 @@ class SchematicCanvas(QWidget):
     def is_selected(self, item_id: str) -> bool:
         return item_id in self.multi_selection or bool(
             self.selection and self.selection.get("id") == item_id)
+
+    def array_peers(self) -> set[str]:
+        """当前选中的阵列成员对应的其它成员（浅色高亮）。"""
+        peers: set[str] = set()
+        selected = self.selected_by_kind("device")
+        for did in selected:
+            array = self.doc.array_of(did)
+            if array:
+                peers.update(array.device_ids)
+        peers -= selected
+        return peers
 
     def set_op(self, op: dict[str, Any] | None, show: bool = True) -> None:
         self.op = op
@@ -645,6 +660,57 @@ class SchematicCanvas(QWidget):
         self.k = k
         self.ox = self.width() / 2 - (minx + maxx) / 2 * k
         self.oy = self.height() / 2 - (miny + maxy) / 2 * k
+
+    def focus_diagnostic(self, diag: dict) -> None:
+        """点击检查结果：缩放到问题对象并闪烁标注。"""
+        bb = None
+        sel = None
+        did = diag.get("device_id")
+        wid = diag.get("wire_id")
+        nid = diag.get("net_id")
+        lid = diag.get("label_id")
+        if did and self.doc.device(did):
+            bb = self.item_bbox("device", did)
+            sel = {"kind": "device", "id": did}
+        elif wid and self.doc.wire(wid):
+            bb = self.item_bbox("wire", wid)
+            sel = {"kind": "wire", "id": wid}
+        elif lid and self.doc.label(lid):
+            bb = self.item_bbox("label", lid)
+            sel = {"kind": "label", "id": lid}
+        elif nid:
+            net = next((n for n in self.view.nets if n.id == nid), None)
+            if net:
+                xs = [p.x for p in net.pins]
+                ys = [p.y for p in net.pins]
+                for w in self.doc.wires:
+                    if w.id in net.wire_ids:
+                        xs.extend(p[0] for p in w.points)
+                        ys.extend(p[1] for p in w.points)
+                if xs:
+                    bb = (min(xs), min(ys), max(xs), max(ys))
+        if not bb:
+            self.message.emit("这个问题没有可定位的器件/导线")
+            return
+        pad = 90
+        bw = max(40.0, bb[2] - bb[0]) + 2 * pad
+        bh = max(40.0, bb[3] - bb[1]) + 2 * pad
+        k = min(self.width() / bw, self.height() / bh, 3.0)
+        self.k = max(0.2, k)
+        cx, cy = (bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2
+        self.ox = self.width() / 2 - cx * self.k
+        self.oy = self.height() / 2 - cy * self.k
+        self._auto_fit = False
+        if sel:
+            self.set_selection(sel)
+        self._flash = {"bbox": bb, "until": time.monotonic() + 2.4,
+                       "message": diag.get("message", "")}
+        QTimer.singleShot(2500, self._clear_flash)
+        self.update()
+
+    def _clear_flash(self) -> None:
+        self._flash = None
+        self.update()
         self.update()
 
     # ---------------- 绘制 ----------------
@@ -669,6 +735,7 @@ class SchematicCanvas(QWidget):
         self._draw_labels(p)
         self._draw_probes(p)
         self._draw_selection_box(p)
+        self._draw_flash(p)
         self._draw_op(p)
         self._draw_hud(p)
 
@@ -765,6 +832,38 @@ class SchematicCanvas(QWidget):
         p.drawRect(r)
         p.setBrush(Qt.NoBrush)
 
+    def _draw_flash(self, p: QPainter) -> None:
+        if not self._flash:
+            return
+        now = time.monotonic()
+        if now > float(self._flash.get("until", 0)):
+            self._flash = None
+            return
+        bb = self._flash["bbox"]
+        a = self.to_screen(bb[0] - 6, bb[1] - 6)
+        b = self.to_screen(bb[2] + 6, bb[3] + 6)
+        r = QRectF(a, b).normalized()
+        pulse = 0.55 + 0.45 * abs(math.sin((now * 7) % math.pi))
+        col = QColor(220, 38, 38, int(150 + 100 * pulse))
+        p.setBrush(QColor(239, 68, 68, int(18 + 30 * pulse)))
+        pen = QPen(col, 2.5)
+        pen.setStyle(Qt.DashLine)
+        p.setPen(pen)
+        p.drawRoundedRect(r.adjusted(-4, -4, 4, 4), 8, 8)
+        p.setBrush(Qt.NoBrush)
+        msg = str(self._flash.get("message") or "")[:80]
+        if msg:
+            p.setFont(self._font_small)
+            fm = p.fontMetrics()
+            tw = min(fm.horizontalAdvance(msg) + 16, max(120, self.width() - 40))
+            box = QRectF(20, 16, tw, 26)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(185, 28, 28, 225))
+            p.drawRoundedRect(box, 5, 5)
+            p.setPen(QColor("#ffffff"))
+            p.drawText(box.adjusted(8, 0, -8, 0), Qt.AlignVCenter | Qt.AlignLeft, msg)
+        p.setBrush(Qt.NoBrush)
+
     def _draw_wires(self, p: QPainter) -> None:
         hidden_ids = self._hidden_wire_ids()
         clip_boxes = self._wire_clip_boxes()
@@ -810,11 +909,13 @@ class SchematicCanvas(QWidget):
 
     def _draw_devices(self, p: QPainter) -> None:
         hidden = self._hidden_device_ids()
+        peers = self.array_peers()
         for d in self.doc.devices:
             if d.id in hidden:
                 continue
             defn = d.symbol
             sel = self.is_selected(d.id)
+            peer = d.id in peers
             x, y = d.layout.x, d.layout.y
             off = self._drag_offset(d.id)
             if off:
@@ -830,12 +931,22 @@ class SchematicCanvas(QWidget):
                 hw, hh = self._half(d)
                 p.drawRoundedRect(QRectF(x - hw - 6, y - hh - 6, 2 * hw + 12, 2 * hh + 12), 6, 6)
                 p.restore()
+            if peer:
+                p.save()
+                p.setPen(_pen(QColor(251, 191, 36, 170), 1.2))
+                p.setBrush(QColor(251, 191, 36, 28))
+                hw, hh = self._half(d)
+                p.drawRoundedRect(QRectF(x - hw - 5, y - hh - 5, 2 * hw + 10, 2 * hh + 10), 6, 6)
+                p.restore()
             p.save()
             p.translate(x, y)
             p.rotate(d.layout.rot)
             p.scale(-1 if d.layout.mirror else 1, 1)
-            self._draw_symbol(p, defn, COL_SEL if sel else (
-                {"added": COL_OK, "removed": COL_ERR, "changed": COL_WARN}.get(hl, COL_SYM)))
+            color = (COL_SEL if sel else
+                     QColor("#fbbf24") if peer else
+                     {"added": COL_OK, "removed": COL_ERR,
+                      "changed": COL_WARN}.get(hl, COL_SYM))
+            self._draw_symbol(p, defn, color)
             p.restore()
 
     def _draw_symbol(self, p: QPainter, defn: dict, color: QColor) -> None:
@@ -1222,6 +1333,67 @@ class SchematicCanvas(QWidget):
         self._auto_fit = False
         self.zoom_at(1.18 if ev.angleDelta().y() > 0 else 1 / 1.18, ev.position())
         ev.accept()
+
+    def contextMenuEvent(self, ev) -> None:  # noqa: N802
+        w = self.to_world(ev.pos())
+        dev = self.hit_device(w[0], w[1])
+        if dev and not self.is_selected(dev.id):
+            self.set_selection({"kind": "device", "id": dev.id})
+        menu = QMenu(self)
+        menu.addAction("选择 (S)", lambda: self.modeRequested.emit("select"))
+        menu.addAction("走线 (R)", lambda: self.modeRequested.emit("wire"))
+        menu.addAction("网名 (N)", lambda: self.modeRequested.emit("label"))
+        menu.addAction("线束 (B)", lambda: self.modeRequested.emit("bundle"))
+        menu.addAction("探针 (P)", lambda: self.modeRequested.emit("probe"))
+        menu.addSeparator()
+        ids = self.selected_by_kind("device")
+        if dev and not ids:
+            ids = {dev.id}
+        rot = menu.addAction("旋转 90°")
+        rot.setEnabled(bool(ids))
+        rot.triggered.connect(lambda *_: self.requestApply.emit(
+            [{"op": "move_device", "device_id": did,
+              "rot": (self.doc.device(did).layout.rot + 90) % 360}
+             for did in ids if self.doc.device(did) and not self.doc.device(did).locked],
+            f"旋转 {len(ids)} 个器件"))
+        mir = menu.addAction("水平镜像")
+        mir.setEnabled(bool(ids))
+        mir.triggered.connect(lambda *_: self.requestApply.emit(
+            [{"op": "move_device", "device_id": did,
+              "mirror": not self.doc.device(did).layout.mirror}
+             for did in ids if self.doc.device(did) and not self.doc.device(did).locked],
+            f"镜像 {len(ids)} 个器件"))
+        if dev:
+            array = self.doc.array_of(dev.id)
+            if array:
+                menu.addSeparator()
+                menu.addAction("编辑阵列规则", lambda: self.set_selection(
+                    {"kind": "array", "id": array.id}))
+                menu.addAction("让此器件脱离阵列…",
+                               lambda: self.arrayDetachRequested.emit(dev.id))
+        menu.addSeparator()
+        dele = menu.addAction("删除选中")
+        dele.setEnabled(bool(self.multi_selection) or self.selection is not None)
+        dele.triggered.connect(self._delete_selected_items)
+        menu.addAction("适应窗口", self.fit)
+        menu.addAction("属性", lambda *_: self.propertiesRequested.emit())
+        menu.exec(ev.globalPos())
+
+    def _delete_selected_items(self) -> None:
+        devices = self.selected_by_kind("device")
+        wires = self.selected_by_kind("wire")
+        labels = self.selected_by_kind("label")
+        bundles = self.selected_by_kind("bundle")
+        probes = self.selected_by_kind("probe")
+        arrays = self.selected_by_kind("array")
+        if not any((devices, wires, labels, bundles, probes, arrays)):
+            return
+        self.requestApply.emit([{
+            "op": "delete_selection", "device_ids": sorted(devices),
+            "wire_ids": sorted(wires), "label_ids": sorted(labels),
+            "bundle_ids": sorted(bundles), "probe_ids": sorted(probes),
+            "array_ids": sorted(arrays)}], "删除选中对象")
+        self.set_selection(None)
 
     def mousePressEvent(self, ev) -> None:  # noqa: N802
         pos = ev.position()

@@ -368,7 +368,16 @@ def build_deck(
 
     # ---- 观测量：有探针就只存探针，避免大规模电路把每个节点都写进数据文件 ----
     vectors: list[dict[str, str]] = []
-    if st.analysis == "noise":
+    if st.extra_vectors:
+        for item in st.extra_vectors:
+            expr = str((item or {}).get("expr") or "").strip()
+            if expr:
+                vectors.append({
+                    "expr": expr,
+                    "label": str(item.get("label") or expr),
+                    "kind": str(item.get("kind") or "voltage"),
+                })
+    elif st.analysis == "noise":
         vectors = [
             {"expr": "onoise_spectrum", "label": "输出噪声", "kind": "noise"},
             {"expr": "inoise_spectrum", "label": "输入等效噪声", "kind": "noise"},
@@ -397,7 +406,7 @@ def build_deck(
                 "kind": "voltage",
                 "net_id": n.id,
             })
-    if not doc.probes:
+    if not doc.probes and not st.extra_vectors:
         for dev in sorted(doc.devices, key=lambda d: _natkey(d.name)):
             # ngspice 的 @dev[param] 引用区分大小写，统一用小写器件名
             low = dev.name.lower()

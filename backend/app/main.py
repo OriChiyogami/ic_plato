@@ -677,6 +677,107 @@ def import_result(body: ImportResultBody) -> dict[str, Any]:
     return {"result": sim.load_csv(path)}
 
 
+# ---------------------------------------------------------------------------
+# 自定义仿真脚本：AI 写“分析 + 采集向量 + .meas + 绘图指令”，保存后可重复运行
+# ---------------------------------------------------------------------------
+
+class CustomSimBody(BaseModel):
+    script: dict[str, Any]
+    base_version: int | None = None
+    timeout_s: float = Field(default=300.0, gt=0, le=3600, allow_inf_nan=False)
+    save: bool = True
+    ai_name: str = ""
+
+
+@app.get("/api/sim/scripts")
+def sim_scripts() -> dict[str, Any]:
+    return {"scripts": store.require().list_sim_scripts()}
+
+
+@app.get("/api/sim/scripts/{name}")
+def sim_script_get(name: str) -> dict[str, Any]:
+    data = store.require().load_sim_script(name)
+    if not data:
+        raise _bad("仿真脚本不存在", 404)
+    return {"script": data}
+
+
+@app.put("/api/sim/scripts/{name}")
+def sim_script_put(name: str, body: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(body, dict):
+        raise _bad("脚本必须是 JSON 对象", 422)
+    path = store.require().save_sim_script(name, body)
+    return {"ok": True, "name": path.stem, "path": str(path)}
+
+
+@app.delete("/api/sim/scripts/{name}")
+def sim_script_delete(name: str) -> dict[str, Any]:
+    if not store.require().delete_sim_script(name):
+        raise _bad("仿真脚本不存在", 404)
+    return {"deleted": name}
+
+
+def _custom_settings(proj, script: dict[str, Any]):
+    st = proj.doc.sim.model_copy(deep=True)
+    analysis = str(script.get("analysis") or st.analysis)
+    if analysis in ("op", "tran", "ac", "dc", "noise", "xf"):
+        st.analysis = analysis  # type: ignore[assignment]
+    for key, value in (script.get("settings") or {}).items():
+        if hasattr(st, key):
+            setattr(st, key, value)
+    vectors = script.get("vectors") or script.get("extra_vectors") or []
+    st.extra_vectors = [dict(v) for v in vectors if isinstance(v, dict) and v.get("expr")]
+    if script.get("measures") is not None:
+        st.measures = [str(x) for x in script.get("measures") or []]
+    if script.get("control") is not None:
+        st.extra_control = [str(x) for x in script.get("control") or []]
+    return st
+
+
+@app.post("/api/ai/simulate/custom")
+async def ai_simulate_custom(body: CustomSimBody) -> dict[str, Any]:
+    proj = store.require()
+    if body.base_version is not None and body.base_version != proj.version:
+        raise _bad("电路在请求期间被修改，请重新读取后再运行", 409,
+                   {"code": "version_conflict", "current_version": proj.version})
+    script = dict(body.script)
+    name = str(script.get("name") or "custom")
+    if body.save:
+        proj.save_sim_script(name, script)
+    st = _custom_settings(proj, script)
+    try:
+        run_id, run_dir, snapshot = sim.prepare(
+            proj, st, author=("ai" if body.ai_name else "human"),
+            timeout_s=body.timeout_s)
+    except ValueError as e:
+        raise _bad(str(e), 422, {"code": "netlist_invalid"}) from None
+    asyncio.create_task(sim.execute(run_id, timeout=body.timeout_s))
+    if body.ai_name:
+        _ai_say(body.ai_name, f"已启动自定义仿真：{script.get('title') or name}", "running")
+    return {"run_id": run_id, "status": "queued", "snapshot": snapshot,
+            "script": name, "plots": script.get("plots") or [],
+            "dir": str(run_dir),
+            "result": f"/api/ai/results/{run_id}"}
+
+
+@app.post("/api/sim/scripts/{name}/run")
+async def sim_script_run(name: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    proj = store.require()
+    script = proj.load_sim_script(name)
+    if not script:
+        raise _bad("仿真脚本不存在", 404)
+    body = body or {}
+    if body.get("base_version") is not None and body["base_version"] != proj.version:
+        raise _bad("电路在请求期间被修改", 409, {"code": "version_conflict"})
+    st = _custom_settings(proj, script)
+    run_id, run_dir, snapshot = sim.prepare(proj, st, author="ai",
+                                            timeout_s=float(body.get("timeout_s", 300)))
+    asyncio.create_task(sim.execute(run_id, timeout=float(body.get("timeout_s", 300))))
+    return {"run_id": run_id, "status": "queued", "script": name,
+            "plots": script.get("plots") or [], "snapshot": snapshot,
+            "dir": str(run_dir)}
+
+
 class RunBody(BaseModel):
     analysis: Literal["op", "tran", "ac", "dc", "noise", "xf"] | None = None
     settings: dict[str, Any] | None = None
@@ -1008,6 +1109,8 @@ def ai_examples() -> dict[str, Any]:
                 "GET  /api/ai/hierarchy",
                 "GET  /api/ai/query?kind=devices|nets|device|net|pins|diagnostics|hierarchy",
                 "GET  /api/modules",
+                "GET  /api/sim/scripts  | PUT/DELETE /api/sim/scripts/{name}",
+                "POST /api/ai/simulate/custom  {script, base_version, save}",
                 "POST /api/modules/package {name, device_ids, port_net_ids|port_names}",
                 "POST /api/ai/apply  {base_version, ops, dry_run}",
                 "POST /api/ai/simulate {analysis, settings, base_version}",
