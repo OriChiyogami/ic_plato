@@ -240,10 +240,11 @@ def build_view(doc: CircuitDoc) -> CircuitView:
                 od, _op, om = other
                 if od.id == dev.id or len(om) != len(members):
                     continue
-                for member in members:
-                    if member in tap_member_nodes[dev.id] and member in tap_member_nodes[od.id]:
-                        uf.union(tap_member_nodes[dev.id][member],
-                                 tap_member_nodes[od.id][member])
+                # 同宽组对接按成员顺序逐根映射（Q[1]↔P[1]…），不要求同名。
+                for ma, mb in zip(members, om):
+                    if ma in tap_member_nodes[dev.id] and mb in tap_member_nodes[od.id]:
+                        uf.union(tap_member_nodes[dev.id][ma],
+                                 tap_member_nodes[od.id][mb])
                 uf.union(f"wire:{w.id}", tap_member_nodes[dev.id][members[0]])
                 continue
             target = None
@@ -339,6 +340,7 @@ def build_view(doc: CircuitDoc) -> CircuitView:
     # ---- 命名 ----
     member_sets = [set(g["members"]) for d in doc.devices if d.type == "BUSTAP"
                    and d.tap_groups for g in d.tap_groups["left"] + d.tap_groups["right"]]
+    all_tap_members = set().union(*member_sets) if member_sets else set()
     named: list[tuple[tuple[float, float], str, dict[str, Any]]] = []
     for root, c in comps.items():
         is_gnd = any(k in ground_pins for k in c["pins"])
@@ -354,7 +356,9 @@ def build_view(doc: CircuitDoc) -> CircuitView:
         elif spice_names:
             name = spice_names[0]
         elif texts:
-            if len(texts) > 1 and not any(set(texts) <= ms for ms in member_sets):
+            if len(texts) > 1 and not (
+                    any(set(texts) <= ms for ms in member_sets)
+                    or (all_tap_members and set(texts) <= all_tap_members)):
                 diags.append(Diagnostic(
                     level="error", code="net_label_conflict",
                     message=f"同一网络上有多个不同标签 {texts}，网表节点名不唯一",
