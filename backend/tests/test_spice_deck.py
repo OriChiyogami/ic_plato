@@ -413,6 +413,72 @@ XU1 in out cell
         self.assertEqual(moved.labels[0].resolved_xy(moved), pin)
         self.assertEqual(moved.labels[0].anchor_pin, "2")
 
+    def test_keepout_excludes_pins_and_routes_around_body(self):
+        from app.keepout import inside_keepout, keepout_rect, obstacles, route_points, path_clear
+        from app.model import CircuitDoc, Device, Layout
+
+        gnd = Device(id="g", type="GND", name="G1", params={}, layout=Layout(x=0, y=0))
+        res = Device(id="r", type="R", name="R1", params={"r": "1k"},
+                     layout=Layout(x=150, y=0))
+        self.assertFalse(inside_keepout(gnd, 0, 0))
+        self.assertTrue(inside_keepout(gnd, 0, 14))
+        doc = CircuitDoc(name="k", devices=[res])
+        obs = obstacles(doc)
+        self.assertEqual(keepout_rect(res), (139.0, -21.0, 161.0, 21.0))
+        path = route_points([[0, 0], [300, 0]], obs, clearance=8)
+        self.assertTrue(path_clear(path, obs, 4))
+        self.assertNotIn([150.0, 0.0], path)
+
+    def test_moving_device_detours_wire_around_other_keepout(self):
+        from app.model import CircuitDoc, Device, Layout, Wire
+
+        doc = CircuitDoc(name="route", devices=[
+            Device(id="r1", type="R", name="R1", params={"r": "1k"}, layout=Layout(x=0, y=0)),
+            Device(id="r2", type="R", name="R2", params={"r": "1k"}, layout=Layout(x=300, y=0)),
+            Device(id="r3", type="R", name="R3", params={"r": "1k"}, layout=Layout(x=150, y=30)),
+        ], wires=[Wire(id="w", points=[[0, 30], [300, 30], [300, -30]])])
+        moved = apply_ops(doc, [{"op": "move_device", "device_id": "r2",
+                                 "x": 300, "y": 60}], FakeRegistry()).doc
+        pts = moved.wires[0].points
+        self.assertEqual(pts[-1], [300.0, 30.0])
+        self.assertTrue(any(abs(p[1] - 0.0) < 1e-6 for p in pts[:-1]),
+                        "导线应绕到 R3 下方，而不是穿过 R3")
+
+    def test_bustap_count_change_expands_members_and_mismatch_is_error(self):
+        from app.connectivity import build_view
+        from app.model import CircuitDoc, Device, Layout, Wire
+
+        b1 = Device(id="b1", type="BUSTAP", name="B1",
+                    params={"bundle": "Q", "members": "Q[0], Q[1], Q[2], Q[3]"},
+                    layout=Layout(x=0, y=0))
+        doc = CircuitDoc(name="b", devices=[b1])
+        doc = apply_ops(doc, [{"op": "update_device", "device_id": "b1",
+                               "params": {"count": "10"}}], FakeRegistry()).doc
+        self.assertEqual(len(doc.device("b1").bundle_members), 10)
+        b2 = Device(id="b2", type="BUSTAP", name="B2",
+                    params={"bundle": "P", "members": ", ".join(f"P[{i}]" for i in range(4))},
+                    layout=Layout(x=200, y=0))
+        view = build_view(CircuitDoc(name="b", devices=[doc.device("b1"), b2],
+                                     wires=[Wire(id="w", points=[[50, 0], [250, 0]])]))
+        self.assertTrue(any(d.code == "bundle_width_mismatch" and d.level == "error"
+                            for d in view.diagnostics))
+
+    def test_paste_selection_clones_devices_and_wires(self):
+        from app.model import CircuitDoc, Device, Layout, Wire
+
+        dev = Device(id="r1", type="R", name="R1", params={"r": "1k"},
+                     layout=Layout(x=0, y=0))
+        wire = Wire(id="w1", points=[[0, -30], [0, 30]])
+        doc = CircuitDoc(name="c", devices=[dev], wires=[wire])
+        doc = apply_ops(doc, [{
+            "op": "paste_selection", "dx": 100, "dy": 50,
+            "devices": [dev.model_dump(mode="json")],
+            "wires": [wire.model_dump(mode="json")],
+        }], FakeRegistry()).doc
+        self.assertEqual(doc.devices[-1].name, "R1_copy")
+        self.assertEqual(doc.devices[-1].layout.x, 100.0)
+        self.assertEqual(doc.wires[-1].points[0], [100.0, 20.0])
+
     def test_moving_ground_follows_wire_with_one_grid_rounding(self):
         from app.model import CircuitDoc, Device, Layout, Wire
 

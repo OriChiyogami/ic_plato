@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QInputDialog,
@@ -16,6 +16,22 @@ from .core import Workspace
 INK = QColor("#111827")
 ACCENT = QColor("#2563eb")
 MUTED = QColor("#6b7280")
+
+
+def _array_groups(pins: list[dict]) -> dict[str, list[dict]]:
+    import re
+    groups: dict[str, list[dict]] = {}
+    for pin in pins:
+        m = re.match(r"^(.*)\[(\d+)\]$", str(pin.get("name", "")))
+        if m:
+            groups.setdefault(m.group(1), []).append(pin)
+    return {k: v for k, v in groups.items() if len(v) >= 2}
+
+
+def _pin_side(x: float, y: float) -> str:
+    if abs(x) >= abs(y):
+        return "left" if x < 0 else "right"
+    return "top" if y < 0 else "bottom"
 
 
 def _pen(color: QColor, w: float = 2.0) -> QPen:
@@ -94,16 +110,21 @@ class SymbolCanvas(QWidget):
         self.cursor: QPointF | None = None
         self.drag_pin: dict | None = None
         self.scale = 3.0
+        self.pan = QPointF(0, 0)
+        self._pan_start: tuple[QPointF, QPointF] | None = None
+        self.bundle_collapsed = False
         self.setMouseTracking(True)
         self.setMinimumSize(560, 460)
         self._font = QFont("Consolas", 8)
 
     # ---- 坐标 ----
     def to_screen(self, x: float, y: float) -> QPointF:
-        return QPointF(self.width() / 2 + x * self.scale, self.height() / 2 + y * self.scale)
+        return QPointF(self.width() / 2 + self.pan.x() + x * self.scale,
+                       self.height() / 2 + self.pan.y() + y * self.scale)
 
     def to_world(self, p: QPointF) -> tuple[float, float]:
-        return ((p.x() - self.width() / 2) / self.scale, (p.y() - self.height() / 2) / self.scale)
+        return ((p.x() - self.width() / 2 - self.pan.x()) / self.scale,
+                (p.y() - self.height() / 2 - self.pan.y()) / self.scale)
 
     # ---- 绘制 ----
     def paintEvent(self, ev) -> None:
@@ -113,7 +134,7 @@ class SymbolCanvas(QWidget):
         # 网格
         p.setPen(_pen(QColor("#eceff6"), 1))
         step = 10 * self.scale
-        cx, cy = self.width() / 2, self.height() / 2
+        cx, cy = self.width() / 2 + self.pan.x(), self.height() / 2 + self.pan.y()
         x = cx % step
         while x < self.width():
             p.drawLine(QPointF(x, 0), QPointF(x, self.height()))
@@ -151,9 +172,13 @@ class SymbolCanvas(QWidget):
                     p.drawLine(QPointF(*pts[i]), QPointF(*pts[i + 1]))
         p.restore()
 
-        # 引脚
+        # 引脚（可选把 OUT[1]…OUT[4] 收束成一个数组引脚显示）
         p.setFont(self._font)
+        groups = _array_groups(self.pins) if self.bundle_collapsed else {}
+        hidden = {id(pin) for pins in groups.values() for pin in pins}
         for pin in self.pins:
+            if id(pin) in hidden:
+                continue
             c = self.to_screen(float(pin["x"]), float(pin["y"]))
             p.setPen(_pen(ACCENT, 2))
             p.setBrush(QColor("#ffffff"))
@@ -165,18 +190,93 @@ class SymbolCanvas(QWidget):
             p.drawText(QPointF(c.x() + dx + (-30 if side == "left" else 0),
                                c.y() + (14 if side in ("left", "right") else -8)),
                        f"{pin['name']}")
+        for base, pins in groups.items():
+            xs = [float(x["x"]) for x in pins]
+            ys = [float(y["y"]) for y in pins]
+            side = pins[0].get("side", "left")
+            idx = []
+            import re
+            for pin in pins:
+                m = re.match(r"^.*\[(\d+)\]$", str(pin["name"]))
+                if m:
+                    idx.append(int(m.group(1)))
+            label = f"{base}[{min(idx) if idx else ''}:{max(idx) if idx else ''}]"
+            if side in ("left", "right"):
+                x = sum(xs) / len(xs)
+                c = self.to_screen(x, min(ys))
+                c2 = self.to_screen(x, max(ys))
+                p.setPen(_pen(ACCENT, 4))
+                p.drawLine(c, c2)
+                p.setPen(ACCENT)
+                p.drawText(c + QPointF(-90 if side == "left" else 8, -4), label)
+            else:
+                y = sum(ys) / len(ys)
+                c = self.to_screen(min(xs), y)
+                c2 = self.to_screen(max(xs), y)
+                p.setPen(_pen(ACCENT, 4))
+                p.drawLine(c, c2)
+                p.setPen(ACCENT)
+                p.drawText(c + QPointF(-10, -8 if side == "top" else 18), label)
 
     # ---- 交互 ----
+    def wheelEvent(self, ev) -> None:
+        pos = ev.position()
+        before = self.to_world(pos)
+        factor = 1.18 if ev.angleDelta().y() > 0 else 1 / 1.18
+        self.scale = max(0.5, min(12.0, self.scale * factor))
+        after = self.to_world(pos)
+        self.pan = self.pan + QPointF((after[0] - before[0]) * self.scale,
+                                      (after[1] - before[1]) * self.scale)
+        self.update()
+        ev.accept()
+
+    def fit_view(self) -> None:
+        xs, ys = [], []
+        for sh in self.shapes:
+            k = sh.get("k")
+            if k in ("line", "poly"):
+                xs += [float(p[0]) for p in sh.get("pts") or []]
+                ys += [float(p[1]) for p in sh.get("pts") or []]
+            elif k == "rect":
+                xs += [float(sh["x"]), float(sh["x"]) + float(sh["w"])]
+                ys += [float(sh["y"]), float(sh["y"]) + float(sh["h"])]
+            elif k == "circle":
+                xs += [float(sh["cx"]) - float(sh["r"]), float(sh["cx"]) + float(sh["r"])]
+                ys += [float(sh["cy"]) - float(sh["r"]), float(sh["cy"]) + float(sh["r"])]
+        xs += [float(p["x"]) for p in self.pins]
+        ys += [float(p["y"]) for p in self.pins]
+        if not xs:
+            self.scale, self.pan = 3.0, QPointF(0, 0)
+            self.update()
+            return
+        w = max(40.0, max(xs) - min(xs) + 80)
+        h = max(40.0, max(ys) - min(ys) + 80)
+        self.scale = max(0.5, min(8.0, min(self.width() / w, self.height() / h)))
+        cx = (min(xs) + max(xs)) / 2
+        cy = (min(ys) + max(ys)) / 2
+        self.pan = QPointF(-cx * self.scale, -cy * self.scale)
+        self.update()
+
     def mouseMoveEvent(self, ev) -> None:
+        if self._pan_start is not None:
+            origin, pan0 = self._pan_start
+            self.pan = pan0 + (ev.position() - origin)
+            self.update()
+            return
         self.cursor = ev.position()
         if self.drag_pin is not None:
             w = self.to_world(ev.position())
             self.drag_pin["x"] = round(w[0] / 5) * 5
             self.drag_pin["y"] = round(w[1] / 5) * 5
-            self.drag_pin["side"] = ("left" if self.drag_pin["x"] < 0 else "right")
+            self.drag_pin["side"] = _pin_side(self.drag_pin["x"], self.drag_pin["y"])
         self.update()
 
     def mousePressEvent(self, ev) -> None:
+        if ev.button() in (Qt.MiddleButton, Qt.RightButton) or (
+                ev.button() == Qt.LeftButton and ev.modifiers() & Qt.AltModifier):
+            self._pan_start = (ev.position(), QPointF(self.pan))
+            self.setCursor(Qt.ClosedHandCursor)
+            return
         if ev.button() != Qt.LeftButton:
             return
         w = self.to_world(ev.position())
@@ -192,7 +292,7 @@ class SymbolCanvas(QWidget):
             name, ok = QInputDialog.getText(self, "新建引脚", "引脚名：", text=f"P{len(self.pins) + 1}")
             if ok and name.strip():
                 self.pins.append({"name": name.strip(), "x": x, "y": y,
-                                  "side": "left" if x < 0 else "right"})
+                                  "side": _pin_side(x, y)})
                 self.update()
             return
         self.pending.append((x, y))
@@ -203,6 +303,9 @@ class SymbolCanvas(QWidget):
 
     def mouseReleaseEvent(self, ev) -> None:
         self.drag_pin = None
+        if self._pan_start is not None:
+            self._pan_start = None
+            self.setCursor(Qt.CrossCursor if self.tool != "select" else Qt.ArrowCursor)
 
     def _commit(self) -> None:
         t = self.tool
@@ -240,6 +343,54 @@ class SymbolCanvas(QWidget):
         self.setCursor(Qt.CrossCursor if tool != "select" else Qt.ArrowCursor)
         self.update()
 
+    def toggle_bundles(self) -> None:
+        self.bundle_collapsed = not self.bundle_collapsed
+        import re
+        groups = _array_groups(self.pins)
+        if self.bundle_collapsed:
+            for base, pins in groups.items():
+                for pin in pins:
+                    m = re.match(r"^.*\[(\d+)\]$", str(pin.get("name", "")))
+                    pin["bundle"] = base
+                    if m:
+                        pin["index"] = int(m.group(1))
+        else:
+            for pin in self.pins:
+                pin.pop("bundle", None)
+                pin.pop("index", None)
+        self.update()
+
+    def auto_frame(self) -> None:
+        if not self.pins:
+            return
+        xs = [float(p["x"]) for p in self.pins]
+        ys = [float(p["y"]) for p in self.pins]
+        left = min(xs) - 28
+        right = max(xs) + 28
+        top = min(ys) - 24
+        bottom = max(ys) + 24
+        # 只替换矩形框，保留圆弧/文字等装饰
+        self.shapes = [s for s in self.shapes
+                       if not (s.get("k") == "rect"
+                               and (s.get("frame")
+                                    or (str(s.get("fill", "")).lower() == "#ffffff"
+                                        and abs(float(s.get("w", 0)) * float(s.get("h", 0))) > 400)))]
+        self.shapes.insert(0, {"k": "rect", "x": left, "y": top,
+                               "w": right - left, "h": bottom - top,
+                               "fill": "#ffffff", "w_line": 2, "frame": True})
+        for pin in self.pins:
+            x, y = float(pin["x"]), float(pin["y"])
+            side = pin.get("side", "left")
+            if side == "left":
+                self.shapes.append({"k": "line", "pts": [[left, y], [x, y]], "w": 1.6})
+            elif side == "right":
+                self.shapes.append({"k": "line", "pts": [[x, y], [right, y]], "w": 1.6})
+            elif side == "top":
+                self.shapes.append({"k": "line", "pts": [[x, top], [x, y]], "w": 1.6})
+            else:
+                self.shapes.append({"k": "line", "pts": [[x, y], [x, bottom]], "w": 1.6})
+        self.update()
+
     def undo_step(self) -> None:
         if self.shapes:
             self.shapes.pop()
@@ -258,7 +409,7 @@ class SymbolEditor(QDialog):
         self.canvas = SymbolCanvas(shapes, pins)
 
         root = QVBoxLayout(self)
-        head = QLabel(f"<b>{name}</b>　用直线 / 圆弧 / 圆 / 矩形画出器件外观，引脚可直接拖动")
+        head = QLabel(f"<b>{name}</b>　滚轮缩放；中键/右键/Alt+左键拖动平移；用直线 / 圆弧 / 圆 / 矩形画外观，引脚可直接拖动")
         head.setStyleSheet("color:#6b7280;")
         root.addWidget(head)
 
@@ -272,16 +423,26 @@ class SymbolEditor(QDialog):
             row.addWidget(b)
             self.buttons[key] = b
         row.addStretch(1)
+        fit = QPushButton("适应窗口")
+        bundle = QPushButton("收束/展开数组引脚")
+        frame = QPushButton("自动画框")
         undo = QPushButton("撤销一步")
         clr = QPushButton("清空")
+        fit.clicked.connect(self.canvas.fit_view)
+        bundle.clicked.connect(self.canvas.toggle_bundles)
+        frame.clicked.connect(self.canvas.auto_frame)
         undo.clicked.connect(self.canvas.undo_step)
         clr.clicked.connect(self.canvas.clear)
+        row.addWidget(fit)
+        row.addWidget(bundle)
+        row.addWidget(frame)
         row.addWidget(undo)
         row.addWidget(clr)
         root.addLayout(row)
         self.buttons["select"].setChecked(True)
 
         root.addWidget(self.canvas, 1)
+        QTimer.singleShot(0, self.canvas.fit_view)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)

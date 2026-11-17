@@ -37,6 +37,7 @@ from .model import (
     Wire,
     new_id,
 )
+from .keepout import obstacles, path_clear, route_points
 from .symbols import SYMBOLS, pin_dirs, rotate_vec
 from .units import parse_value
 
@@ -97,7 +98,7 @@ def _cls_of(op: dict[str, Any]) -> str:
     if name in ("create_array", "update_array", "delete_array", "detach_array_member",
                 "import_raw_spice", "add_block", "add_device", "delete_device",
                 "add_wire", "delete_wire", "update_wire", "split_wire",
-                "connect_pins", "add_label", "delete_label",
+                "connect_pins", "relink_block", "paste_selection", "add_label", "delete_label",
                 "update_label", "delete_selection"):
         return "topology"
     return "param"
@@ -226,6 +227,10 @@ def apply_ops(
                 _update_block(work, op, i)
             elif name == "add_device":
                 _add_device(work, op, registry, out, i)
+            elif name == "relink_block":
+                _relink_block(work, op)
+            elif name == "paste_selection":
+                _paste_selection(work, op, out)
             elif name == "delete_device":
                 _delete_device(work, op, i)
             elif name == "update_device":
@@ -457,6 +462,97 @@ def _update_block(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
                         w.points[i] = [round(new[name][0], 3), round(new[name][1], 3)]
 
 
+def _relink_block(doc: CircuitDoc, op: dict[str, Any]) -> None:
+    dev = doc.device(op.get("device_id"))
+    if not dev or dev.type != "BLOCK":
+        raise ValueError("不是模块实例")
+    mod = op.get("module")
+    if isinstance(mod, str):
+        mod = None
+        module_id = op.get("module_id") or op.get("module")
+        if module_id:
+            from .modules import load_module
+            mod = load_module(str(module_id))
+    if not mod or not mod.get("pins") or not mod.get("subckt"):
+        raise ValueError("模块文件无效：需要 pins 和 subckt")
+    from .symbols import transform_point
+    lay = dev.layout
+    old = {p["name"]: transform_point(float(p.get("x", 0)), float(p.get("y", 0)),
+                                      lay.x, lay.y, lay.rot, lay.mirror)
+           for p in dev.block_pins}
+    dev.block_module = mod.get("id")
+    dev.block_name = mod.get("name")
+    dev.block_pins = [dict(p) for p in mod["pins"]]
+    dev.block_shapes = [dict(s) for s in (mod.get("shapes") or [])]
+    dev.block_subckt = mod.get("subckt")
+    dev.block_dependencies = list(mod.get("dependencies") or [])
+    dev.block_libs = list(mod.get("libs") or [])
+    new = {p["name"]: transform_point(float(p.get("x", 0)), float(p.get("y", 0)),
+                                      lay.x, lay.y, lay.rot, lay.mirror)
+           for p in dev.block_pins}
+    for w in doc.wires:
+        for i, pt in enumerate(w.points):
+            for name, ov in old.items():
+                if name in new and abs(pt[0] - ov[0]) < 0.6 and abs(pt[1] - ov[1]) < 0.6:
+                    w.points[i] = [round(new[name][0], 3), round(new[name][1], 3)]
+
+
+def _paste_selection(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) -> None:
+    dx = float(op.get("dx", 20) or 0)
+    dy = float(op.get("dy", 20) or 0)
+    id_map: dict[str, str] = {}
+    for raw in op.get("devices") or []:
+        try:
+            dev = Device.model_validate(raw)
+        except Exception:  # noqa: BLE001
+            continue
+        old_id = dev.id
+        dev.id = new_id("dev")
+        dev.name = _unique_name(doc, f"{dev.name}_copy")
+        dev.layout = Layout(x=_snap(dev.layout.x + dx), y=_snap(dev.layout.y + dy),
+                            rot=dev.layout.rot, mirror=dev.layout.mirror)
+        dev.locked = False
+        dev.array_index = None
+        dev.array_offsets = {}
+        doc.devices.append(dev)
+        id_map[old_id] = dev.id
+        out.created[dev.id] = dev.name
+    for raw in op.get("wires") or []:
+        try:
+            w = Wire.model_validate(raw)
+        except Exception:  # noqa: BLE001
+            continue
+        w.id = new_id("wire")
+        w.points = [[_snap(p[0] + dx), _snap(p[1] + dy)] for p in w.points]
+        doc.wires.append(w)
+        out.created[w.id] = "导线"
+    for raw in op.get("labels") or []:
+        try:
+            lb = Label.model_validate(raw)
+        except Exception:  # noqa: BLE001
+            continue
+        lb.id = new_id("lbl")
+        lb.x = _snap(lb.x + dx)
+        lb.y = _snap(lb.y + dy)
+        if lb.anchor_device_id:
+            lb.anchor_device_id = id_map.get(lb.anchor_device_id)
+        doc.labels.append(lb)
+        out.created[lb.id] = lb.text
+    for raw in op.get("probes") or []:
+        try:
+            pr = Probe.model_validate(raw)
+        except Exception:  # noqa: BLE001
+            continue
+        pr.id = new_id("probe")
+        target = dict(pr.target or {})
+        if target.get("device_id"):
+            target["device_id"] = id_map.get(str(target["device_id"]), target["device_id"])
+        pr.target = target
+        doc.probes.append(pr)
+        out.created[pr.id] = pr.label
+    out.summary.append(f"粘贴 {len(id_map)} 个器件")
+
+
 def _delete_device(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
     did = op.get("device_id")
     dev = doc.device(did)
@@ -591,6 +687,15 @@ def _update_device(doc: CircuitDoc, op: dict[str, Any], registry: LibraryRegistr
                 merged[k] = _param_text(v)
         _check_params(dev.type, merged)
         dev.params = merged
+        if (dev.type == "BUSTAP" and "members" not in patch
+                and any(k in patch for k in ("count", "start", "bundle", "bus"))):
+            name = str(merged.get("bundle") or merged.get("bus") or "Q").strip() or "Q"
+            try:
+                start = int(float(merged.get("start", "0") or 0))
+                count = max(1, min(128, int(float(merged.get("count", "4") or 4))))
+            except (TypeError, ValueError):
+                start, count = 0, 4
+            dev.params["members"] = ", ".join(f"{name}[{start + i}]" for i in range(count))
         _sync_array_member(doc, dev.id, params=merged, changed_keys=set(patch))
 
     if "array_offsets" in op:
@@ -665,7 +770,8 @@ def _wire_endpoints_at(doc: CircuitDoc, q: list[float], exclude_id: str):
 
 
 def _remap_wires(doc: CircuitDoc, old: dict[str, tuple[float, float]],
-                 new: dict[str, tuple[float, float]]) -> int:
+                 new: dict[str, tuple[float, float]],
+                 ignore_ids: set[str] | None = None) -> int:
     """器件移动/旋转后，把接在它引脚上的导线端点跟过去。
 
     - 端点搬到新位置；如果另一端是 T 结点，让 T 点沿宿主导线滑动，分支保持原方向
@@ -692,6 +798,7 @@ def _remap_wires(doc: CircuitDoc, old: dict[str, tuple[float, float]],
         return False
 
     touched = 0
+    obs_all = obstacles(doc, ignore_ids or ())
     for w in doc.wires:
         old_pts = [list(p) for p in w.points]
         if len(old_pts) < 2:
@@ -811,6 +918,10 @@ def _remap_wires(doc: CircuitDoc, old: dict[str, tuple[float, float]],
                     lb.y = round(lb.y + d[1], 3)
                     break
 
+        if len(pts) >= 2 and not path_clear(pts, obs_all, 6.0):
+            routed = route_points(pts, obs_all, clearance=8.0)
+            if path_clear(routed, obs_all, 4.0):
+                pts = routed
         w.points = _clean_points(_dedupe(pts))
         touched += 1
     return touched
@@ -834,7 +945,7 @@ def _move_device(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
     after = dev.pin_positions()
     # 移动/旋转就是把旧连线从引脚处断开，再按新引脚位置重新接上。
     # 不做"会短路就拒绝移动"的限制；用户可以看到结果再调整。
-    _remap_wires(doc, before, after)
+    _remap_wires(doc, before, after, ignore_ids={dev.id})
     for lb in doc.labels:
         if lb.anchor_device_id == dev.id and lb.anchor_pin in after:
             lb.x, lb.y = after[lb.anchor_pin]

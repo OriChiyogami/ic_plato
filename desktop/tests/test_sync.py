@@ -66,7 +66,7 @@ class DesktopSyncTests(unittest.TestCase):
         self.window._watch_reviews()
 
         self.assertEqual(self.window.proj_combo.currentData(), imported["project"]["id"])
-        self.assertIn("new (v1)", self.window.windowTitle())
+        self.assertIn("new", self.window.windowTitle())
         self.assertIsNone(self.window.result)
         self.assertIsNone(self.window.run_id)
         self.assertEqual(self.window.wave_sel, set())
@@ -80,7 +80,7 @@ class DesktopSyncTests(unittest.TestCase):
         ))
         self.window._watch_reviews()
 
-        self.assertIn("editable (v1)", self.window.windowTitle())
+        self.assertIn("editable", self.window.windowTitle())
         self.assertEqual(self.window.ver_label.text().strip(), "v1")
         self.assertEqual(self.window.canvas.doc.devices[0].name, "R1")
 

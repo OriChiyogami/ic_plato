@@ -11,7 +11,7 @@ from . import symbols
 from .library import LibraryRegistry
 from .model import SimSettings
 
-VERSION = "1.7"
+VERSION = "1.8"
 SECTIONS: list[tuple[str, str]] = [
     ("overview", "这个平台能做什么、数据模型是什么"),
     ("endpoints", "全部 HTTP 端点（从运行中的路由表生成）"),
@@ -62,6 +62,13 @@ def _op_specs() -> dict[str, dict[str, Any]]:
         "add_label": {"class": "topology", "fields": {"text": "网名", "x": "坐标", "y": "坐标"}},
         "update_label": {"class": "topology", "fields": {"label_id": "标签 id", "text": "新名"}},
         "delete_label": {"class": "topology", "fields": {"label_id": "标签 id"}},
+        "paste_selection": {"class": "topology", "fields": {
+            "devices": "要复制的器件 model_dump 列表", "wires": "导线列表",
+            "labels": "标签列表", "probes": "探针列表", "dx": "X 偏移", "dy": "Y 偏移"},
+            "note": "复制为新的 id/名字，导线和锚定标签一起偏移；阵列成员复制后退出阵列"},
+        "relink_block": {"class": "topology", "fields": {
+            "device_id": "模块实例 id", "module": "模块定义或 module_id"},
+            "note": "模块文件丢失/移动后重新绑定；保留实例名和位置，按引脚名迁移连线"},
         "delete_selection": {"class": "topology", "fields": {
             "device_ids": "[]", "wire_ids": "[]", "label_ids": "[]",
             "bundle_ids": "[]", "probe_ids": "[]", "array_ids": "[]"}},

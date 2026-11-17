@@ -215,6 +215,52 @@ def build_view(doc: CircuitDoc) -> CircuitView:
             if uf.union(roots[0], r):
                 label_comp = {k: uf.find(v) for k, v in label_comp.items()}
 
+    # ---- 线束端口（BUSTAP 的 bus）----
+    # 线束不是一根公共线：同宽对接时按成员逐根连接；接到单线上时全部成员短接到该线
+    # （允许画，但诊断里给 warning）；宽度不同不连接，由诊断给 error。
+    tap_nodes: dict[str, list[str]] = {}
+    tap_bus: dict[tuple[float, float], Any] = {}
+    for d in doc.devices:
+        if d.type != "BUSTAP":
+            continue
+        tap_nodes[d.id] = [f"pin:{d.id}:b{i}" for i in range(d.bundle_count)]
+        pos = d.pin_positions().get("bus")
+        if pos:
+            tap_bus[_key(*pos)] = d
+    for d in doc.devices:
+        if d.type != "BUSTAP":
+            continue
+        pos = d.pin_positions().get("bus")
+        if not pos:
+            continue
+        for w in doc.wires:
+            ends = [(w.points[0][0], w.points[0][1]), (w.points[-1][0], w.points[-1][1])]
+            if not any(_key(*end) == _key(*pos) for end in ends):
+                continue
+            q = ends[1] if _key(*ends[0]) == _key(*pos) else ends[0]
+            other = tap_bus.get(_key(*q))
+            if other is not None:
+                if other.id == d.id or d.bundle_count != other.bundle_count:
+                    continue
+                for a, b in zip(tap_nodes[d.id], tap_nodes[other.id]):
+                    uf.union(a, b)
+                uf.union(f"wire:{w.id}", tap_nodes[d.id][0])
+                continue
+            target = None
+            for nk in by_point.get(_key(*q), []):
+                target = nk
+                break
+            if target is None:
+                for wid, seg in idx.at(q[0], q[1]):
+                    if _on_segment(q[0], q[1], *seg):
+                        target = f"wire:{wid}"
+                        break
+            if target is None:
+                target = f"wire:{w.id}"
+            for nk in tap_nodes[d.id]:
+                uf.union(nk, target)
+            uf.union(f"wire:{w.id}", target)
+
     # ---- 汇总组件 ----
     comps: dict[str, dict[str, Any]] = {}
     for _dev, _pin, nk, _x, _y in pins:
@@ -320,6 +366,7 @@ def build_view(doc: CircuitDoc) -> CircuitView:
 
     # ---- 诊断 ----
     diags.extend(_structural_diags(doc, nets, pin_net))
+    diags.extend(_bundle_diags(doc))
     # 导线从引脚上方穿过（端点不在引脚上）——不算连接，但极容易看错，必须提示
     seen_cross: set[tuple[str, str]] = set()
     for dev_id, pname, nk, px, py in pins:
@@ -398,9 +445,62 @@ def _junctions(doc: CircuitDoc, pins: list[Any], idx: _SegIndex) -> list[list[fl
     return out
 
 
+def _bundle_diags(doc: CircuitDoc) -> list[Diagnostic]:
+    """线束输出端（BUSTAP 的 bus 引脚）的连接检查。
+
+    线束本身仍是 n 根独立线；接到一根普通单线上，等价于把 n 根短接到同一个节点，
+    这是可以画但必须提醒的行为（warning）。两个线束对接时宽度必须一致（error）。
+    """
+    out: list[Diagnostic] = []
+    taps = [d for d in doc.devices if d.type == "BUSTAP"]
+    if not taps:
+        return out
+    bus_at: dict[tuple[float, float], Any] = {}
+    for d in taps:
+        pos = d.pin_positions().get("bus")
+        if pos:
+            bus_at[_key(*pos)] = d
+
+    def other_end(w: Wire, p: tuple[float, float]):
+        first = (w.points[0][0], w.points[0][1])
+        return (w.points[-1][0], w.points[-1][1]) if _key(*first) == _key(*p) else first
+
+    seen: set[tuple[str, str]] = set()
+    for d in taps:
+        pos = d.pin_positions().get("bus")
+        if not pos:
+            continue
+        for w in doc.wires:
+            for p in (w.points[0], w.points[-1]):
+                if _key(p[0], p[1]) != _key(*pos):
+                    continue
+                q = other_end(w, (p[0], p[1]))
+                other = bus_at.get(_key(*q))
+                pair = tuple(sorted((d.id, other.id))) if other else (d.id, w.id)
+                if pair in seen:
+                    continue
+                seen.add(pair)
+                if other is not None:
+                    if d.bundle_count != other.bundle_count:
+                        out.append(Diagnostic(
+                            level="error", code="bundle_width_mismatch",
+                            device_id=d.id,
+                            message=(f"线束宽度不一致：{d.name} 是 {d.bundle_count} 根，"
+                                     f"{other.name} 是 {other.bundle_count} 根，不能直接对接"),
+                        ))
+                    continue
+                out.append(Diagnostic(
+                    level="warning", code="bundle_to_single", device_id=d.id,
+                    message=(f"{d.name} 的线束 {d.bundle_name}[{d.bundle_count}] "
+                             "接到了单线上：这会把所有成员短接到同一个节点"),
+                ))
+    return out
+
+
 def _structural_diags(doc: CircuitDoc, nets: list[NetInfo], pin_net: dict[str, str]) -> list[Diagnostic]:
     out: list[Diagnostic] = []
     net_by_id = {n.id: n for n in nets}
+    module_cache: dict[str, bool] = {}
 
     # 重复器件名
     seen: dict[str, str] = {}
@@ -428,6 +528,24 @@ def _structural_diags(doc: CircuitDoc, nets: list[NetInfo], pin_net: dict[str, s
     for d in doc.devices:
         if d.type in ("K", "BUSTAP"):
             continue
+        if d.type == "BLOCK" and not str(d.block_subckt or "").strip():
+            out.append(Diagnostic(
+                level="error", code="block_lost", device_id=d.id,
+                message=f"模块实例 {d.name} 找不到封装定义（LOST），请右键重新链接模块",
+            ))
+        elif d.type == "BLOCK" and d.block_module:
+            try:
+                mid = str(d.block_module)
+                if mid not in module_cache:
+                    from .modules import load_module
+                    module_cache[mid] = load_module(mid) is not None
+                if not module_cache[mid]:
+                    out.append(Diagnostic(
+                        level="warning", code="block_module_missing", device_id=d.id,
+                        message=f"模块实例 {d.name} 的库文件已丢失（LOST），可右键重新链接",
+                    ))
+            except Exception:  # noqa: BLE001
+                pass
         for pname, (_x, _y) in d.pin_positions().items():
             nid = pin_net.get(f"{d.id}:{pname}")
             if nid is None:

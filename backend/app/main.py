@@ -265,8 +265,20 @@ class NewProject(BaseModel):
 
 @app.post("/api/projects")
 def create_project(body: NewProject) -> dict[str, Any]:
-    store.create(body.name or "untitled")
+    try:
+        store.create(body.name or "untitled")
+    except ValueError as e:
+        raise _bad(str(e), 409, {"code": "project_exists"}) from None
     return _project_payload()
+
+
+@app.delete("/api/projects/{pid}")
+def delete_project(pid: str) -> dict[str, Any]:
+    try:
+        store.delete(pid)
+    except FileNotFoundError:
+        raise _bad("工程不存在", 404) from None
+    return {"deleted": pid, "active": store.active.id if store.active else None}
 
 
 @app.post("/api/projects/{pid}/open")

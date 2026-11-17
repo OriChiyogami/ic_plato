@@ -4,10 +4,12 @@
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QPointF, Qt, QTimer
@@ -93,6 +95,7 @@ class MainWindow(QMainWindow):
         self.canvas.modeRequested.connect(self._set_tool_kind)
         self.canvas.arrayDetachRequested.connect(self._detach_array_by_id)
         self.canvas.propertiesRequested.connect(lambda: self.tabs.setCurrentWidget(self.props))
+        self.canvas.relinkRequested.connect(self._relink_block)
         import os as _os
         want = _os.environ.get("ICPLATO_OPEN")
         if not want and getattr(sys, "frozen", False):
@@ -125,6 +128,7 @@ class MainWindow(QMainWindow):
         mb = self.menuBar()
         m_file = mb.addMenu("文件(&F)")
         m_file.addAction("新建工程…", self._new_project)
+        m_file.addAction("删除当前工程…", self._delete_project)
         m_file.addAction("保存", self._save).setShortcut("Ctrl+S")
         m_file.addSeparator()
         m_file.addAction("退出", self.close).setShortcut("Ctrl+Q")
@@ -289,6 +293,7 @@ class MainWindow(QMainWindow):
         self.module_list = QListWidget()
         self.module_list.setStyleSheet("QListWidget{font-size:11px;}")
         self.module_list.setMaximumHeight(150)
+        self.module_list.itemClicked.connect(self._pick_module)
         self.module_list.itemDoubleClicked.connect(self._place_module)
         lay.addWidget(self.module_list)
         h2 = QHBoxLayout()
@@ -297,8 +302,12 @@ class MainWindow(QMainWindow):
         b_ref = QPushButton("刷新")
         b_ref.setProperty("kind", "ghost")
         b_ref.clicked.connect(self._reload_modules)
+        b_del = QPushButton("删除模块")
+        b_del.setProperty("kind", "danger")
+        b_del.clicked.connect(self._delete_module)
         h2.addWidget(b_pack, 2)
         h2.addWidget(b_ref, 1)
+        h2.addWidget(b_del, 1)
         lay.addLayout(h2)
 
         lay.addWidget(self._section("工程"))
@@ -388,7 +397,7 @@ class MainWindow(QMainWindow):
         self.proj_combo.blockSignals(True)
         self.proj_combo.clear()
         for p in self.ws.projects():
-            self.proj_combo.addItem(f"{p['name']}  (v{p['version']})", p["id"])
+            self.proj_combo.addItem(p["name"], p["id"])
         for i in range(self.proj_combo.count()):
             if self.proj_combo.itemData(i) == cur:
                 self.proj_combo.setCurrentIndex(i)
@@ -422,7 +431,7 @@ class MainWindow(QMainWindow):
     def _update_title(self) -> None:
         proj = self.ws.project
         dirty = "*" if self.canvas.selection else ""
-        self.setWindowTitle(f"{APP_TITLE} — {proj.name} (v{proj.version}){dirty}")
+        self.setWindowTitle(f"{APP_TITLE} — {proj.name}{dirty}")
 
     def _on_select(self, sel: dict | None) -> None:
         self.props.rebuild(sel, self.result, self.wave_sel)
@@ -441,7 +450,9 @@ class MainWindow(QMainWindow):
         self.canvas.refresh()
         self.ver_label.setText(f" v{self.ws.version} ")
         created = r.get("created") or {}
-        if len(created) == 1:
+        if note.startswith("粘贴") and created:
+            self.canvas.select_many(set(created))
+        elif len(created) == 1:
             cid = next(iter(created))
             if cid.startswith("dev_"):
                 self.canvas.set_selection({"kind": "device", "id": cid})
@@ -667,6 +678,21 @@ class MainWindow(QMainWindow):
             it.setToolTip("双击放置到画布中央")
             self.module_list.addItem(it)
 
+    def _delete_module(self) -> None:
+        item = self.module_list.currentItem()
+        if not item:
+            self.statusBar().showMessage("先在模块列表里选中一个模块", 5000)
+            return
+        mod = item.data(Qt.UserRole) or {}
+        if QMessageBox.question(
+                self, "删除模块",
+                f"从模块库删除「{mod.get('name')}」？\n已放置的实例仍保留内嵌 .subckt，只是不能再新建。") != QMessageBox.Yes:
+            return
+        from app.modules import delete_module
+        delete_module(str(mod.get("id")))
+        self._reload_modules()
+        self.statusBar().showMessage(f"已删除模块 {mod.get('name')}", 5000)
+
     def _package_module(self) -> None:
         from app.modules import package, save_module
         dlg = PackageDialog(self.ws, self)
@@ -685,6 +711,21 @@ class MainWindow(QMainWindow):
             f"模块 {mod['name']} 已保存（{len(mod['pins'])} 个引脚）。\n"
             "在左侧「模块」里双击即可放置到当前画布。")
 
+    def _pick_module(self, item) -> None:
+        mod = item.data(Qt.UserRole)
+        if not mod:
+            return
+        for b in self.palette_btns:
+            b.setChecked(False)
+        self.btn_select.setChecked(False)
+        self.btn_wire.setChecked(False)
+        self.btn_label.setChecked(False)
+        self.btn_bundle.setChecked(False)
+        self.btn_probe.setChecked(False)
+        self.canvas.set_tool({"kind": "place_module", "module": mod})
+        self.statusBar().showMessage(
+            f"单击画布放置模块 {mod.get('name')}；双击模块列表可自动放到中央", 8000)
+
     def _place_module(self, item) -> None:
         mod = item.data(Qt.UserRole)
         if not mod:
@@ -694,6 +735,23 @@ class MainWindow(QMainWindow):
         self.apply_ops([{"op": "add_block", "module": mod,
                          "layout": {"x": round(cx / 10) * 10, "y": round(cy / 10) * 10}}],
                        f"放置模块 {mod['name']}")
+
+    def _relink_block(self, dev_id: str) -> None:
+        from PySide6.QtWidgets import QFileDialog
+        from app.modules import MODULE_DIR
+        path, _ = QFileDialog.getOpenFileName(
+            self, "重新链接模块", str(MODULE_DIR), "模块 JSON (*.json)")
+        if not path:
+            return
+        try:
+            mod = json.loads(Path(path).read_text(encoding="utf-8"))
+            if not mod.get("pins") or not mod.get("subckt"):
+                raise ValueError("文件不是有效的模块定义（缺 pins/subckt）")
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "模块文件无效", str(e))
+            return
+        self.apply_ops([{"op": "relink_block", "device_id": dev_id, "module": mod}],
+                       f"重新链接模块 {mod.get('name')}")
 
     def _edit_block(self, dev_id: str) -> None:
         dev = next((d for d in self.ws.doc.devices if d.id == dev_id), None)
@@ -829,12 +887,33 @@ class MainWindow(QMainWindow):
         self.reload_all(initial=True)
         QTimer.singleShot(120, self.canvas.auto_fit)
 
+    def _delete_project(self) -> None:
+        proj = self.ws.project
+        if not proj:
+            return
+        if QMessageBox.question(
+                self, "删除工程",
+                f"删除工程「{proj.name}」及其 runs/revisions/history？\n此操作不可撤销。") != QMessageBox.Yes:
+            return
+        try:
+            self.ws.delete_project(proj.id)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "删除失败", str(e))
+            return
+        self.result = None
+        self.wave_sel = set()
+        self.reload_all(initial=True)
+
     def _new_project(self) -> None:
         from PySide6.QtWidgets import QInputDialog
         name, ok = QInputDialog.getText(self, "新建工程", "工程名称：", text="new_circuit")
         if not ok or not name.strip():
             return
-        self.ws.new_project(name.strip())
+        try:
+            self.ws.new_project(name.strip())
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "无法新建工程", str(e))
+            return
         self.result = None
         self.wave_sel = set()
         self.canvas.set_op(None, False)

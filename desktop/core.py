@@ -216,6 +216,10 @@ class Workspace:
         store.create(name)
         self.invalidate()
 
+    def delete_project(self, pid: str) -> None:
+        store.delete(pid)
+        self.invalidate()
+
     def save(self) -> None:
         store.require().save_doc()
 

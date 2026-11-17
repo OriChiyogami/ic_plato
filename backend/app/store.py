@@ -228,6 +228,10 @@ class Store:
 
     # ---- 创建/打开 ----
     def create(self, name: str) -> Project:
+        name = str(name or "").strip() or "untitled"
+        low = name.lower()
+        if any(p.name.strip().lower() == low for p in self.projects.values()):
+            raise ValueError(f"工程名“{name}”已存在，请换一个名字")
         pid = "proj_" + uuid.uuid4().hex[:8]
         p = self.root / pid
         p.mkdir(parents=True, exist_ok=True)
@@ -238,6 +242,24 @@ class Store:
         self.projects[pid] = proj
         self.active = proj
         return proj
+
+    def delete(self, pid: str) -> None:
+        proj = self.projects.get(pid)
+        if proj is None:
+            p = self.root / pid
+            if not p.is_dir():
+                raise FileNotFoundError(pid)
+        else:
+            p = proj.path
+        if self.active and self.active.id == pid:
+            others = [x for x in self.list() if x["id"] != pid]
+            self.active = None
+            if others:
+                self.open(others[0]["id"])
+        self.projects.pop(pid, None)
+        shutil.rmtree(p, ignore_errors=True)
+        if self.active is None:
+            self.create("untitled")
 
     def open(self, pid: str) -> Project:
         if pid in self.projects:
@@ -294,6 +316,12 @@ class Store:
     def commit(self, new_doc: CircuitDoc, *, author: str, summary: str,
                ops: list[dict[str, Any]]) -> Project:
         proj = self.require()
+        new_name = str(new_doc.name or "").strip()
+        if new_name and new_name.lower() != proj.name.strip().lower():
+            if any(p.id != proj.id and p.name.strip().lower() == new_name.lower()
+                   for p in self.projects.values()):
+                raise ValueError(f"工程名“{new_name}”已存在，请换一个名字")
+            proj.name = new_name
         proj.undo_stack.append(proj.doc)
         proj.undo_stack = proj.undo_stack[-50:]
         proj.redo_stack.clear()
