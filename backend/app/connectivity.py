@@ -512,8 +512,6 @@ def _bundle_diags(doc: CircuitDoc) -> list[Diagnostic]:
     """
     out: list[Diagnostic] = []
     taps = [d for d in doc.devices if d.type == "BUSTAP"]
-    if not taps:
-        return out
     bus_at: dict[tuple[float, float], Any] = {}
     for d in taps:
         pos = d.pin_positions().get("bus")
@@ -589,6 +587,52 @@ def _bundle_diags(doc: CircuitDoc) -> list[Diagnostic]:
                     message=(f"{d.name} 的线束 {d.bundle_name}[{d.bundle_count}] "
                              "接到了单线上：这会把所有成员短接到同一个节点"),
                 ))
+    # 纯图形线束（Bundle）：端点接单线/单器件端口，或两个不同宽度线束对接
+    if doc.bundles:
+        pin_at: dict[tuple[float, float], Any] = {}
+        for d in doc.devices:
+            if d.type == "BUSTAP":
+                continue
+            for _pn, (px, py) in d.pin_positions().items():
+                pin_at[_key(px, py)] = d
+        wire_ends = {_key(w.points[0][0], w.points[0][1]) for w in doc.wires}
+        wire_ends |= {_key(w.points[-1][0], w.points[-1][1]) for w in doc.wires}
+        ends: dict[tuple[float, float], list[Any]] = {}
+        for b in doc.bundles:
+            for end in (b.points[0], b.points[-1]):
+                ends.setdefault(_key(end[0], end[1]), []).append(b)
+        seen_pairs: set[tuple[str, str]] = set()
+        pin_warned: set[tuple[float, float]] = set()
+        for key, items in ends.items():
+            for i, b1 in enumerate(items):
+                for b2 in items[i + 1:]:
+                    pair = tuple(sorted((b1.id, b2.id)))
+                    if pair in seen_pairs:
+                        continue
+                    seen_pairs.add(pair)
+                    if len(b1.members) != len(b2.members):
+                        out.append(Diagnostic(
+                            level="error", code="bundle_width_mismatch",
+                            message=(f"线束宽度不一致：{b1.name}[{len(b1.members)}] 与 "
+                                     f"{b2.name}[{len(b2.members)}] 直接相连"),
+                        ))
+            for b in items:
+                if key in pin_at:
+                    if key not in pin_warned:
+                        pin_warned.add(key)
+                        out.append(Diagnostic(
+                            level="warning", code="bundle_to_single",
+                            message=(f"线束 {b.name}[{len(b.members)}] 接到了单个器件端口 "
+                                     f"{pin_at[key].name}，会把成员短接到该节点"),
+                        ))
+                    continue
+                if len(items) > 1:
+                    continue
+                if key in wire_ends:
+                    out.append(Diagnostic(
+                        level="warning", code="bundle_to_single",
+                        message=f"线束 {b.name}[{len(b.members)}] 接到了单线上，会把成员短接到该节点",
+                    ))
     return out
 
 

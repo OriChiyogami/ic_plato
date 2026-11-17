@@ -236,8 +236,8 @@ class MainWindow(QMainWindow):
     def _build_left(self) -> None:
         dock = QDockWidget("器件与工艺库", self)
         dock.setFeatures(QDockWidget.DockWidgetMovable)
-        dock.setMinimumWidth(210)
-        dock.setMaximumWidth(280)
+        dock.setMinimumWidth(170)
+        dock.setMaximumWidth(520)
         body = QWidget()
         lay = QVBoxLayout(body)
         lay.setContentsMargins(8, 8, 8, 8)
@@ -322,8 +322,8 @@ class MainWindow(QMainWindow):
 
     def _build_right(self) -> None:
         dock = QDockWidget("检查器", self)
-        dock.setFeatures(QDockWidget.DockWidgetMovable)
-        dock.setMinimumWidth(340)
+        dock.setFeatures(QDockWidget.DockWidgetMovable | QDockWidget.DockWidgetFloatable)
+        dock.setMinimumWidth(300)
         self.tabs = QTabWidget()
         self.props = PropertiesPanel(
             self.ws, self.apply_ops, self._add_wave, self.canvas.set_selection,
@@ -544,10 +544,21 @@ class MainWindow(QMainWindow):
     def _create_bundle(self, points: list) -> None:
         from .array_ui import BundleDialog
 
-        dlg = BundleDialog(points, self, default=getattr(self.canvas, "bundle_default", None))
+        default = getattr(self.canvas, "bundle_default", None) or {}
+        if default.get("members"):
+            # 从已有线束/数组端口/数组标签起画：直接继承名称和成员，不再弹窗。
+            self.apply_ops([{"op": "add_bundle",
+                             "name": default.get("name") or "Q",
+                             "members": list(default["members"]),
+                             "points": points}], "绘制线束")
+            self.canvas.bundle_default = None
+            return
+        dlg = BundleDialog(points, self, default=default)
         if not dlg.exec():
+            self.canvas.bundle_default = None
             return
         self.apply_ops([dlg.payload()], "绘制线束")
+        self.canvas.bundle_default = None
 
     def _rotate_selection(self) -> None:
         ids = self.canvas.selected_by_kind("device")

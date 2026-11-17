@@ -13,10 +13,11 @@ from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor, QCursor, QFont, QPainter, QPen, QPolygonF,
 )
-from PySide6.QtWidgets import QInputDialog, QMenu, QWidget
+from PySide6.QtWidgets import QDialog, QInputDialog, QMenu, QWidget
 
 from .core import Workspace, pin_dirs, pin_positions
 from .display import labels_visible, segment_rect_interval
+from .name_ui import LabelNameDialog, format_name_template, is_template
 from app.keepout import (
     inside_keepout, keepout_local, keepout_rect, obstacles, route_points,
 )
@@ -129,6 +130,8 @@ class SchematicCanvas(QWidget):
         self._clipboard: dict[str, Any] | None = None
         self._paste_count = 0
         self.bundle_default: dict[str, Any] | None = None
+        self._label_template: str | None = None
+        self._label_index = 0
         self._collapsed_blocks: set[str] = set()
         self._bundle_touched: set[str] = set()
         self.setMouseTracking(True)
@@ -1615,10 +1618,28 @@ class SchematicCanvas(QWidget):
                 wp = self.nearest_wire_point(w[0], w[1])
                 x, y = (wp[0], wp[1]) if wp else (snap(w[0]), snap(w[1]))
                 op.update({"x": x, "y": y})
-            text, ok = QInputDialog.getText(self, "网名", "节点名（线束成员可写 Q[3]）：", text="OUT")
-            if ok and text.strip():
-                op["text"] = text.strip()
-                self.requestApply.emit([op], f"网名 {text.strip()}")
+            if self._label_template:
+                text = format_name_template(self._label_template, self._label_index)
+                self._label_index += 1
+                op["text"] = text
+                self.requestApply.emit([op], f"网名 {text}")
+                self.message.emit(
+                    f"连续命名 {self._label_template} → {text}；Esc 退出连续模式")
+                return
+            dlg = LabelNameDialog(self, initial="OUT")
+            if dlg.exec() != QDialog.Accepted or not dlg.value():
+                return
+            text = dlg.value()
+            if dlg.template():
+                self._label_template = text
+                self._label_index = 1
+                first = format_name_template(text, 0)
+                op["text"] = first
+                self.requestApply.emit([op], f"网名 {first}")
+                self.message.emit(f"连续命名开始：{text} → {first}；Esc 退出")
+            else:
+                op["text"] = text
+                self.requestApply.emit([op], f"网名 {text}")
             return
         if kind == "bundle":
             x, y, _where = self.nearest_connection(w[0], w[1])
@@ -1907,6 +1928,7 @@ class SchematicCanvas(QWidget):
             self.wire_pts = []
             self.bundle_pts = []
             self.bundle_default = None
+            self._label_template = None
             self._box = None
             self.set_tool({"kind": "select"})
             self.modeRequested.emit("select")

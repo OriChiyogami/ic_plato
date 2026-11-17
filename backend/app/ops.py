@@ -942,6 +942,70 @@ def _remap_wires(doc: CircuitDoc, old: dict[str, tuple[float, float]],
     return touched
 
 
+def _orthogonalize_wire(w: Wire) -> None:
+    """把移动后可能产生的斜线补成直角折线。"""
+    pts = [list(p) for p in w.points]
+    out: list[list[float]] = [pts[0]]
+    for b in pts[1:]:
+        a = out[-1]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        if abs(dx) > 0.6 and abs(dy) > 0.6:
+            # 选一个不会让折点落在端点附近的直角
+            corner = [b[0], a[1]] if abs(dx) >= abs(dy) else [a[0], b[1]]
+            if abs(corner[0] - a[0]) + abs(corner[1] - a[1]) > 0.6:
+                out.append(corner)
+        out.append(b)
+    w.points = _clean_points(_dedupe(out))
+
+
+def _repair_moved_topology(doc: CircuitDoc, dev: Device,
+                           old: dict[str, tuple[float, float]],
+                           new: dict[str, tuple[float, float]]) -> None:
+    """移动/旋转后做局部拓扑修复。
+
+    只检查被移动器件旧/新引脚附近的导线端点：如果端点悬空，就近吸附到当前引脚。
+    这样大电路不会每次全量扫描，也不会把远处的线误连。
+    """
+    if not old and not new:
+        return
+    anchors = list(old.values()) + list(new.values())
+    radius = 24.0
+    # 附近器件的引脚（含自己）作为候选；只取包围盒附近的，避免全图。
+    xs = [p[0] for p in anchors]
+    ys = [p[1] for p in anchors]
+    x0, x1 = min(xs) - 80, max(xs) + 80
+    y0, y1 = min(ys) - 80, max(ys) + 80
+    candidates: list[tuple[float, float]] = []
+    for other in doc.devices:
+        if other.id != dev.id and not (x0 - 80 <= other.layout.x <= x1 + 80
+                                       and y0 - 80 <= other.layout.y <= y1 + 80):
+            continue
+        candidates.extend(other.pin_positions().values())
+    if not candidates:
+        return
+    for w in doc.wires:
+        if any(abs(w.points[i][0] - a[0]) <= radius
+               and abs(w.points[i][1] - a[1]) <= radius
+               for i in (0, len(w.points) - 1) for a in anchors):
+            _orthogonalize_wire(w)
+        changed = False
+        for idx in (0, len(w.points) - 1):
+            pt = w.points[idx]
+            if not any(abs(pt[0] - a[0]) <= radius and abs(pt[1] - a[1]) <= radius
+                       for a in anchors):
+                continue
+            if any(abs(pt[0] - q[0]) < 0.6 and abs(pt[1] - q[1]) < 0.6
+                   for q in candidates):
+                continue
+            nearest = min(candidates, key=lambda q: math.hypot(q[0] - pt[0], q[1] - pt[1]))
+            if math.hypot(nearest[0] - pt[0], nearest[1] - pt[1]) > radius:
+                continue
+            w.points[idx] = [round(nearest[0], 3), round(nearest[1], 3)]
+            changed = True
+        if changed:
+            _orthogonalize_wire(w)
+
+
 def _move_device(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
     dev = doc.device(op.get("device_id"))
     if not dev:
@@ -961,6 +1025,7 @@ def _move_device(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
     # 移动/旋转就是把旧连线从引脚处断开，再按新引脚位置重新接上。
     # 不做"会短路就拒绝移动"的限制；用户可以看到结果再调整。
     _remap_wires(doc, before, after, ignore_ids={dev.id})
+    _repair_moved_topology(doc, dev, before, after)
     for lb in doc.labels:
         if lb.anchor_device_id == dev.id and lb.anchor_pin in after:
             lb.x, lb.y = after[lb.anchor_pin]

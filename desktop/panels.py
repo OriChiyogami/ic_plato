@@ -538,9 +538,26 @@ class PropertiesPanel(QWidget):
         form = QFormLayout(box)
         name = QLineEdit(bundle.name)
         members = QLineEdit(", ".join(bundle.members))
+        count = QSpinBox()
+        count.setRange(1, 256)
+        count.setValue(max(1, len(bundle.members)))
         form.addRow("名称", name)
         form.addRow("成员", members)
-        form.addRow("根数", QLabel(str(len(bundle.members))))
+        form.addRow("根数", count)
+
+        # 改根数时按“名称[起始+i]”自动重写成员，不用逐个敲。
+        import re as _re
+        start = 0
+        if bundle.members:
+            m0 = _re.search(r"\[(\d+)\]", bundle.members[0])
+            if m0:
+                start = int(m0.group(1))
+
+        def _sync_members(n: int) -> None:
+            base = name.text().strip() or bundle.name
+            members.setText(", ".join(f"{base}[{start + i}]" for i in range(n)))
+        count.valueChanged.connect(_sync_members)
+        form.addRow(QLabel("改根数会自动按当前名称重写成员"),)
         self.lay.addWidget(box)
         note = QLabel("线束只影响画法，不产生公共节点；分线器按成员名把线拆开/合上。")
         note.setWordWrap(True)
@@ -605,14 +622,14 @@ class PropertiesPanel(QWidget):
         v = QVBoxLayout(box2)
         if not view.diagnostics:
             v.addWidget(QLabel("没有发现问题"))
-        for d in errs[:12]:
+        for d in errs:
             lb = ClickLabel("✕ " + d.message, d.model_dump())
             lb.setWordWrap(True)
             lb.setStyleSheet("color:#b91c1c;font-size:11px;")
             if self.focus_cb:
                 lb.clicked.connect(self.focus_cb)
             v.addWidget(lb)
-        for d in warns[:8]:
+        for d in warns:
             lb = ClickLabel("! " + d.message, d.model_dump())
             lb.setWordWrap(True)
             lb.setStyleSheet("color:#b45309;font-size:11px;")
