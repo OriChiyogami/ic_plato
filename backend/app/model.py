@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import uuid
 from typing import Any, Literal
 
@@ -47,6 +48,61 @@ def bus_tap_shapes(count: int, bus: str) -> list[dict[str, Any]]:
     shapes.append({"k": "line", "pts": [[40, 0], [50, 0]], "w": 5.0})
     shapes.append({"k": "text", "x": -34, "y": 4, "s": bus, "size": 10, "anchor": "start"})
     return shapes
+
+
+def parse_tap_groups(text: str) -> list[dict[str, Any]]:
+    """解析束线器一侧的分组：Q[1:3]; Q[4:6]; Q[7]"""
+    out: list[dict[str, Any]] = []
+    for raw in re.split(r"[;\n]+", str(text or "")):
+        token = raw.strip()
+        if not token:
+            continue
+        m = re.match(r"^(.+?)\[(\d+):(\d+)\]$", token)
+        if m:
+            base, a, b = m.group(1), int(m.group(2)), int(m.group(3))
+            lo, hi = min(a, b), max(a, b)
+            members = [f"{base}[{i}]" for i in range(lo, hi + 1)]
+            out.append({"label": token, "name": base, "members": members})
+        else:
+            out.append({"label": token, "name": token.split("[", 1)[0],
+                        "members": [token]})
+    return out
+
+
+def _tap_group_geometry(groups: list[dict[str, Any]], side: str) -> tuple[list[tuple], list[dict], float]:
+    pins: list[tuple] = []
+    shapes: list[dict[str, Any]] = []
+    if not groups:
+        return pins, shapes, 0.0
+    step = 20.0
+    height = max(40.0, step * len(groups) + 20.0)
+    top = -height / 2
+    x = -50.0 if side == "left" else 50.0
+    inner = -40.0 if side == "left" else 40.0
+    for i, g in enumerate(groups):
+        y = top + 10 + i * step
+        pname = f"{'L' if side == 'left' else 'R'}{i}"
+        pins.append((pname, x, y, side))
+        shapes.append({"k": "line", "pts": [[inner, y], [x, y]], "w": 2.2 if len(g["members"]) > 1 else 1.6})
+        shapes.append({"k": "text", "x": -34 if side == "left" else 34,
+                       "y": y - 4, "s": g["label"], "size": 8,
+                       "anchor": "start" if side == "left" else "end"})
+        if len(g["members"]) > 1:
+            shapes.append({"k": "line", "pts": [[inner, y - 7], [inner, y + 7]], "w": 5.0})
+    return pins, shapes, height
+
+
+def tap_group_pins_and_shapes(left: list[dict], right: list[dict]) -> tuple[list[tuple], list[dict]]:
+    lp, ls, lh = _tap_group_geometry(left, "left")
+    rp, rs, rh = _tap_group_geometry(right, "right")
+    height = max(lh, rh, 60.0)
+    shapes: list[dict[str, Any]] = [
+        {"k": "rect", "x": -40, "y": -height / 2, "w": 80, "h": height,
+         "w_line": 2, "fill": "#eef2ff"},
+    ]
+    shapes.extend(ls)
+    shapes.extend(rs)
+    return lp + rp, shapes
 
 
 class Layout(BaseModel):
@@ -106,6 +162,12 @@ class Device(BaseModel):
                     "shapes": self.block_shapes, "params": {}, "primary": None,
                     "spice_prefix": "X", "terminals": len(self.block_pins)}
         if self.type == "BUSTAP":
+            if self.tap_groups:
+                pins, shapes = tap_group_pins_and_shapes(
+                    self.tap_groups["left"], self.tap_groups["right"])
+                return {"pins": [(p[0], p[1], p[2], p[3]) for p in pins],
+                        "shapes": shapes, "params": {}, "primary": "bundle",
+                        "spice_prefix": None, "terminals": len(pins)}
             pins = bus_tap_pins(self.bundle_count)
             return {"pins": [(p[0], p[1], p[2], p[3]) for p in pins],
                     "shapes": bus_tap_shapes(self.bundle_count, self.bundle_name),
@@ -116,7 +178,38 @@ class Device(BaseModel):
         return symbols.SYMBOLS[self.type]
 
     @property
+    def tap_groups(self) -> dict[str, list[dict[str, Any]]] | None:
+        if self.type != "BUSTAP":
+            return None
+        if "left_groups" not in self.params and "right_groups" not in self.params:
+            return None
+        left = parse_tap_groups(str(self.params.get("left_groups") or ""))
+        right = parse_tap_groups(str(self.params.get("right_groups") or ""))
+        if not left and not right:
+            return None
+        return {"left": left, "right": right}
+
+    @property
+    def tap_group_pins(self) -> dict[str, dict[str, Any]]:
+        out: dict[str, dict[str, Any]] = {}
+        groups = self.tap_groups
+        if not groups:
+            return out
+        for side, key in (("left", "L"), ("right", "R")):
+            for i, g in enumerate(groups.get(side) or []):
+                out[f"{key}{i}"] = g
+        return out
+
+    @property
     def bundle_members(self) -> list[str]:
+        groups = self.tap_groups
+        if groups:
+            out: list[str] = []
+            for g in groups["left"] + groups["right"]:
+                for m in g["members"]:
+                    if m not in out:
+                        out.append(m)
+            return out[:256]
         raw = str(self.params.get("members") or "").strip()
         if raw:
             parts = [x.strip() for x in raw.replace(";", ",").split(",") if x.strip()]
@@ -160,6 +253,13 @@ class Device(BaseModel):
             return out
         if self.type == "BUSTAP":
             out = {}
+            if self.tap_groups:
+                for p in self.symbol["pins"]:
+                    name, px, py = p[0], p[1], p[2]
+                    out[name] = symbols.transform_point(
+                        px, py, self.layout.x, self.layout.y,
+                        self.layout.rot, self.layout.mirror)
+                return out
             for name, px, py, _side in bus_tap_pins(self.bundle_count):
                 out[name] = symbols.transform_point(
                     px, py, self.layout.x, self.layout.y, self.layout.rot, self.layout.mirror)

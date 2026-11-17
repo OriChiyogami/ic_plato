@@ -429,6 +429,38 @@ XU1 in out cell
         self.assertTrue(path_clear(path, obs, 4))
         self.assertNotIn([150.0, 0.0], path)
 
+    def test_two_different_labels_on_one_net_are_an_error(self):
+        from app.model import CircuitDoc, Device, Layout, Wire, Label
+        from app.connectivity import build_view
+
+        dev = Device(id="r", type="R", name="R1", params={"r": "1k"},
+                     layout=Layout(x=0, y=0))
+        doc = CircuitDoc(name="l", devices=[dev],
+                         wires=[Wire(id="w", points=[[0, -30], [0, 30]])],
+                         labels=[Label(id="l1", text="Q[7]", x=0, y=0),
+                                 Label(id="l2", text="Q[8]", x=0, y=10)])
+        view = build_view(doc)
+        self.assertTrue(any(d.code == "conflicting_labels" and d.level == "error"
+                            for d in view.diagnostics))
+
+    def test_grouped_tap_width_mismatch_is_error(self):
+        from app.model import CircuitDoc, Device, Layout, Wire
+        from app.connectivity import build_view
+
+        a = Device(id="a", type="BUSTAP", name="A",
+                   params={"bundle": "Q", "left_groups": "Q[1:3]",
+                           "right_groups": "Q[1:3]", "members": "Q[1], Q[2], Q[3]"},
+                   layout=Layout(x=0, y=0))
+        b = Device(id="b", type="BUSTAP", name="B",
+                   params={"bundle": "P", "left_groups": "P[1:5]",
+                           "right_groups": "P[1:5]", "members": ", ".join(f"P[{i}]" for i in range(1, 6))},
+                   layout=Layout(x=200, y=0))
+        # group pins: A.R0 (50,-12), B.L0 (-150,-24)
+        view = build_view(CircuitDoc(name="g", devices=[a, b],
+                                     wires=[Wire(id="w", points=[[50, -10], [150, -10]])]))
+        self.assertTrue(any(d.code == "bundle_width_mismatch" and d.level == "error"
+                            for d in view.diagnostics))
+
     def test_moving_device_detours_wire_around_other_keepout(self):
         from app.model import CircuitDoc, Device, Layout, Wire
 
@@ -496,19 +528,19 @@ XU1 in out cell
             Device(id="mp", type="PMOS", name="MP", params={"w": "2u", "l": "30n"},
                    layout=Layout(x=200, y=220)),
         ])
-        for pts in ([[0, 50], [400, 50]], [[200, 50], [200, 180]],
-                    [[240, 50], [240, 220]], [[200, 260], [200, 350]],
-                    [[200, 350], [400, 350]]):
+        for pts in ([[0, 50], [400, 50]], [[220, 50], [220, 180]],
+                    [[240, 50], [240, 220]], [[220, 260], [220, 350]],
+                    [[220, 350], [400, 350]]):
             doc = apply_ops(doc, [{"op": "add_wire", "points": pts}], FakeRegistry()).doc
         moved = apply_ops(doc, [{"op": "move_device", "device_id": "mp",
                                  "x": 180, "y": 260}], FakeRegistry()).doc
         wires = [w.points for w in moved.wires]
         # 顶部/右侧分支保持垂直，T 点随引脚滑到新 x
-        self.assertIn([[180.0, 50.0], [180.0, 220.0]], wires)
+        self.assertIn([[200.0, 50.0], [200.0, 220.0]], wires)
         self.assertIn([[220.0, 50.0], [220.0, 260.0]], wires)
         # 底部 OUT 水平线共享的端点也一起滑过去，分支仍然垂直
-        self.assertIn([[180.0, 300.0], [180.0, 350.0]], wires)
-        self.assertIn([[180.0, 350.0], [400.0, 350.0]], wires)
+        self.assertIn([[200.0, 300.0], [200.0, 350.0]], wires)
+        self.assertIn([[200.0, 350.0], [400.0, 350.0]], wires)
 
     def test_add_block_can_load_module_from_library_by_id(self):
         from app import modules

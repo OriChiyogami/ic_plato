@@ -225,12 +225,43 @@ class Store:
         self.projects: dict[str, Project] = {}
         self.active: Project | None = None
         self._bootstrap_examples()
+        self._dedupe_project_names()
+
+    def _dedupe_project_names(self) -> None:
+        """把历史遗留的重名工程改成 name_1、name_2…（保留第一个）。"""
+        seen: set[str] = set()
+        for pdir in sorted(self.root.iterdir()):
+            if not pdir.is_dir() or not (pdir / "project.json").exists():
+                continue
+            try:
+                meta = json.loads((pdir / "project.json").read_text(encoding="utf-8"))
+            except Exception:  # noqa: BLE001
+                continue
+            name = str(meta.get("name") or pdir.name).strip() or pdir.name
+            base = name
+            candidate = name
+            n = 1
+            while candidate.lower() in seen:
+                candidate = f"{base}_{n}"
+                n += 1
+            if candidate != name:
+                meta["name"] = candidate
+                _atomic_write(pdir / "project.json", json.dumps(meta, indent=2, ensure_ascii=False))
+                cf = pdir / "circuit.json"
+                if cf.exists():
+                    try:
+                        doc = CircuitDoc.model_validate_json(cf.read_text(encoding="utf-8"))
+                        doc.name = candidate
+                        _atomic_write(cf, doc.model_dump_json(indent=2))
+                    except Exception:  # noqa: BLE001
+                        pass
+            seen.add(candidate.lower())
 
     # ---- 创建/打开 ----
     def create(self, name: str) -> Project:
         name = str(name or "").strip() or "untitled"
         low = name.lower()
-        if any(p.name.strip().lower() == low for p in self.projects.values()):
+        if any(str(p.get("name", "")).strip().lower() == low for p in self.list()):
             raise ValueError(f"工程名“{name}”已存在，请换一个名字")
         pid = "proj_" + uuid.uuid4().hex[:8]
         p = self.root / pid
@@ -276,6 +307,10 @@ class Store:
             created=meta.get("created", _now()), modified=meta.get("modified", _now()),
         )
         proj.policy.update(meta.get("policy") or {})
+        try:
+            _migrate_mos_pins(doc)
+        except Exception:  # noqa: BLE001
+            pass
         hf = p / "history.jsonl"
         if hf.exists():
             for line in hf.read_text(encoding="utf-8").splitlines():
@@ -318,8 +353,9 @@ class Store:
         proj = self.require()
         new_name = str(new_doc.name or "").strip()
         if new_name and new_name.lower() != proj.name.strip().lower():
-            if any(p.id != proj.id and p.name.strip().lower() == new_name.lower()
-                   for p in self.projects.values()):
+            if any(str(p.get("id")) != proj.id
+                   and str(p.get("name", "")).strip().lower() == new_name.lower()
+                   for p in self.list()):
                 raise ValueError(f"工程名“{new_name}”已存在，请换一个名字")
             proj.name = new_name
         proj.undo_stack.append(proj.doc)
@@ -381,6 +417,42 @@ class Store:
         if any(self.root.iterdir()):
             return
         self.create("untitled")
+
+
+def _migrate_mos_pins(doc: CircuitDoc) -> None:
+    """MOS 符号改版：旧端点从 (0,±40) 迁到折脚 (20,±40)，避免打开旧工程断线。"""
+    from .symbols import transform_point
+    for dev in doc.devices:
+        if dev.type not in ("NMOS", "PMOS"):
+            continue
+        old = {
+            "D": transform_point(0, -40, dev.layout.x, dev.layout.y,
+                                 dev.layout.rot, dev.layout.mirror),
+            "S": transform_point(0, 40, dev.layout.x, dev.layout.y,
+                                 dev.layout.rot, dev.layout.mirror),
+        }
+        new = dev.pin_positions()
+        for w in doc.wires:
+            for i, pt in enumerate(w.points):
+                for key, ov in old.items():
+                    nv = new.get(key)
+                    if not nv:
+                        continue
+                    if abs(pt[0] - ov[0]) < 0.6 and abs(pt[1] - ov[1]) < 0.6:
+                        # 新端点已有导线时不抢
+                        if any(abs(x[0] - nv[0]) < 0.6 and abs(x[1] - nv[1]) < 0.6
+                               for x in w.points):
+                            continue
+                        w.points[i] = [round(nv[0], 3), round(nv[1], 3)]
+                        # 原来从引脚垂直出去的第一段保持垂直，别变成斜线
+                        if i == 0 and len(w.points) > 1:
+                            q = w.points[1]
+                            if abs(q[0] - ov[0]) < 0.6 and abs(q[1] - pt[1]) > 0.6:
+                                q[0] = round(nv[0], 3)
+                        elif i == len(w.points) - 1 and len(w.points) > 1:
+                            q = w.points[-2]
+                            if abs(q[0] - ov[0]) < 0.6 and abs(q[1] - pt[1]) > 0.6:
+                                q[0] = round(nv[0], 3)
 
 
 # ---------------------------------------------------------------------------

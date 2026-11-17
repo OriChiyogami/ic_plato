@@ -110,10 +110,14 @@ class PropertiesPanel(QWidget):
         if dev.type == "BUSTAP":
             defn = {"params": {
                 "bundle": {"label": "线束名"},
+                "left_groups": {"label": "左侧分组（; 分隔）"},
+                "right_groups": {"label": "右侧分组（; 分隔）"},
                 "members": {"label": "成员网名（逗号分隔）"},
                 "start": {"label": "起始下标（未列成员时）"},
                 "count": {"label": "根数（未列成员时）"},
             }, "needs_model": False}
+        elif dev.type == "BLOCK":
+            defn = {"params": {}, "needs_model": False}
         else:
             defn = self.ws.symbols()[dev.type]
         head = QHBoxLayout()
@@ -185,6 +189,22 @@ class PropertiesPanel(QWidget):
                                                       "device_id": dev.id, "params": {k: e.text()}}]))
                 form.addRow(label, ed)
         self.lay.addWidget(box)
+        if dev.type == "BLOCK":
+            boxm = QGroupBox("模块属性")
+            fm = QFormLayout(boxm)
+            fm.addRow("模块名", QLabel(dev.block_name or "—"))
+            fm.addRow("模块 id", QLabel(dev.block_module or "—"))
+            fm.addRow("实例位置", QLabel(f"X={dev.layout.x:g}  Y={dev.layout.y:g}"))
+            fm.addRow("封装定义", QLabel("已内嵌" if dev.block_subckt else "LOST / 未绑定"))
+            hb = QHBoxLayout()
+            edit = QPushButton("编辑符号…")
+            edit.clicked.connect(lambda _=False, did=dev.id: self.window()._edit_block(did))
+            relink = QPushButton("重新链接…")
+            relink.clicked.connect(lambda _=False, did=dev.id: self.window()._relink_block(did))
+            hb.addWidget(edit)
+            hb.addWidget(relink)
+            fm.addRow(hb)
+            self.lay.addWidget(boxm)
         if array:
             box_arr = QGroupBox("阵列属性（全体成员）")
             fa = QFormLayout(box_arr)

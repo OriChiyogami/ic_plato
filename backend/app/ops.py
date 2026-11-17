@@ -36,6 +36,7 @@ from .model import (
     SimSettings,
     Wire,
     new_id,
+    parse_tap_groups,
 )
 from .keepout import obstacles, path_clear, route_points
 from .symbols import SYMBOLS, pin_dirs, rotate_vec
@@ -687,6 +688,20 @@ def _update_device(doc: CircuitDoc, op: dict[str, Any], registry: LibraryRegistr
                 merged[k] = _param_text(v)
         _check_params(dev.type, merged)
         dev.params = merged
+        if (dev.type == "BUSTAP"
+                and any(k in patch for k in ("left_groups", "right_groups"))):
+            lg = parse_tap_groups(str(dev.params.get("left_groups") or ""))
+            rg = parse_tap_groups(str(dev.params.get("right_groups") or ""))
+            members = []
+            for g in lg + rg:
+                for m in g["members"]:
+                    if m not in members:
+                        members.append(m)
+            if members:
+                dev.params["members"] = ", ".join(members)
+                dev.params["count"] = str(len(members))
+                if not dev.params.get("bundle"):
+                    dev.params["bundle"] = (lg + rg)[0]["name"]
         if (dev.type == "BUSTAP" and "members" not in patch
                 and any(k in patch for k in ("count", "start", "bundle", "bus"))):
             name = str(merged.get("bundle") or merged.get("bus") or "Q").strip() or "Q"

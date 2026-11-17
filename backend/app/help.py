@@ -11,7 +11,7 @@ from . import symbols
 from .library import LibraryRegistry
 from .model import SimSettings
 
-VERSION = "1.8"
+VERSION = "1.9"
 SECTIONS: list[tuple[str, str]] = [
     ("overview", "这个平台能做什么、数据模型是什么"),
     ("endpoints", "全部 HTTP 端点（从运行中的路由表生成）"),

@@ -19,8 +19,8 @@ LOCAL_BOX: dict[str, tuple[float, float, float, float]] = {
     "L": (0, 0, 11, 19),
     "V": (0, 0, 16, 16),
     "I": (0, 0, 16, 16),
-    "NMOS": (0, 0, 10, 21),
-    "PMOS": (0, 0, 12, 21),
+    "NMOS": (0, 0, 18, 21),
+    "PMOS": (0, 0, 18, 21),
     "GND": (0, 14, 15, 11),
 }
 
@@ -52,6 +52,10 @@ def _shape_bbox(shapes: list[dict[str, Any]]) -> Rect | None:
 
 def keepout_local(dev: Device) -> tuple[float, float, float, float]:
     if dev.type == "BUSTAP":
+        if dev.tap_groups:
+            n = max(len(dev.tap_groups.get("left") or []),
+                    len(dev.tap_groups.get("right") or []), 1)
+            return 0.0, 0.0, 40.0, max(30.0, n * 10.0 + 10.0)
         hh = max(12.0, (dev.bundle_count - 1) * 10.0 + 10.0)
         return 0.0, 0.0, 40.0, hh
     if dev.type == "BLOCK":

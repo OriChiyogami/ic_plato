@@ -155,9 +155,11 @@ def expand_members(text: str, bundle_name: str) -> list[str]:
 class BundleDialog(QDialog):
     """线束：n 根彼此独立的线画成一条粗线。"""
 
-    def __init__(self, points: list[list[float]], parent=None) -> None:
+    def __init__(self, points: list[list[float]], parent=None,
+                 default: dict[str, Any] | None = None) -> None:
         super().__init__(parent)
         self.points = points
+        default = default or {}
         self.setWindowTitle("绘制线束")
         self.resize(480, 280)
         lay = QVBoxLayout(self)
@@ -168,8 +170,9 @@ class BundleDialog(QDialog):
         tip.setTextFormat(Qt.RichText)
         lay.addWidget(tip)
         form = QFormLayout()
-        self.name = QLineEdit("Q")
-        self.members = QLineEdit("Q[0:7]")
+        self.name = QLineEdit(str(default.get("name") or "Q"))
+        members = default.get("members") or []
+        self.members = QLineEdit(", ".join(str(x) for x in members) if members else "Q[0:7]")
         form.addRow("线束名", self.name)
         form.addRow("成员（支持 Q[0:40]）", self.members)
         lay.addLayout(form)
@@ -210,3 +213,69 @@ class BundleDialog(QDialog):
         return {"op": "add_bundle", "name": name,
                 "members": expand_members(self.members.text(), name),
                 "points": self.points}
+
+
+class TapDialog(QDialog):
+    """放置束线器前配置两端分组。"""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("配置束线器分组")
+        self.resize(560, 300)
+        lay = QVBoxLayout(self)
+        tip = QLabel(
+            "两侧都可以自由分组：每组写 <code>Q[1:3]</code>（一组 3 根）或 <code>Q[7]</code>（单根）。"
+            "用分号分隔。例如左侧 <code>Q[1:3]; Q[4:6]; Q[7]; Q[8]</code>，"
+            "右侧 <code>Q[1:5]; Q[6:7]; Q[8]</code>。")
+        tip.setWordWrap(True)
+        tip.setTextFormat(Qt.RichText)
+        lay.addWidget(tip)
+        form = QFormLayout()
+        self.left = QLineEdit("Q[1]; Q[2]; Q[3]; Q[4]")
+        self.right = QLineEdit("Q[1:4]")
+        form.addRow("左侧分组", self.left)
+        form.addRow("右侧分组", self.right)
+        lay.addLayout(form)
+        self.preview = QLabel("")
+        self.preview.setWordWrap(True)
+        self.preview.setStyleSheet("color:#475569;font-size:11px;")
+        lay.addWidget(self.preview)
+        self.left.textChanged.connect(self._update)
+        self.right.textChanged.connect(self._update)
+        self._update()
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(self._accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+    def _groups(self):
+        from app.model import parse_tap_groups
+        return parse_tap_groups(self.left.text()), parse_tap_groups(self.right.text())
+
+    def _update(self) -> None:
+        left, right = self._groups()
+        if not left and not right:
+            self.preview.setText("两端至少要有一组")
+            return
+        self.preview.setText(
+            f"左：{len(left)} 组 / {sum(len(g['members']) for g in left)} 根；"
+            f"右：{len(right)} 组 / {sum(len(g['members']) for g in right)} 根")
+
+    def _accept(self) -> None:
+        left, right = self._groups()
+        if not left and not right:
+            QMessageBox.warning(self, "束线器", "两端至少要有一组")
+            return
+        self.accept()
+
+    def payload(self) -> dict[str, Any]:
+        left, right = self._groups()
+        members = []
+        for g in left + right:
+            for m in g["members"]:
+                if m not in members:
+                    members.append(m)
+        name = (left or right)[0]["name"]
+        return {"bundle": name, "left_groups": self.left.text().strip(),
+                "right_groups": self.right.text().strip(),
+                "members": ", ".join(members), "count": str(len(members))}

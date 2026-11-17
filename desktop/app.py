@@ -96,6 +96,7 @@ class MainWindow(QMainWindow):
         self.canvas.arrayDetachRequested.connect(self._detach_array_by_id)
         self.canvas.propertiesRequested.connect(lambda: self.tabs.setCurrentWidget(self.props))
         self.canvas.relinkRequested.connect(self._relink_block)
+        self.canvas.tapRequested.connect(self._place_tap)
         import os as _os
         want = _os.environ.get("ICPLATO_OPEN")
         if not want and getattr(sys, "frozen", False):
@@ -528,10 +529,22 @@ class MainWindow(QMainWindow):
         self.tabs.setCurrentWidget(self.props)
         self.props.detach_array_dialog(dev, array)
 
+    def _place_tap(self, x: float, y: float) -> None:
+        from .array_ui import TapDialog
+        dlg = TapDialog(self)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        params = dlg.payload()
+        self.apply_ops([{
+            "op": "add_device", "type": "BUSTAP", "name": params.get("bundle", "B") + "_TAP",
+            "params": params,
+            "layout": {"x": x, "y": y, "rot": 0, "mirror": False},
+        }], "放置束线器")
+
     def _create_bundle(self, points: list) -> None:
         from .array_ui import BundleDialog
 
-        dlg = BundleDialog(points, self)
+        dlg = BundleDialog(points, self, default=getattr(self.canvas, "bundle_default", None))
         if not dlg.exec():
             return
         self.apply_ops([dlg.payload()], "绘制线束")

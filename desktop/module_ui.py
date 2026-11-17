@@ -67,6 +67,18 @@ def draw_shapes(p: QPainter, shapes: list[dict[str, Any]], color: QColor) -> Non
                 p.setBrush(QColor(sh["fill"]))
             p.drawEllipse(QPointF(sh["cx"], sh["cy"]), sh["r"], sh["r"])
             p.setBrush(Qt.NoBrush)
+        elif k == "text":
+            p.setPen(color)
+            old_font = p.font()
+            p.setFont(QFont("Consolas", max(6, int(float(sh.get("size", 10))))))
+            tx = float(sh.get("x", 0))
+            ty = float(sh.get("y", 0))
+            text = str(sh.get("s", ""))
+            if sh.get("anchor") == "end":
+                tx -= p.fontMetrics().horizontalAdvance(text)
+            elif sh.get("anchor") == "middle":
+                tx -= p.fontMetrics().horizontalAdvance(text) / 2
+            p.drawText(QPointF(tx, ty), text)
 
 
 def _circle_from_3(a, b, c):
@@ -148,10 +160,29 @@ class SymbolCanvas(QWidget):
         p.drawLine(QPointF(0, cy), QPointF(self.width(), cy))
         p.drawLine(QPointF(cx, 0), QPointF(cx, self.height()))
 
+        groups = _array_groups(self.pins) if self.bundle_collapsed else {}
+        hidden_names = {str(pin.get("name")) for pins in groups.values() for pin in pins}
         p.save()
         p.translate(cx, cy)
         p.scale(self.scale, self.scale)
-        draw_shapes(p, self.shapes, INK)
+        hidden_points = [(float(pin["x"]), float(pin["y"])) for pins in groups.values()
+                         for pin in pins]
+        for sh in self.shapes:
+            if self.bundle_collapsed and str(sh.get("pin_lead", "")) in hidden_names:
+                continue
+            if (self.bundle_collapsed and sh.get("k") == "line"
+                    and len(sh.get("pts") or []) == 2):
+                a, b = sh["pts"]
+                for hx, hy in hidden_points:
+                    if ((abs(a[0] - hx) < 1.5 and abs(a[1] - hy) < 1.5)
+                            or (abs(b[0] - hx) < 1.5 and abs(b[1] - hy) < 1.5)):
+                        # 旧符号没有 pin_lead 标记：用几何关系识别引脚短线
+                        if abs(a[0] - b[0]) < 1e-6 or abs(a[1] - b[1]) < 1e-6:
+                            sh = None
+                            break
+                if sh is None:
+                    continue
+            draw_shapes(p, [sh], INK)
         # 预览
         if self.pending and self.cursor:
             cur = self.to_world(self.cursor)
@@ -174,7 +205,6 @@ class SymbolCanvas(QWidget):
 
         # 引脚（可选把 OUT[1]…OUT[4] 收束成一个数组引脚显示）
         p.setFont(self._font)
-        groups = _array_groups(self.pins) if self.bundle_collapsed else {}
         hidden = {id(pin) for pins in groups.values() for pin in pins}
         for pin in self.pins:
             if id(pin) in hidden:
@@ -201,20 +231,33 @@ class SymbolCanvas(QWidget):
                 if m:
                     idx.append(int(m.group(1)))
             label = f"{base}[{min(idx) if idx else ''}:{max(idx) if idx else ''}]"
+            frame = next((s for s in self.shapes if s.get("frame")), None)
             if side in ("left", "right"):
                 x = sum(xs) / len(xs)
-                c = self.to_screen(x, min(ys))
-                c2 = self.to_screen(x, max(ys))
-                p.setPen(_pen(ACCENT, 4))
-                p.drawLine(c, c2)
+                y = sum(ys) / len(ys)
+                c = self.to_screen(x, y)
+                if frame:
+                    fx = float(frame["x"]) if side == "left" else float(frame["x"]) + float(frame["w"])
+                    p.setPen(_pen(ACCENT, 1.6))
+                    p.drawLine(self.to_screen(fx, y), c)
+                p.setPen(_pen(ACCENT, 2))
+                p.setBrush(QColor("#ffffff"))
+                p.drawEllipse(c, 5, 5)
+                p.setBrush(Qt.NoBrush)
                 p.setPen(ACCENT)
                 p.drawText(c + QPointF(-90 if side == "left" else 8, -4), label)
             else:
+                x = sum(xs) / len(xs)
                 y = sum(ys) / len(ys)
-                c = self.to_screen(min(xs), y)
-                c2 = self.to_screen(max(xs), y)
-                p.setPen(_pen(ACCENT, 4))
-                p.drawLine(c, c2)
+                c = self.to_screen(x, y)
+                if frame:
+                    fy = float(frame["y"]) if side == "top" else float(frame["y"]) + float(frame["h"])
+                    p.setPen(_pen(ACCENT, 1.6))
+                    p.drawLine(self.to_screen(x, fy), c)
+                p.setPen(_pen(ACCENT, 2))
+                p.setBrush(QColor("#ffffff"))
+                p.drawEllipse(c, 5, 5)
+                p.setBrush(Qt.NoBrush)
                 p.setPen(ACCENT)
                 p.drawText(c + QPointF(-10, -8 if side == "top" else 18), label)
 
@@ -363,12 +406,21 @@ class SymbolCanvas(QWidget):
     def auto_frame(self) -> None:
         if not self.pins:
             return
+        left_pins = [float(p["x"]) for p in self.pins if p.get("side", "left") == "left"]
+        right_pins = [float(p["x"]) for p in self.pins if p.get("side") == "right"]
+        top_pins = [float(p["y"]) for p in self.pins if p.get("side") == "top"]
+        bottom_pins = [float(p["y"]) for p in self.pins if p.get("side") == "bottom"]
         xs = [float(p["x"]) for p in self.pins]
         ys = [float(p["y"]) for p in self.pins]
-        left = min(xs) - 28
-        right = max(xs) + 28
-        top = min(ys) - 24
-        bottom = max(ys) + 24
+        # 框边要落在引脚内侧：引脚在框外，短线从框边接到引脚。
+        left = (max(left_pins) + 12) if left_pins else (min(xs) - 12)
+        right = (min(right_pins) - 12) if right_pins else (max(xs) + 12)
+        top = (max(top_pins) + 12) if top_pins else (min(ys) - 12)
+        bottom = (min(bottom_pins) - 12) if bottom_pins else (max(ys) + 12)
+        if right - left < 56:
+            right = left + 56
+        if bottom - top < 56:
+            bottom = top + 56
         # 只替换矩形框，保留圆弧/文字等装饰
         self.shapes = [s for s in self.shapes
                        if not (s.get("k") == "rect"
@@ -382,13 +434,15 @@ class SymbolCanvas(QWidget):
             x, y = float(pin["x"]), float(pin["y"])
             side = pin.get("side", "left")
             if side == "left":
-                self.shapes.append({"k": "line", "pts": [[left, y], [x, y]], "w": 1.6})
+                lead = {"k": "line", "pts": [[left, y], [x, y]], "w": 1.6}
             elif side == "right":
-                self.shapes.append({"k": "line", "pts": [[x, y], [right, y]], "w": 1.6})
+                lead = {"k": "line", "pts": [[x, y], [right, y]], "w": 1.6}
             elif side == "top":
-                self.shapes.append({"k": "line", "pts": [[x, top], [x, y]], "w": 1.6})
+                lead = {"k": "line", "pts": [[x, top], [x, y]], "w": 1.6}
             else:
-                self.shapes.append({"k": "line", "pts": [[x, y], [x, bottom]], "w": 1.6})
+                lead = {"k": "line", "pts": [[x, y], [x, bottom]], "w": 1.6}
+            lead["pin_lead"] = pin["name"]
+            self.shapes.append(lead)
         self.update()
 
     def undo_step(self) -> None:
