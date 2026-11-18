@@ -1,5 +1,8 @@
 # 验收报告（第一版）
 
+> 2026-11-19 说明：这是早期 39 项基础验收报告；论文 NRZ/PAM/DAC/PLL/Pnoise 测量与
+> 参考眼高验收见 `docs/PAPER_SIM_MATRIX.md` 和最新 CHANGELOG。
+
 运行方式：
 
 ```bash

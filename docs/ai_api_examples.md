@@ -1,3 +1,7 @@
+> 2026-11-19：最新的结果注册、参考眼高、配方、PAM/DAC/PLL/Pnoise、UI 命令契约
+> 以 `/api/ai/help`（`results`、`postproc`、`paper`、`measure`、`actions`）和
+> `docs/PAPER_SIM_MATRIX.md` 为准；本文件中的旧示例仅作客户端写法参考。
+
 # AI / 脚本接口
 
 界面上的每一个动作，都是通过下面这套接口完成的；AI 走的是**同一套操作层与校验逻辑**，
