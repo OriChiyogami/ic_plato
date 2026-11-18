@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 from .canvas import SchematicCanvas
 from .style import QSS
 from .core import Workspace, nature_label
-from .panels import AiPanel, HistoryPanel, PropertiesPanel, SimPanel
+from .panels import AiPanel, HistoryPanel, NetPanel, PropertiesPanel, SimPanel
 from .ai_server import AiServer
 from .analysis_ui import AnalysisDialog
 from .module_ui import PackageDialog, SymbolEditor
@@ -151,6 +151,14 @@ class MainWindow(QMainWindow):
         m_edit.addSeparator()
         m_edit.addAction("封装为模块…", self._package_module)
         m_edit.addAction("以选中器件批量生成阵列…", self._create_array)
+
+        m_view = mb.addMenu("显示(&V)")
+        a = m_view.addAction("显示引脚网络名")
+        a.setCheckable(True)
+        a.setChecked(True)
+        a.toggled.connect(lambda on: (setattr(self.canvas, "show_pin_nets", bool(on)),
+                                      self.canvas.update()))
+        m_view.addAction("清除网络高亮", lambda: self.canvas.set_highlight_net(None))
 
         m_sim = mb.addMenu("仿真(&S)")
         m_sim.addAction("运行 OP", lambda: self._run("op", {}))
@@ -334,7 +342,9 @@ class MainWindow(QMainWindow):
         self.ai = AiPanel(self.ws, self._policy, self._review, self.open_review,
                           self._show_help, self._toggle_http,
                           self._selfcheck_http, self._ai_log_tail)
+        self.nets = NetPanel(self.ws, self.canvas)
         self.tabs.addTab(self.props, "属性")
+        self.tabs.addTab(self.nets, "网络")
         self.tabs.addTab(self.sim, "仿真")
         self.tabs.addTab(self.history, "历史")
         self.tabs.addTab(self.ai, "AI")
@@ -390,6 +400,7 @@ class MainWindow(QMainWindow):
         self.history.refresh()
         self.ai.refresh()
         self.sim.refresh_netlist()
+        self.nets.refresh()
         self._update_title()
         self._displayed_project = (proj.id, proj.version)
 
@@ -461,6 +472,7 @@ class MainWindow(QMainWindow):
             self.canvas.selection, self.result, self.wave_sel))
         self.history.refresh()
         self.sim.refresh_netlist()
+        self.nets.refresh()
         self._update_title()
         if r["diff"].get("summary"):
             self.statusBar().showMessage(r["diff"]["summary"], 4000)

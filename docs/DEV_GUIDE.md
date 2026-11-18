@@ -70,6 +70,8 @@ ICPLATO_HOME=D:/ic_plato/.build/tmp_proj
 
 ### 3.2 移动后拓扑修复 / 自动重布
 
+- 单独拖导线：`_update_wire` 会保留原本贴在引脚/导线上的端点，并把路径避障、补直角；成组拖动时 `preserve_pins=False`，端点和器件一起走。
+
 - 后端入口：`backend/app/ops.py::_move_device`
 - 旧/新引脚对照、端点跟随：`_remap_wires`
 - 局部吸附悬空端点：`_repair_moved_topology`
@@ -111,6 +113,13 @@ ICPLATO_HOME=D:/ic_plato/.build/tmp_proj
   - `A{char(i)}` → AA/AB
   - `A{char(65+i)}` → explicit ASCII
 - Esc 清空连续模板；`LabelNameDialog.template()` 判断是否带 `{}`
+
+### 3.5.1 网络浏览器 / 引脚网络名
+
+- 网络页签：`desktop/panels.py::NetPanel`
+- 高亮入口：`canvas.set_highlight_net` / `_draw_net_highlight`
+- 引脚旁网络名：`canvas._draw_pin_nets`（`show_pin_nets` 可由“显示”菜单开关）
+- 选网络时只画引脚圈和该 net 的导线，不整体选中器件。
 
 ### 3.6 符号编辑 / 自动画框
 

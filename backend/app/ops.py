@@ -1123,7 +1123,47 @@ def _update_wire(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
     if not w:
         raise ValueError(f"导线 {op.get('wire_id')} 不存在")
     if "points" in op:
-        w.points = _clean_points(op["points"])
+        old = [list(p) for p in w.points]
+        new = _clean_points(op["points"])
+        # 只拖一根线时，原本钉在引脚/别的线上的端点不能被拖走；否则会断。
+        # 成组拖动（器件也选中）时由 canvas 传 preserve_pins=False，让端点跟器件一起走。
+        if op.get("preserve_pins", True) and len(old) == len(new) and old:
+            for i in (0, len(new) - 1):
+                op_old = old[i]
+                attached = None
+                for d in doc.devices:
+                    for px, py in d.pin_positions().values():
+                        if abs(px - op_old[0]) < 0.6 and abs(py - op_old[1]) < 0.6:
+                            attached = [px, py]
+                            break
+                    if attached:
+                        break
+                if attached is None:
+                    for ow in doc.wires:
+                        if ow.id == w.id:
+                            continue
+                        if any(abs(p[0] - op_old[0]) < 0.6 and abs(p[1] - op_old[1]) < 0.6
+                               for p in (ow.points[0], ow.points[-1])):
+                            attached = [op_old[0], op_old[1]]
+                            break
+                if attached is not None:
+                    new[i] = attached
+        w.points = new
+        _orthogonalize_wire(w)
+        # 单独拖动导线也不能穿过器件本体；避开后如果仍然不行就保留原路径，
+        # 由画布的落线检查提示用户。
+        obs = obstacles(doc)
+        if len(w.points) >= 2 and not path_clear(w.points, obs, 6.0):
+            segs = []
+            for ow in doc.wires:
+                if ow.id == w.id:
+                    continue
+                for a, b in zip(ow.points, ow.points[1:]):
+                    segs.append(((float(a[0]), float(a[1])),
+                                 (float(b[0]), float(b[1])), ow.id))
+            routed = route_points(w.points, obs, clearance=8.0, wire_obs=segs)
+            if path_clear(routed, obs, 4.0, segs):
+                w.points = routed
 
 
 def _resolve_device(doc: CircuitDoc, ref: Any) -> Device | None:

@@ -309,6 +309,12 @@ class Store:
         proj.policy.update(meta.get("policy") or {})
         try:
             _migrate_mos_pins(doc)
+            # 旧版本移动可能留下斜线段；打开工程时统一补成直角，避免画布上出现斜线。
+            from .ops import _orthogonalize_wire
+            for w in doc.wires:
+                if any(abs(a[0] - b[0]) > 0.5 and abs(a[1] - b[1]) > 0.5
+                       for a, b in zip(w.points, w.points[1:])):
+                    _orthogonalize_wire(w)
         except Exception:  # noqa: BLE001
             pass
         hf = p / "history.jsonl"

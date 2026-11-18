@@ -1326,3 +1326,57 @@ class AiPanel(QWidget):
         if not it:
             return
         self.review_cb(it.data(Qt.UserRole), ok)
+
+
+class NetPanel(QWidget):
+    """网络浏览器：列出全部网络；点一条网络，画布只高亮该网络的引脚和导线。"""
+
+    def __init__(self, ws: Workspace, canvas, parent=None) -> None:
+        super().__init__(parent)
+        self.ws = ws
+        self.canvas = canvas
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(8, 8, 8, 8)
+        tip = QLabel("点击网络名：连接在该网络上的引脚会亮圈，所属导线会整体高亮。")
+        tip.setWordWrap(True)
+        tip.setStyleSheet("color:#64748b;font-size:11px;")
+        lay.addWidget(tip)
+        self.list = QListWidget()
+        self.list.setStyleSheet("QListWidget{font-size:12px;}")
+        self.list.itemClicked.connect(self._pick)
+        lay.addWidget(self.list, 1)
+        row = QHBoxLayout()
+        clear = QPushButton("清除网络高亮")
+        clear.clicked.connect(self.clear)
+        row.addWidget(clear)
+        lay.addLayout(row)
+
+    def refresh(self) -> None:
+        current = self.canvas.highlight_net_id
+        self.list.blockSignals(True)
+        self.list.clear()
+        try:
+            nets = sorted(self.ws.view().nets, key=lambda n: (n.name.lower(), n.id))
+        except Exception:  # noqa: BLE001
+            nets = []
+        for n in nets:
+            pins = len(n.pins)
+            label = f"{n.name}    {pins} pin" + ("s" if pins != 1 else "")
+            item = QListWidgetItem(label)
+            item.setData(Qt.UserRole, n.id)
+            item.setToolTip(f"SPICE: {n.spice_name}\n导线: {len(n.wire_ids)}")
+            self.list.addItem(item)
+            if n.id == current:
+                self.list.setCurrentItem(item)
+        self.list.blockSignals(False)
+        if not nets:
+            self.list.addItem("（当前没有网络）")
+
+    def _pick(self, item: QListWidgetItem) -> None:
+        nid = item.data(Qt.UserRole)
+        if nid:
+            self.canvas.set_highlight_net(str(nid))
+
+    def clear(self) -> None:
+        self.canvas.set_highlight_net(None)
+        self.list.clearSelection()

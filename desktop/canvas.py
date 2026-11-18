@@ -136,6 +136,8 @@ class SchematicCanvas(QWidget):
         self.bundle_default: dict[str, Any] | None = None
         self._label_template: str | None = None
         self._label_index = 0
+        self.highlight_net_id: str | None = None
+        self.show_pin_nets = True
         self._collapsed_blocks: set[str] = set()
         self._bundle_touched: set[str] = set()
         self.setMouseTracking(True)
@@ -175,6 +177,15 @@ class SchematicCanvas(QWidget):
         self._auto_fit = True
         self.fit()
         self.update()
+
+    def set_highlight_net(self, net_id: str | None) -> None:
+        self.highlight_net_id = net_id
+        self.update()
+
+    def _highlight_net(self):
+        if not self.highlight_net_id:
+            return None
+        return next((n for n in self.view.nets if n.id == self.highlight_net_id), None)
 
     def _hl(self, item_id: str) -> str | None:
         for k in ("added", "removed", "changed"):
@@ -787,11 +798,13 @@ class SchematicCanvas(QWidget):
         self._draw_bundles(p)
         self._draw_wires(p)
         self._draw_devices(p)
+        self._draw_net_highlight(p)
         self._draw_preview(p)
         p.restore()
 
         self._draw_junctions(p)
         self._draw_device_text(p)
+        self._draw_pin_nets(p)
         self._draw_labels(p)
         self._draw_probes(p)
         self._draw_selection_box(p)
@@ -973,6 +986,11 @@ class SchematicCanvas(QWidget):
                 continue
             sel = self.is_selected(w.id)
             hl = self._hl(w.id)
+            hnet = self._highlight_net()
+            if hnet and w.id in hnet.wire_ids:
+                p.setPen(QPen(QColor(245, 158, 11, 120), 8.0, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+                for start, end in segments:
+                    p.drawLine(start, end)
             if w.id in bus_wires and not hl:
                 color = bus_wires[w.id]
                 outer = QColor(color)
@@ -1326,6 +1344,48 @@ class SchematicCanvas(QWidget):
         if t == "BUSTAP":
             return f"{d.bundle_name} ×{d.bundle_count}"
         return ""
+
+    def _draw_net_highlight(self, p: QPainter) -> None:
+        """只给网络上的引脚画圈；器件本体不整体高亮。"""
+        net = self._highlight_net()
+        if not net:
+            return
+        by_id = {d.id: d for d in self.doc.devices}
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(QColor("#f59e0b"), 2.4))
+        for ref in net.pins:
+            dev = by_id.get(ref.device_id)
+            if not dev:
+                continue
+            pos = dev.pin_positions().get(ref.pin)
+            if not pos:
+                continue
+            c = self.to_screen(*pos)
+            p.drawEllipse(c, 8, 8)
+
+    def _draw_pin_nets(self, p: QPainter) -> None:
+        """把引脚所在的网络名直接显示在端口旁；导入网表无导线时尤其重要。"""
+        if not self.show_pin_nets or self.k < 0.35:
+            return
+        view = self.view
+        nets = {n.id: n for n in view.nets}
+        labeled = {(lb.anchor_device_id, lb.anchor_pin)
+                   for lb in self.doc.labels if lb.anchor_device_id}
+        p.setFont(self._font_small)
+        for dev in self.doc.devices:
+            for pin, pos in dev.pin_positions().items():
+                if (dev.id, pin) in labeled:
+                    continue
+                nid = view.pin_net.get(f"{dev.id}:{pin}")
+                net = nets.get(nid)
+                if not net or not net.name:
+                    continue
+                c = self.to_screen(*pos)
+                if not (0 <= c.x() <= self.width() and 0 <= c.y() <= self.height()):
+                    continue
+                text = net.name
+                p.setPen(QColor("#64748b"))
+                p.drawText(QPointF(c.x() + 6, c.y() - 5), text)
 
     def _draw_labels(self, p: QPainter) -> None:
         if not labels_visible(self.k, self.label_threshold):
@@ -1925,7 +1985,8 @@ class SchematicCanvas(QWidget):
                 if abs(dx) < 1e-6 and abs(dy) < 1e-6:
                     continue
                 ops.append({"op": "update_wire", "wire_id": wid,
-                            "points": [[p[0] + dx, p[1] + dy] for p in old_pts]})
+                            "points": [[p[0] + dx, p[1] + dy] for p in old_pts],
+                            "preserve_pins": not bool(self._drag_group)})
             for bid, old_pts in self._drag_bundles:
                 if abs(dx) < 1e-6 and abs(dy) < 1e-6:
                     continue
