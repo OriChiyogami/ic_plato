@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import sys
 import threading
 import time
+from concurrent.futures import Future
 from pathlib import Path
 from typing import Any
 
@@ -67,6 +69,17 @@ class MainWindow(QMainWindow):
         self.resize(1520, 940)
 
         self.canvas = SchematicCanvas(self.ws)
+        # API -> Qt 主线程的结果显示队列。HTTP 线程只投递 Future，绝不在后台线程碰 QWidget。
+        self._ui_queue: queue.Queue = queue.Queue()
+        self._ui_timer = QTimer(self)
+        self._ui_timer.setInterval(60)
+        self._ui_timer.timeout.connect(self._poll_api_ui)
+        self._ui_timer.start()
+        try:
+            import app.main as _api_main
+            _api_main.set_ui_handler(self._api_ui_request)
+        except Exception:  # noqa: BLE001
+            pass
         self.canvas.label_threshold = float(self.settings.value("label_threshold", 0.62))
         self.setCentralWidget(self.canvas)
 
@@ -1195,6 +1208,57 @@ class MainWindow(QMainWindow):
 
     def _toggle_op(self, on: bool) -> None:
         self.canvas.set_op(self.canvas.op, on)
+
+    def _api_ui_request(self, payload: dict) -> dict:
+        """HTTP 线程调用：投递到 Qt 主线程并等待实际显示回执。"""
+        fut: Future = Future()
+        self._ui_queue.put((fut, payload))
+        try:
+            return fut.result(timeout=30)
+        except Exception as e:  # noqa: BLE001
+            raise RuntimeError(f"桌面显示超时或失败: {e}") from e
+
+    def _poll_api_ui(self) -> None:
+        while True:
+            try:
+                fut, payload = self._ui_queue.get_nowait()
+            except queue.Empty:
+                return
+            try:
+                fut.set_result(self._perform_api_ui(payload))
+            except Exception as e:  # noqa: BLE001
+                fut.set_exception(e)
+
+    def _perform_api_ui(self, payload: dict) -> dict:
+        pid = str(payload.get("project_id") or "")
+        if pid and (not self.ws.project or self.ws.project.id != pid):
+            self.ws.open_project(pid)
+            self.reload_all()
+        from app import results as results_mod
+        from app.main import sim as api_sim
+        res = results_mod.get_result(self.ws.project, api_sim, str(payload["result_id"]))
+        if not res:
+            raise ValueError(f"结果 {payload.get('result_id')} 不存在")
+        view = str(payload.get("view") or "eye")
+        params = dict(payload.get("params") or {})
+        self.run_id = str(payload["result_id"])
+        self._on_results(res)
+        if view == "waveform":
+            self.wave_dock.show()
+            self.wave_dock.raise_()
+            return {"shown": True, "result_id": self.run_id, "view": "waveform",
+                    "signal": payload.get("signal"), "params": params,
+                    "visible": self.wave_dock.isVisible()}
+        # 眼图：复用同一个 AnalysisDialog，而不是另写一套测量。
+        dlg = AnalysisDialog(res, self, request=params)
+        dlg.show()
+        dlg.raise_()
+        from PySide6.QtWidgets import QApplication
+        QApplication.processEvents()
+        return {"shown": True, "result_id": self.run_id, "view": "eye",
+                "signal": dlg.sig.currentData(), "params": params,
+                "visible": dlg.isVisible(), "period": dlg.period.text(),
+                "offset": dlg.offset.text(), "tab": dlg.tabs.currentIndex()}
 
     def _open_analysis(self) -> None:
         if not self.result:

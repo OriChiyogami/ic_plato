@@ -292,10 +292,10 @@ class Store:
         if self.active is None:
             self.create("untitled")
 
-    def open(self, pid: str) -> Project:
+    def project_for(self, pid: str) -> Project:
+        """显式按 id 取工程，不切换 active；供 API 的 project_id 参数使用。"""
         if pid in self.projects:
-            self.active = self.projects[pid]
-            return self.active
+            return self.projects[pid]
         p = self.root / pid
         if not p.exists():
             raise FileNotFoundError(pid)
@@ -309,7 +309,6 @@ class Store:
         proj.policy.update(meta.get("policy") or {})
         try:
             _migrate_mos_pins(doc)
-            # 旧版本移动可能留下斜线段；打开工程时统一补成直角，避免画布上出现斜线。
             from .ops import _orthogonalize_wire
             for w in doc.wires:
                 if any(abs(a[0] - b[0]) > 0.5 and abs(a[1] - b[1]) > 0.5
@@ -327,6 +326,10 @@ class Store:
                         r.get("summary", ""), r.get("ops", []), r.get("hash", ""),
                     ))
         self.projects[pid] = proj
+        return proj
+
+    def open(self, pid: str) -> Project:
+        proj = self.project_for(pid)
         self.active = proj
         return proj
 

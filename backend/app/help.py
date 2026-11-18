@@ -11,15 +11,17 @@ from . import symbols
 from .library import LibraryRegistry
 from .model import SimSettings
 
-VERSION = "1.9"
+VERSION = "2.0"
 SECTIONS: list[tuple[str, str]] = [
     ("overview", "这个平台能做什么、数据模型是什么"),
     ("endpoints", "全部 HTTP 端点（从运行中的路由表生成）"),
     ("ops", "可提交的操作列表与字段（人机共用）"),
     ("schema", "器件类型、参数、模型与符号引脚"),
     ("sim", "仿真设置、分析类型、自定义 .meas / 控制命令"),
-    ("results", "结果数据结构（波形 / 工作点 / 测量）"),
-    ("postproc", "后处理：眼图 / FFT / 统计"),
+    ("results", "结果注册表：原生 run / 派生结果 / CSV / 稳定 result_id"),
+    ("postproc", "后处理：眼图指标 / FFT / 统计"),
+    ("channel", "Touchstone .s4p 匹配 Sdd21 信道后处理"),
+    ("ui", "让桌面 Qt 主线程打开结果视图并查询 shown/failed"),
     ("policy", "权限策略与审阅流程"),
     ("errors", "错误码与常见失败原因"),
     ("flow", "推荐调用顺序（含代码片段）"),
@@ -246,7 +248,8 @@ def _text(topic: str, registry: LibraryRegistry, app) -> str:
             "  control: [\"let ...\", \"...\"] 追加到 .control\n"
             "  plots: [{\"kind\":\"wave\",\"title\":\"输出\",\"x\":\"time\",\"y\":[\"VOUT\"]},"
             " {\"kind\":\"eye\",\"y\":[\"VOUT\"]}]\n"
-            "返回 run_id；用 GET /api/sim/{run_id} 轮询，GET /api/ai/results/{run_id} 取 series/measures。\n"
+            "返回 run_id / result_id 和 plots；用 GET /api/sim/{run_id} 轮询，"
+            "GET /api/results/{result_id} 取 series/measures；plots 元数据写入 results/registry.json。\n"
             "桌面版：仿真菜单「运行自定义仿真脚本…」或仿真页「自定义脚本…」可直接编辑、保存、运行；\n"
             "vectors 会直接出现在波形窗口，plots 里的 y 标签用于自动选中要画的曲线。"
         )
@@ -321,31 +324,73 @@ def _text(topic: str, registry: LibraryRegistry, app) -> str:
                   "   timeout_s: 请求顶层可选字段，墙钟执行超时秒数；默认 300，范围 0 < timeout_s <= 3600。",
                   "   超时值记录为 snapshot.execution_timeout_s，不修改电路或瞬态停止时间。"]
         return "\n".join(lines)
+    if topic == "channel":
+        return (
+            "Touchstone 匹配后处理只做单向 Sdd21：\n"
+            "  POST /api/channel/sdd21\n"
+            "  {\"project_id\":\"proj_x\", \"source_run_id\":\"run_x\",\n"
+            "   \"csv_path\":\"D:/.../channel.s4p\", \"expr\":\"pad_diff\",\n"
+            "   \"input_ports\":[1,3], \"output_ports\":[2,4],\n"
+            "   \"result_id\":\"res_channel\", \"remove_delay\":false}\n"
+            "  · 端口号从 1 开始；差分输入/输出对必须显式给出；\n"
+            "  · 记录 Touchstone SHA-256、输入输出端口、群延迟；\n"
+            "  · 生成新 result_id，源 run 和信道后结果都保留，便于前后对照；\n"
+            "  · method=matched_sdd21_postproc，note=单向匹配后处理，无反射回灌；\n"
+            "  · 真正的双向 SPICE 信道不在此接口。\n"
+            "如只是要注册外部算法 CSV：POST /api/results/register {csv_path, source_run_id,...}。"
+        )
+    if topic == "ui":
+        return (
+            "POST /api/ui/show\n"
+            "  body: project_id, result_id, signal, view, params, base_version, electrical_hash, wait"
+            "  view: eye | waveform | analysis"
+            "返回 {view_id, status, poll:/api/ui/views/{view_id}}。\n"
+            "GET /api/ui/views/{view_id} 返回 status=queued|shown|failed；\n"
+            "shown 里包含实际 result_id、signal、view、params、visible。\n"
+            "只有桌面版启动并注册了 Qt 主线程处理函数时才可用；独立 uvicorn 返回 409 desktop_not_attached。\n"
+            "桌面端会先切换到 project_id 对应工程，再用同一个 AnalysisDialog 打开结果；后台仿真本身不抢焦点。"
+        )
     if topic == "results":
         return (
-            "GET /api/ai/results/{run_id}\n"
+            "所有结果统一用 result_id 查询，原生 run 用 run_xxx，派生结果用 res_xxx。\n"
+            "工程必须显式给 project_id，不能依赖当前活动工程。\n\n"
+            "GET  /api/results?project_id=...                 列原生 run + 派生 + 未登记 CSV\n"
+            "GET  /api/results/{result_id}?project_id=...     读完整波形\n"
+            "GET  /api/sim/{run_id}/result?project_id=...     原生结果\n"
+            "POST /api/results/register                       注册派生结果\n"
+            "  {project_id, source_run_id, expr|source_expr|values|csv_path,\n"
+            "   label, unit, params, process, plots, result_id?, base_version?}\n"
+            "  派生结果保存到 results/<result_id>.json + .csv，并在 results/registry.json\n"
+            "  记录 source_run_id / electrical_hash / params / unit / 文件哈希；重启后仍能查询。\n"
+            "POST /api/channel/sdd21                          Touchstone 匹配 Sdd21 后处理\n"
+            "  {project_id, source_run_id, csv_path: \".s4p\", expr: \"pad_diff\",\n"
+            "   input_ports:[1,3], output_ports:[2,4], result_id?, remove_delay?}\n"
+            "  返回 result_id 和 channel {file_hash, delay_s, method, note}。\n"
+            "  method=matched_sdd21_postproc，明确是单向匹配后处理，不是双向 SPICE 信道。\n\n"
+            "结果 JSON 结构：\n"
             "{\n"
-            '  "analysis": "tran", "mode": "real|complex|op",\n'
-            '  "scale": [时间或频率...],\n'
-            '  "series": [{"expr":"v(out)","label":"V(OUT)","kind":"voltage|current",\n'
-            '              "net_id"|"device_id", "complex":false, "values":[...]}],\n'
-            '  "op": {"nodes": {net_id: {"name","v"}}, "devices": {dev_id: {"name","i","vgs","vds","vth","gm"}}},\n'
-            '  "measures": {"名字": {"value": 数字或 "failed"}},\n'
-            '  "doc_version": 3, "electrical_hash": "...", "is_current": true\n'
+            '  "result_id":"res_x", "kind":"native|derived|csv", "analysis":"tran",\n'
+            '  "scale":[...], "series":[{"expr","label","kind","values","unit"}],\n'
+            '  "source_run_id":"run_x", "project_id":"proj_x", "electrical_hash":"...",\n'
+            '  "doc_version":2, "params":{...}, "process":{...}, "plots":[...]\n'
             "}\n"
-            "is_current=false 表示电路已改动，这份结果不再代表当前电路。"
+            "is_current=false 表示结果对应的电路已经不是当前电路；不能悄悄拿旧结果冒充新结果。"
         )
     if topic == "postproc":
         return (
-            "POST /api/ai/process  {run_id, expr, kind, params}\n"
-            "kind:\n"
-            "   eye      — 眼图折叠：params {period, offset=0, count=200}\n"
-            "              返回 {traces:[[[t,y],...]], period, crossings}\n"
-            "   fft      — 频谱：params {window=\"hann\", nfft=\"auto\"}\n"
-            "              返回 {freq:[], mag_db:[], thd}\n"
-            "   stats    — 统计/测量：返回 {min,max,mean,rms,pp,rise,fall,delay,overshoot}\n"
-            "   hist     — 直方图：params {bins=40}\n"
-            "expr 用 results.series[].expr（如 v(out)）。数据量大会自动降采样。"
+            "眼图指标：GET /api/results/{result_id}/eye?project_id=...\n"
+            "  signal=pad_diff&ui=35.714285714p&reference_pattern=PRBS7\n"
+            "  fixed_phase_ui=0&phases=64&start=&stop=&exclude_start=\n"
+            "  include_traces=false（默认不返回整条波形）\n"
+            "返回：\n"
+            "  metrics.eye_height = min(高电平采样) - max(低电平采样)  [V]\n"
+            "  metrics.swing     = 窗口内 max-min 峰峰摆幅 [V]\n"
+            "  metrics.matched_bits / valid_bits / best_phase_ui / fixed / best\n"
+            "  fixed 和 best 分别给固定相位、最佳相位结果；reference_pattern 可写 PRBS7 或 0/1 串。\n"
+            "  UI 指单位间隔（秒）；bit_rate=28e9 是 1/ui 的简写。\n"
+            "  明确区分 xx mV 的峰峰摆幅与按参考位分类后的采样眼高，不要混用。\n"
+            "PNG：GET /api/results/{result_id}/eye.png?... 返回 image/png。\n"
+            "POST /api/ai/process {run_id, expr, kind, params} 仍保留 FFT/stats/hist/旧眼图折叠。"
         )
     if topic == "policy":
         return (
@@ -365,15 +410,18 @@ def _text(topic: str, registry: LibraryRegistry, app) -> str:
         )
     if topic == "flow":
         return (
-            "1) GET  /api/ai/help                 先看目录（本接口）\n"
-            "2) GET  /api/ai/circuit?include_view=true   拿电路 + 网络 + 诊断 + 版本\n"
-            "3) POST /api/ai/apply {base_version, ops, author:\"ai\"}\n"
-            "4) GET  /api/netlist                 确认网表（有 errors 就别仿真）\n"
-            "5) POST /api/ai/simulate {analysis, settings}\n"
-            "6) GET  /api/sim/{run_id}            轮询到 done/failed\n"
-            "7) GET  /api/ai/results/{run_id}     读波形/工作点/measures\n"
-            "8) POST /api/ai/process              眼图/FFT/统计\n\n"
-            "Python 客户端见 examples/ai_client.py（可直接运行）。"
+            "完整 AI 端到端流程（每一步都显式带 project_id，避免切工程串任务）：\n"
+            "1) GET  /api/ai/help?topic=results 和 topic=ui 先看契约\n"
+            "2) GET  /api/projects 选定 project_id；GET /api/sim/list?project_id=... 复用已有 run\n"
+            "3) POST /api/sim/run {project_id, analysis:'tran', settings, base_version}\n"
+            "4) GET  /api/sim/{run_id}?project_id=... 轮询到 done\n"
+            "5) POST /api/results/register 或 /api/channel/sdd21 生成派生 result_id\n"
+            "6) GET  /api/results/{result_id}/eye?project_id=...&signal=...&ui=... 取指标\n"
+            "7) POST /api/ui/show {project_id,result_id,signal,view:'eye',params:{ui},wait:true}\n"
+            "8) GET  /api/ui/views/{view_id} 确认 status=shown 和 shown.result_id/signal/params\n\n"
+            "验收示例（TXH 01c）：proj_90ab7486 / run_2ce5e22068 / pad_diff / 28Gb/s PRBS7，\n"
+            "3in Touchstone 输入(1,3)输出(2,4)；信道后指标应约 eye_height=386mV、swing=745mV、127/127 bits。\n"
+            "只调用 API 完成，不要手写临时 Python 搬 CSV 或点坐标。"
         )
     if topic == "changelog":
         return (
@@ -396,7 +444,10 @@ def index(registry: LibraryRegistry, app) -> dict[str, Any]:
             "circuit": "GET /api/ai/circuit?include_view=true",
             "apply": "POST /api/ai/apply",
             "simulate": "POST /api/ai/simulate",
-            "results": "GET /api/ai/results/{run_id}",
+            "results": "GET /api/results?project_id=...",
+            "eye": "GET /api/results/{result_id}/eye?project_id=...&ui=...",
+            "show_desktop": "POST /api/ui/show",
+            "channel": "POST /api/channel/sdd21",
             "process": "POST /api/ai/process",
         },
     }

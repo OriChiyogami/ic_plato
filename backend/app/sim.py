@@ -442,16 +442,13 @@ class SimManager:
                 pass
         return True
 
-    def info(self, run_id: str) -> dict[str, Any] | None:
+    def info_for(self, proj: Project, run_id: str) -> dict[str, Any] | None:
         entry = self.runs.get(run_id)
         if entry:
             d = entry["info"].to_dict()
             d["snapshot"] = entry["snapshot"]
             return d
         # 从磁盘恢复（服务重启后）
-        proj = self.store.active
-        if not proj:
-            return None
         run_dir = proj.runs_dir / run_id
         if not (run_dir / "snapshot.json").exists():
             return None
@@ -461,24 +458,41 @@ class SimManager:
                 "error": "" if status == "done" else "运行记录不完整", "warnings": [],
                 "snapshot": snap}
 
-    def result(self, run_id: str) -> dict[str, Any] | None:
+    def info(self, run_id: str) -> dict[str, Any] | None:
+        proj = self.store.active
+        if not proj:
+            return None
+        return self.info_for(proj, run_id)
+
+    def result_for(self, proj: Project, run_id: str) -> dict[str, Any] | None:
+        """显式工程读取结果；不依赖 store.active。"""
         entry = self.runs.get(run_id)
-        run_dir = entry["dir"] if entry else (self.store.active.runs_dir / run_id)
+        run_dir = entry["dir"] if entry else (proj.runs_dir / run_id)
         f = Path(run_dir) / "result.json"
         if not f.exists():
             return None
         data = json.loads(f.read_text(encoding="utf-8"))
-        proj = self.store.active
-        if proj:
-            data["is_current"] = (data.get("electrical_hash") == proj.doc.electrical_hash())
-            data["current_version"] = proj.version
+        data["is_current"] = (data.get("electrical_hash") == proj.doc.electrical_hash())
+        data["current_version"] = proj.version
         return data
 
-    def log(self, run_id: str) -> str:
+    def result(self, run_id: str) -> dict[str, Any] | None:
+        proj = self.store.active
+        if not proj:
+            return None
+        return self.result_for(proj, run_id)
+
+    def log_for(self, proj: Project, run_id: str) -> str:
         entry = self.runs.get(run_id)
-        run_dir = entry["dir"] if entry else (self.store.active.runs_dir / run_id)
+        run_dir = entry["dir"] if entry else (proj.runs_dir / run_id)
         f = Path(run_dir) / "run.log"
         return f.read_text(encoding="utf-8", errors="ignore") if f.exists() else ""
+
+    def log(self, run_id: str) -> str:
+        proj = self.store.active
+        if not proj:
+            return ""
+        return self.log_for(proj, run_id)
 
     def load_csv(self, path: Path) -> dict[str, Any]:
         """加载一次保存的仿真数据（CSV），用于回看/对比。"""

@@ -258,3 +258,8 @@ python tools/build_exe.py
 见 `docs/acceptance.md` 的「已知限制」。简述：单层原理图、OP/瞬态/AC 三种分析、
 受限 `.subckt` 导入、无版图/DRC/LVS/云协作/自动优化。MCP 尚未接入（先提供本地 REST API
 与示例客户端）。
+
+
+AI 端到端结果链路：`/api/results/register` 注册派生结果，`/api/channel/sdd21` 做 Touchstone 匹配信道，
+`/api/results/{id}/eye` 取眼图指标，`/api/ui/show` 让桌面打开同一结果视图；完整契约见 `GET /api/ai/help` 的
+`results`、`postproc`、`channel`、`ui` 主题。

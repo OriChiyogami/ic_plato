@@ -210,3 +210,57 @@ python tools/build_exe.py
 - 线-线排斥目前按线段平行方向判断，不区分 net 名称（更保守）。
 - BUSTAP 任意分组以成员名/顺序映射，极端跨组重排仍建议用同名成员。
 - 图形 Bundle 是画法对象，不直接生成 SPICE 节点；真正的电气分组靠成员同名/BUSTAP。
+
+
+## 7. AI 端到端结果 / 眼图 / 桌面显示（2026-11-19 新增）
+
+### 7.1 结果 ID
+
+- 原生仿真：`run_xxxxxxxx`，来自 `backend/app/sim.py` 的 `result_for(proj, run_id)`
+- 派生结果：`res_xxxxxxxx`，来自 `backend/app/results.py::register_derived`
+- 未登记 CSV：直接以文件 stem 作为 result_id（历史结果兼容）
+- 元数据：`<project>/results/registry.json`
+- 完整波形：`<project>/results/<result_id>.json`，另写 CSV
+
+接口：
+
+- `GET /api/results?project_id=...`
+- `GET /api/results/{result_id}?project_id=...`
+- `POST /api/results/register`
+- `POST /api/channel/sdd21`（Touchstone 匹配 Sdd21）
+- `GET /api/results/{result_id}/eye?project_id=...`
+- `GET /api/results/{result_id}/window?project_id=...`
+- `GET /api/results/{result_id}/eye.png?...`
+
+### 7.2 眼图测量
+
+- 实现：`backend/app/postproc.py::eye_metrics`
+- `eye_height = min(高电平采样) - max(低电平采样)`
+- `swing = 窗口内 max-min`
+- `fixed` / `best` 分别给固定相位/最佳相位
+- `matched_bits / valid_bits` 来自参考码型（默认 PRBS7）
+- 桌面 `AnalysisDialog` 复用同一 `postproc.eye_metrics` 计算指标提示。
+
+### 7.3 桌面显示队列
+
+- 桌面启动：`desktop/app.py::__init__` 注册 `app.main.set_ui_handler`
+- HTTP 线程：`_api_ui_request` 把请求投递到 `self._ui_queue`
+- Qt 主线程：`_poll_api_ui` / `_perform_api_ui`
+- 打开结果：`AnalysisDialog(result, request=params)`，不另写测量逻辑
+- 状态：`/api/ui/show` 返回 view_id；`GET /api/ui/views/{view_id}` 查 queued/shown/failed
+- 非桌面独立 uvicorn 没有 Qt 主线程，`/api/ui/show` 明确返回 409 `desktop_not_attached`
+
+### 7.4 信道后处理
+
+- `backend/app/channel.py::parse_touchstone` 解析 1.0 Touchstone
+- `sdd21` 使用显式输入/输出差分端口对，默认 (1,3)/(2,4)
+- `apply_channel` 做单向匹配 Sdd21 频域卷积；结果标注 `matched_sdd21_postproc`
+- 界面/API 文案必须写「单向匹配后处理，无反射回灌」
+- 默认跳过 start_bits 个 UI 的建立段，再做 127 bit 眼图；参数存进结果 `params`
+
+### 7.5 Debug 检查
+
+1. `GET /api/results?project_id=...` 看 result_id 是否稳定存在
+2. `GET /api/results/{id}/eye?...` 看指标，确认 `ui`/`start`/`stop`
+3. `POST /api/ui/show` 后 `GET /api/ui/views/{id}`，看 `status=shown` 和 `shown.visible`
+4. 若 409 desktop_not_attached：启动桌面版，或只走 `/eye` 数据接口

@@ -134,9 +134,11 @@ class _Plot(QWidget):
 
 
 class AnalysisDialog(QDialog):
-    def __init__(self, result: dict[str, Any], parent=None) -> None:
+    def __init__(self, result: dict[str, Any], parent=None,
+                 request: dict[str, Any] | None = None) -> None:
         super().__init__(parent)
         self.result = result
+        self.request = dict(request or {})
         self.setWindowTitle("结果分析 — 眼图 / 频谱 / 统计")
         self.resize(1040, 720)
 
@@ -153,6 +155,12 @@ class AnalysisDialog(QDialog):
                 best, best_span = i, span
         if self.sig.count():
             self.sig.setCurrentIndex(best)
+        want = self.request.get("signal") or self.request.get("expr")
+        if want:
+            for i in range(self.sig.count()):
+                if self.sig.itemData(i) == want or self.sig.itemText(i) == want:
+                    self.sig.setCurrentIndex(i)
+                    break
         top.addWidget(self.sig, 2)
         self.btn = QPushButton("计算")
         self.btn.setProperty("kind", "primary")
@@ -170,17 +178,20 @@ class AnalysisDialog(QDialog):
         ev = QVBoxLayout(eye)
         row = QHBoxLayout()
         row.addWidget(QLabel("码元周期"))
-        self.period = QLineEdit("2n")
+        period_text = self.request.get("ui")
+        if not period_text and self.request.get("bit_rate"):
+            period_text = str(1.0 / float(self.request["bit_rate"]))
+        self.period = QLineEdit(str(period_text or "2n"))
         self.period.setFixedWidth(90)
         row.addWidget(self.period)
         row.addWidget(QLabel("偏移"))
-        self.offset = QLineEdit("0")
+        self.offset = QLineEdit(str(self.request.get("offset") or "0"))
         self.offset.setFixedWidth(90)
         row.addWidget(self.offset)
         row.addWidget(QLabel("叠加条数"))
         self.count = QSpinBox()
         self.count.setRange(5, 400)
-        self.count.setValue(120)
+        self.count.setValue(int(self.request.get("count") or 120))
         row.addWidget(self.count)
         row.addStretch(1)
         ev.addLayout(row)
@@ -252,7 +263,18 @@ class AnalysisDialog(QDialog):
                     series, box=[0, period, d["levels"]["low"] - 0.05, d["levels"]["high"] + 0.05],
                     xlabel=f"相位（0~{fmt_si(period,'s',3)}）",
                     title=f"{len(d['traces'])} 条轨迹 · 交叉点 {len(d['crossings'])} 个")
-                self.hint.setText(f"低/高电平 {d['levels']['low']:.3f} / {d['levels']['high']:.3f} V")
+                extra = ""
+                try:
+                    met = postproc.eye_metrics(
+                        scale, vals, ui=period, offset=self._num(self.offset, 0.0),
+                        start=None, stop=None, phases=64)
+                    extra = (f" · 眼高 {met['eye_height']*1e3:.1f} mV"
+                             f" · 摆幅 {met['swing']*1e3:.1f} mV"
+                             f" · 匹配 {met['matched_bits']}/{met['valid_bits']}")
+                except Exception as _e:  # noqa: BLE001
+                    extra = ""
+                self.hint.setText(
+                    f"低/高电平 {d['levels']['low']:.3f} / {d['levels']['high']:.3f} V{extra}")
             elif idx == 1:
                 d = postproc.fft(scale, vals, self.win.currentText())
                 series = [([f for f in d["freq"][1:]], [m for m in d["mag_db"][1:]], COL[1])]

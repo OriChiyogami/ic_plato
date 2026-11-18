@@ -8,6 +8,7 @@ import asyncio
 import json
 import os
 import sys
+import threading
 import time
 from collections import Counter
 from pathlib import Path
@@ -31,6 +32,7 @@ from .modules import (
 )
 from .netlist import build_deck
 from .ops import OpError, apply_ops
+from . import channel, postproc, results
 from .sim import SimManager
 from .store import Store, diff_docs
 from .symbols import symbols_payload
@@ -64,6 +66,44 @@ AI_LOG = LOG_DIR / "ai_requests.log"
 # ---------------------------------------------------------------------------
 AI_PRESENCE: dict[str, dict[str, Any]] = {}
 AI_FEED: list[dict[str, Any]] = []
+
+# 桌面版在启动时注册 Qt 主线程显示回调；独立 uvicorn 没有桌面时返回明确错误。
+UI_HANDLER: Any = None
+UI_VIEWS: dict[str, dict[str, Any]] = {}
+
+
+def set_ui_handler(handler: Any) -> None:
+    global UI_HANDLER
+    UI_HANDLER = handler
+
+
+def _project_scoped(project_id: str | None):
+    """显式 project_id；不依赖 store.active，也不切换活动工程。"""
+    if project_id:
+        try:
+            return store.project_for(str(project_id))
+        except FileNotFoundError:
+            raise _bad(f"工程 {project_id} 不存在", 404) from None
+    return store.require()
+
+
+def _result_or_404(proj, result_id: str) -> dict[str, Any]:
+    res = results.get_result(proj, sim, result_id)
+    if not res:
+        raise _bad(f"结果 {result_id} 不存在", 404)
+    return res
+
+
+def _num_param(v: Any, default: float | None = None) -> float | None:
+    if v is None:
+        return default
+    if isinstance(v, (int, float)):
+        return float(v)
+    from .units import parse_value
+    try:
+        return float(parse_value(str(v)))
+    except Exception:  # noqa: BLE001
+        raise ValueError(f"无法解析数值 {v!r}") from None
 
 
 def _ai_name(name: str) -> str:
@@ -663,9 +703,10 @@ def project_files() -> dict[str, Any]:
 
 
 @app.get("/api/results")
-def list_results() -> dict[str, Any]:
-    proj = store.require()
-    return {"results": sim.list_results(proj)}
+def list_results(project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
+    return {"project_id": proj.id, "results": results.list_results(proj, sim),
+            "runs": sim.list_runs(proj)}
 
 
 @app.get("/api/results/{run_id}/csv")
@@ -689,11 +730,295 @@ def import_result(body: ImportResultBody) -> dict[str, Any]:
     return {"result": sim.load_csv(path)}
 
 
+@app.get("/api/results/{result_id}")
+def get_result(result_id: str, project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
+    res = _result_or_404(proj, result_id)
+    return {"project_id": proj.id, "result_id": result_id, "result": res}
+
+
+class RegisterResultBody(BaseModel):
+    project_id: str | None = None
+    result_id: str | None = None
+    source_run_id: str | None = None
+    csv_path: str | None = None
+    expr: str | None = None
+    signal: str | None = None
+    label: str | None = None
+    values: list[float] | None = None
+    scale: list[float] | None = None
+    source_expr: str | None = None
+    kind: str = "voltage"
+    unit: str = "V"
+    params: dict[str, Any] = Field(default_factory=dict)
+    process: dict[str, Any] = Field(default_factory=dict)
+    plots: list[dict[str, Any]] = Field(default_factory=list)
+    electrical_hash: str | None = None
+    base_version: int | None = None
+
+
+@app.post("/api/results/register")
+def register_result(body: RegisterResultBody) -> dict[str, Any]:
+    """注册原生派生波形/外部 CSV；返回稳定 result_id，重启后仍存在。"""
+    proj = _project_scoped(body.project_id)
+    if body.base_version is not None and body.base_version != proj.version:
+        raise _bad("工程版本不一致", 409, {"code": "version_conflict",
+                                          "current_version": proj.version})
+    try:
+        res = results.register_derived(proj, sim, body.model_dump())
+    except ValueError as e:
+        raise _bad(str(e), 422) from None
+    return {"project_id": proj.id, "result_id": res["result_id"],
+            "result": {k: res.get(k) for k in (
+                "result_id", "kind", "analysis", "source_run_id",
+                "electrical_hash", "params", "process", "plots", "unit", "csv")}}
+
+
+@app.get("/api/results/{result_id}/eye")
+def result_eye(result_id: str, project_id: str | None = None,
+               signal: str | None = None, ui: str | None = None,
+               bit_rate: float | None = None, fixed_phase_ui: float = 0.0,
+               offset: str | None = None, start: str | None = None,
+               stop: str | None = None, exclude_start: str | None = None,
+               reference_pattern: str | None = "PRBS7",
+               phases: int = 64, include_traces: bool = False,
+               trace_count: int = 40) -> dict[str, Any]:
+    """眼图指标：eye_height / swing / matched_bits / best phase。"""
+    proj = _project_scoped(project_id)
+    res = _result_or_404(proj, result_id)
+    res, series = results.prepare_for_show(proj, sim, result_id, signal)
+    try:
+        rp = res.get("params") or {}
+        u = _num_param(ui, None)
+        if u is None and bit_rate:
+            u = 1.0 / float(bit_rate)
+        if u is None:
+            u = _num_param(rp.get("ui"), None)
+        if start is None:
+            start = rp.get("start")
+        if stop is None:
+            stop = rp.get("stop")
+        m = postproc.eye_metrics(
+            res.get("scale") or [], series.get("values") or [], ui=u,
+            bit_rate=bit_rate, fixed_phase_ui=fixed_phase_ui,
+            offset=_num_param(offset, 0.0) or 0.0,
+            start=_num_param(start, None), stop=_num_param(stop, None),
+            exclude_start=_num_param(exclude_start, None),
+            reference_pattern=reference_pattern, phases=phases)
+    except ValueError as e:
+        raise _bad(str(e), 422) from None
+    out: dict[str, Any] = {"project_id": proj.id, "result_id": result_id,
+                           "signal": series.get("expr"),
+                           "label": series.get("label"), "metrics": m}
+    if include_traces:
+        # 只回传折叠后的短轨迹，绝不默认把整条 12 ns 波形塞给调用方。
+        traces = postproc.eye(res.get("scale") or [], series.get("values") or [],
+                              m["ui"], m["fixed"]["phase_ui"] * m["ui"],
+                              max(1, min(200, trace_count)))
+        out["eye"] = {"flags": {"period": m["ui"], "offset": 0.0},
+                      "traces": traces["traces"][:trace_count],
+                      "levels": traces["levels"]}
+    return out
+
+
+@app.get("/api/results/{result_id}/window")
+def result_window(result_id: str, project_id: str | None = None,
+                  signal: str | None = None, start: str | None = None,
+                  stop: str | None = None, max_points: int = 4000) -> dict[str, Any]:
+    """只取指定时间窗口的降采样波形，避免常规检查搬回整条 12 ns JSON。"""
+    proj = _project_scoped(project_id)
+    res, ser = results.prepare_for_show(proj, sim, result_id, signal)
+    t = res.get("scale") or []
+    v = ser.get("values") or []
+    lo = _num_param(start, t[0] if t else 0.0) or 0.0
+    hi = _num_param(stop, t[-1] if t else 0.0) or 0.0
+    pts = [(x, y) for x, y in zip(t, v) if lo <= x <= hi]
+    step = max(1, len(pts) // max(10, min(20000, max_points)))
+    pts = pts[::step]
+    return {"project_id": proj.id, "result_id": result_id,
+            "signal": ser.get("expr"), "start": lo, "stop": hi,
+            "n": len(pts), "downsample": step,
+            "t": [p[0] for p in pts], "v": [p[1] for p in pts],
+            "unit": ser.get("unit") or "V"}
+
+
+@app.get("/api/results/{result_id}/eye.png")
+def result_eye_png(result_id: str, project_id: str | None = None,
+                   signal: str | None = None, ui: str | None = None,
+                   bit_rate: float | None = None,
+                   fixed_phase_ui: float = 0.0,
+                   include_axes: bool = True):
+    proj = _project_scoped(project_id)
+    res, series = results.prepare_for_show(proj, sim, result_id, signal)
+    u = _num_param(ui, None) or (1.0 / float(bit_rate) if bit_rate else 1e-9)
+    eye = postproc.eye(res.get("scale") or [], series.get("values") or [],
+                       u, fixed_phase_ui * u, 120)
+    from .plotpng import eye_png
+    target = proj.results_dir / f"{result_id}_eye.png"
+    eye_png(eye["traces"], eye["levels"], target,
+            title=f"{result_id} / {series.get('label') or series.get('expr')}")
+    return FileResponse(str(target), media_type="image/png",
+                        filename=f"{result_id}_eye.png")
+
+
+class ChannelBody(BaseModel):
+    project_id: str | None = None
+    source_run_id: str
+    csv_path: str | None = None
+    touchstone_path: str | None = None
+    result_id: str | None = None
+    expr: str = "pad_diff"
+    input_ports: list[int] = Field(default_factory=lambda: [1, 3])
+    output_ports: list[int] = Field(default_factory=lambda: [2, 4])
+    remove_delay: bool = False
+    bit_rate: float = 28e9
+    start_bits: int = 120
+    bits: int = 127
+    label: str | None = None
+    plots: list[dict[str, Any]] = Field(default_factory=list)
+
+
+@app.post("/api/channel/sdd21")
+def channel_sdd21(body: ChannelBody) -> dict[str, Any]:
+    """Touchstone 匹配 Sdd21 单向后处理，生成可注册的派生波形。"""
+    proj = _project_scoped(body.project_id)
+    if len(body.input_ports) != 2 or len(body.output_ports) != 2:
+        raise _bad("input_ports/output_ports 必须各给两个端口号", 422)
+    if any(not (1 <= int(p) <= 4) for p in body.input_ports + body.output_ports):
+        raise _bad("4 端口 Touchstone 的端口号必须在 1..4", 422)
+    source = sim.result_for(proj, body.source_run_id)
+    if not source:
+        raise _bad("source_run_id 不存在", 404)
+    sdd_file = body.csv_path or body.touchstone_path
+    if not sdd_file:
+        raise _bad("需要 csv_path 指向 .s4p/.s2p Touchstone 文件", 422)
+    try:
+        s4 = channel.parse_touchstone(sdd_file)
+        ser = next((s for s in source.get("series") or []
+                    if s.get("expr") == body.expr or s.get("label") == body.expr), None)
+        if not ser:
+            raise ValueError(f"源结果里没有 {body.expr}")
+        out = channel.apply_channel(source.get("scale") or [], ser.get("values") or [],
+                                    s4, in_pair=tuple(body.input_ports[:2]),
+                                    out_pair=tuple(body.output_ports[:2]),
+                                    remove_delay=body.remove_delay)
+        # 数字链路有启动/建立段；默认取稳定后的 127 个 UI 做眼图，
+        # 而不是把前 100 bit 的建立过程混进眼高。
+        ui = 1.0 / float(body.bit_rate) if body.bit_rate else 1e-9
+        lo = max(0, int(body.start_bits)) * ui
+        hi = lo + max(8, int(body.bits)) * ui
+        pairs = [(t, v) for t, v in zip(out["scale"], out["values"]) if lo <= t <= hi]
+        scale = [p[0] for p in pairs]
+        values = [p[1] for p in pairs]
+        if not scale:
+            raise ValueError("start_bits/bits 超出信道输出时间范围")
+        res = results.register_derived(proj, sim, {
+            "source_run_id": body.source_run_id,
+            "values": values, "scale": scale, "expr": "rx_diff",
+            "label": body.label or f"{body.expr} → Sdd21 ({Path(sdd_file).name})",
+            "kind": "voltage", "unit": "V",
+            "params": {"input_ports": body.input_ports,
+                       "output_ports": body.output_ports,
+                       "remove_delay": body.remove_delay,
+                       "touchstone": str(sdd_file),
+                       "touchstone_hash": s4["hash"],
+                       "delay_s": out["delay"],
+                       "ui": ui, "start": lo, "stop": hi,
+                       "start_bits": body.start_bits, "bits": body.bits,
+                       "method": out["method"],
+                       "note": out["note"]},
+            "process": {"kind": "sdd21", "delay_s": out["delay"],
+                        "file_hash": s4["hash"]},
+            "plots": body.plots or [{"kind": "eye", "y": ["rx_diff"]}],
+            "result_id": body.result_id,
+        })
+    except ValueError as e:
+        raise _bad(str(e), 422) from None
+    return {"project_id": proj.id, "result_id": res["result_id"],
+            "result": {k: res.get(k) for k in ("result_id", "kind", "analysis",
+                                               "source_run_id", "params", "process", "csv")},
+            "channel": {"file_hash": s4["hash"], "delay_s": out["delay"],
+                        "method": out["method"], "note": out["note"],
+                        "input_ports": body.input_ports, "output_ports": body.output_ports}}
+
+
+class ShowBody(BaseModel):
+    project_id: str | None = None
+    result_id: str
+    signal: str | None = None
+    base_version: int | None = None
+    electrical_hash: str | None = None
+    view: Literal["eye", "waveform", "analysis"] = "eye"
+    params: dict[str, Any] = Field(default_factory=dict)
+    wait: bool = False
+    timeout_s: float = 30.0
+
+
+@app.post("/api/ui/show")
+def ui_show(body: ShowBody) -> dict[str, Any]:
+    """请求桌面 Qt 主线程打开结果视图；异步返回 view_id，可查询 shown/failed。"""
+    proj = _project_scoped(body.project_id)
+    if body.base_version is not None and body.base_version != proj.version:
+        raise _bad("工程版本不一致", 409, {"code": "version_conflict",
+                                          "current_version": proj.version})
+    # custom_sim.plots 接入：未显式给 signal 时，优先取脚本里第一个 eye 图指定的 y。
+    probe_res = results.get_result(proj, sim, body.result_id)
+    if not body.signal and probe_res:
+        for pl in probe_res.get("plots") or []:
+            if str(pl.get("kind")) == "eye" and (pl.get("y") or []):
+                body.signal = str(pl["y"][0])
+                break
+    res, series = results.prepare_for_show(proj, sim, body.result_id, body.signal)
+    if body.electrical_hash and res.get("electrical_hash") and body.electrical_hash != res.get("electrical_hash"):
+        raise _bad("结果电气哈希与请求不一致", 409, {"code": "stale_result"})
+    if UI_HANDLER is None:
+        raise _bad("桌面 UI 未连接：请从桌面版启动，或只用 /api/results/{id}/eye 取数据",
+                   409, {"code": "desktop_not_attached"})
+    vid = "view_" + os.urandom(6).hex()
+    payload = {"view_id": vid, "project_id": proj.id, "result_id": body.result_id,
+               "signal": series.get("expr"), "view": body.view,
+               "params": body.params, "result_meta": {
+                   "analysis": res.get("analysis"),
+                   "electrical_hash": res.get("electrical_hash")}}
+    UI_VIEWS[vid] = {"view_id": vid, "status": "queued", "request": {
+        "project_id": proj.id, "result_id": body.result_id,
+        "signal": series.get("expr"), "view": body.view, "params": body.params},
+        "created": time.time()}
+
+    def worker():
+        try:
+            out = UI_HANDLER(payload)
+            UI_VIEWS[vid].update({"status": "shown", "shown": out,
+                                  "finished": time.time()})
+        except Exception as e:  # noqa: BLE001
+            UI_VIEWS[vid].update({"status": "failed", "error": f"{type(e).__name__}: {e}",
+                                  "finished": time.time()})
+
+    th = threading.Thread(target=worker, daemon=True)
+    th.start()
+    if body.wait:
+        th.join(timeout=max(1.0, min(120.0, body.timeout_s)))
+    out = {"view_id": vid, "status": UI_VIEWS[vid]["status"], "request": payload,
+           "poll": f"/api/ui/views/{vid}"}
+    if UI_VIEWS[vid].get("shown"):
+        out["shown"] = UI_VIEWS[vid]["shown"]
+    return out
+
+
+@app.get("/api/ui/views/{view_id}")
+def ui_view(view_id: str) -> dict[str, Any]:
+    if view_id not in UI_VIEWS:
+        raise _bad("view_id 不存在", 404)
+    return dict(UI_VIEWS[view_id])
+
+
+
 # ---------------------------------------------------------------------------
 # 自定义仿真脚本：AI 写“分析 + 采集向量 + .meas + 绘图指令”，保存后可重复运行
 # ---------------------------------------------------------------------------
 
 class CustomSimBody(BaseModel):
+    project_id: str | None = None
     script: dict[str, Any]
     base_version: int | None = None
     timeout_s: float = Field(default=300.0, gt=0, le=3600, allow_inf_nan=False)
@@ -748,7 +1073,7 @@ def _custom_settings(proj, script: dict[str, Any]):
 
 @app.post("/api/ai/simulate/custom")
 async def ai_simulate_custom(body: CustomSimBody) -> dict[str, Any]:
-    proj = store.require()
+    proj = _project_scoped(body.project_id)
     if body.base_version is not None and body.base_version != proj.version:
         raise _bad("电路在请求期间被修改，请重新读取后再运行", 409,
                    {"code": "version_conflict", "current_version": proj.version})
@@ -764,12 +1089,18 @@ async def ai_simulate_custom(body: CustomSimBody) -> dict[str, Any]:
     except ValueError as e:
         raise _bad(str(e), 422, {"code": "netlist_invalid"}) from None
     asyncio.create_task(sim.execute(run_id, timeout=body.timeout_s))
+    try:
+        results.record_native_meta(proj, run_id, plots=script.get("plots") or [],
+                                   script=name, analysis=st.analysis)
+    except Exception:  # noqa: BLE001
+        pass
     if body.ai_name:
         _ai_say(body.ai_name, f"已启动自定义仿真：{script.get('title') or name}", "running")
-    return {"run_id": run_id, "status": "queued", "snapshot": snapshot,
+    return {"project_id": proj.id, "run_id": run_id, "result_id": run_id,
+            "status": "queued", "snapshot": snapshot,
             "script": name, "plots": script.get("plots") or [],
             "dir": str(run_dir),
-            "result": f"/api/ai/results/{run_id}"}
+            "result": f"/api/sim/{run_id}/result?project_id={proj.id}"}
 
 
 @app.post("/api/sim/scripts/{name}/run")
@@ -779,18 +1110,27 @@ async def sim_script_run(name: str, body: dict[str, Any] | None = None) -> dict[
     if not script:
         raise _bad("仿真脚本不存在", 404)
     body = body or {}
+    if body.get("project_id"):
+        proj = _project_scoped(str(body["project_id"]))
     if body.get("base_version") is not None and body["base_version"] != proj.version:
         raise _bad("电路在请求期间被修改", 409, {"code": "version_conflict"})
     st = _custom_settings(proj, script)
     run_id, run_dir, snapshot = sim.prepare(proj, st, author="ai",
                                             timeout_s=float(body.get("timeout_s", 300)))
     asyncio.create_task(sim.execute(run_id, timeout=float(body.get("timeout_s", 300))))
-    return {"run_id": run_id, "status": "queued", "script": name,
+    try:
+        results.record_native_meta(proj, run_id, plots=script.get("plots") or [],
+                                   script=name, analysis=st.analysis)
+    except Exception:  # noqa: BLE001
+        pass
+    return {"project_id": proj.id, "run_id": run_id, "result_id": run_id,
+            "status": "queued", "script": name,
             "plots": script.get("plots") or [], "snapshot": snapshot,
             "dir": str(run_dir)}
 
 
 class RunBody(BaseModel):
+    project_id: str | None = None
     analysis: Literal["op", "tran", "ac", "dc", "noise", "xf"] | None = None
     settings: dict[str, Any] | None = None
     base_version: int | None = None
@@ -800,7 +1140,7 @@ class RunBody(BaseModel):
 
 @app.post("/api/sim/run")
 async def sim_run(body: RunBody) -> dict[str, Any]:
-    proj = store.require()
+    proj = _project_scoped(body.project_id)
     if body.base_version is not None and body.base_version != proj.version:
         raise _bad("电路在请求期间被修改，请刷新后再运行", 409,
                    {"code": "version_conflict", "current_version": proj.version})
@@ -821,17 +1161,20 @@ async def sim_run(body: RunBody) -> dict[str, Any]:
 
     asyncio.create_task(sim.execute(run_id, timeout=body.timeout_s))
     return {"run_id": run_id, "status": "queued", "snapshot": snapshot,
-            "dir": str(run_dir)}
+            "dir": str(run_dir), "project_id": proj.id,
+            "result_id": run_id}
 
 
 @app.get("/api/sim/list")
-def sim_list() -> dict[str, Any]:
-    return {"runs": sim.list_runs(store.require())}
+def sim_list(project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
+    return {"project_id": proj.id, "runs": sim.list_runs(proj)}
 
 
 @app.get("/api/sim/{run_id}")
-def sim_status(run_id: str) -> dict[str, Any]:
-    info = sim.info(run_id)
+def sim_status(run_id: str, project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
+    info = sim.info_for(proj, run_id)
     if not info:
         raise _bad("运行不存在", 404)
     return info
@@ -844,21 +1187,23 @@ def sim_cancel(run_id: str) -> dict[str, Any]:
 
 
 @app.get("/api/sim/{run_id}/result")
-def sim_result(run_id: str) -> dict[str, Any]:
-    r = sim.result(run_id)
+def sim_result(run_id: str, project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
+    r = sim.result_for(proj, run_id)
     if not r:
         raise _bad("结果不存在（仿真可能失败或尚未完成）", 404)
     return r
 
 
 @app.get("/api/sim/{run_id}/log")
-def sim_log(run_id: str) -> dict[str, Any]:
-    return {"log": sim.log(run_id)}
+def sim_log(run_id: str, project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
+    return {"log": sim.log_for(proj, run_id) if hasattr(sim, "log_for") else sim.log(run_id)}
 
 
 @app.get("/api/sim/{run_id}/netlist")
-def sim_netlist(run_id: str) -> dict[str, Any]:
-    proj = store.require()
+def sim_netlist(run_id: str, project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
     f = proj.runs_dir / run_id / "input.cir"
     if not f.exists():
         raise _bad("网表不存在", 404)
@@ -1103,8 +1448,8 @@ async def ai_simulate(body: RunBody) -> dict[str, Any]:
 
 
 @app.get("/api/ai/results/{run_id}")
-def ai_results(run_id: str) -> dict[str, Any]:
-    return sim_result(run_id)
+def ai_results(run_id: str, project_id: str | None = None) -> dict[str, Any]:
+    return sim_result(run_id, project_id)
 
 
 @app.get("/api/ai/diff")
