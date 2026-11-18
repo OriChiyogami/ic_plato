@@ -421,10 +421,10 @@ XU1 in out cell
         res = Device(id="r", type="R", name="R1", params={"r": "1k"},
                      layout=Layout(x=150, y=0))
         self.assertFalse(inside_keepout(gnd, 0, 0))
-        self.assertTrue(inside_keepout(gnd, 0, 14))
+        self.assertTrue(inside_keepout(gnd, 0, 18))
         doc = CircuitDoc(name="k", devices=[res])
         obs = obstacles(doc)
-        self.assertEqual(keepout_rect(res), (139.0, -21.0, 161.0, 21.0))
+        self.assertEqual(keepout_rect(res), (143.0, -20.0, 157.0, 20.0))
         path = route_points([[0, 0], [300, 0]], obs, clearance=8)
         self.assertTrue(path_clear(path, obs, 4))
         self.assertNotIn([150.0, 0.0], path)

@@ -38,7 +38,7 @@ from .model import (
     new_id,
     parse_tap_groups,
 )
-from .keepout import obstacles, path_clear, route_points
+from .keepout import _seg_hits, keepout_rect, obstacles, path_clear, route_points
 from .symbols import SYMBOLS, pin_dirs, rotate_vec
 from .units import parse_value
 
@@ -527,6 +527,15 @@ def _paste_selection(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) -> No
         w.points = [[_snap(p[0] + dx), _snap(p[1] + dy)] for p in w.points]
         doc.wires.append(w)
         out.created[w.id] = "导线"
+    for raw in op.get("bundles") or []:
+        try:
+            b = Bundle.model_validate(raw)
+        except Exception:  # noqa: BLE001
+            continue
+        b.id = new_id("bnd")
+        b.points = [[_snap(p[0] + dx), _snap(p[1] + dy)] for p in b.points]
+        doc.bundles.append(b)
+        out.created[b.id] = b.name
     for raw in op.get("labels") or []:
         try:
             lb = Label.model_validate(raw)
@@ -933,13 +942,26 @@ def _remap_wires(doc: CircuitDoc, old: dict[str, tuple[float, float]],
                     lb.y = round(lb.y + d[1], 3)
                     break
 
-        if len(pts) >= 2 and not path_clear(pts, obs_all, 6.0):
-            routed = route_points(pts, obs_all, clearance=8.0)
-            if path_clear(routed, obs_all, 4.0):
+        other_segs = []
+        for ow in doc.wires:
+            if ow.id == w.id:
+                continue
+            for a, b in zip(ow.points, ow.points[1:]):
+                other_segs.append(((float(a[0]), float(a[1])),
+                                   (float(b[0]), float(b[1])), ow.id))
+        if len(pts) >= 2 and not path_clear(pts, obs_all, 6.0, other_segs):
+            routed = route_points(pts, obs_all, clearance=8.0, wire_obs=other_segs)
+            if path_clear(routed, obs_all, 4.0, other_segs):
                 pts = routed
         w.points = _clean_points(_dedupe(pts))
         touched += 1
     return touched
+
+
+def _rect_overlap(a: tuple[float, float, float, float],
+                  b: tuple[float, float, float, float]) -> bool:
+    return (min(a[2], b[2]) - max(a[0], b[0]) > 1.0
+            and min(a[3], b[3]) - max(a[1], b[1]) > 1.0)
 
 
 def _orthogonalize_wire(w: Wire) -> None:
@@ -991,6 +1013,10 @@ def _repair_moved_topology(doc: CircuitDoc, dev: Device,
         changed = False
         for idx in (0, len(w.points) - 1):
             pt = w.points[idx]
+            # 只修“原本就接在旧引脚上”的端点；不要因为线刚好路过就把别的 net 吸过来。
+            if not any(abs(pt[0] - a[0]) <= 2.0 and abs(pt[1] - a[1]) <= 2.0
+                       for a in old.values()):
+                continue
             if not any(abs(pt[0] - a[0]) <= radius and abs(pt[1] - a[1]) <= radius
                        for a in anchors):
                 continue
@@ -1012,6 +1038,7 @@ def _move_device(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
         raise ValueError(f"器件 {op.get('device_id')} 不存在")
     if dev.locked:
         raise ValueError(f"{dev.name} 已锁定")
+    old_layout = dev.layout.model_copy(deep=True)
     before = dev.pin_positions()
     if "x" in op:
         dev.layout.x = _snap(op["x"])
@@ -1022,6 +1049,31 @@ def _move_device(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
     if "mirror" in op:
         dev.layout.mirror = bool(op["mirror"])
     after = dev.pin_positions()
+    # 排斥区规则：器件本体不能压到别的器件/导线/线束。
+    # 成组拖动时 ignore_devices 里的成员会一起移动，不能把它们当成障碍。
+    if not op.get("force"):
+        ignore_ids = set(op.get("ignore_devices") or [])
+        rect = keepout_rect(dev)
+        for other in doc.devices:
+            if other.id == dev.id or other.id in ignore_ids:
+                continue
+            if _rect_overlap(rect, keepout_rect(other)):
+                dev.layout = old_layout
+                raise ValueError(f"{dev.name} 的排斥区会压到 {other.name}")
+        for ow in doc.wires:
+            # 接到本器件引脚上的线会跟着重布，不算占位冲突。
+            if any(abs(p[0] - q[0]) < 12 and abs(p[1] - q[1]) < 12
+                   for p in ow.points for q in list(before.values()) + list(after.values())):
+                continue
+            for a, b in zip(ow.points, ow.points[1:]):
+                if _seg_hits((a[0], a[1]), (b[0], b[1]), rect, 0.0):
+                    dev.layout = old_layout
+                    raise ValueError(f"{dev.name} 的排斥区会压到导线 {ow.id}")
+        for ob in doc.bundles:
+            for a, b in zip(ob.points, ob.points[1:]):
+                if _seg_hits((a[0], a[1]), (b[0], b[1]), rect, 0.0):
+                    dev.layout = old_layout
+                    raise ValueError(f"{dev.name} 的排斥区会压到线束 {ob.name}")
     # 移动/旋转就是把旧连线从引脚处断开，再按新引脚位置重新接上。
     # 不做"会短路就拒绝移动"的限制；用户可以看到结果再调整。
     _remap_wires(doc, before, after, ignore_ids={dev.id})

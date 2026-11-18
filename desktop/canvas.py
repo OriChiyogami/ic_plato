@@ -19,7 +19,7 @@ from .core import Workspace, pin_dirs, pin_positions
 from .display import labels_visible, segment_rect_interval
 from .name_ui import LabelNameDialog, format_name_template, is_template
 from app.keepout import (
-    inside_keepout, keepout_local, keepout_rect, obstacles, route_points,
+    inside_keepout, keepout_local, keepout_rect, obstacles, path_clear, route_points,
 )
 
 GRID = 10.0
@@ -121,6 +121,10 @@ class SchematicCanvas(QWidget):
         self._pan: dict[str, float] | None = None
         self._drag_pos: tuple[float, float] | None = None
         self._drag_group: list[tuple[str, float, float]] = []
+        self._drag_wires: list[tuple[str, list[list[float]]]] = []
+        self._drag_bundles: list[tuple[str, list[list[float]]]] = []
+        self._drag_labels: list[tuple[str, float, float]] = []
+        self._drag_delta: tuple[float, float] = (0.0, 0.0)
         self._box: dict[str, Any] | None = None
         self.bundle_pts: list[list[float]] = []
         self.hover_wire_point: tuple[float, float] | None = None
@@ -528,13 +532,37 @@ class SchematicCanvas(QWidget):
         self._obs_cache = (key, obs)
         return obs
 
-    def _route_wire(self, pts: list[list[float]]) -> list[list[float]]:
+    def _wire_segments(self, exclude: set[str] | None = None) -> list:
+        """当前可见导线/线束的平行排斥段。"""
+        exclude = exclude or set()
+        out = []
+        for w in self.doc.wires:
+            if w.id in exclude or w.id in self._hidden_wire_ids():
+                continue
+            for a, b in zip(w.points, w.points[1:]):
+                out.append(((float(a[0]), float(a[1])),
+                            (float(b[0]), float(b[1])), w.id))
+        for b in self.doc.bundles:
+            if b.id in exclude:
+                continue
+            for a, c in zip(b.points, b.points[1:]):
+                out.append(((float(a[0]), float(a[1])),
+                            (float(c[0]), float(c[1])), b.id))
+        return out
+
+    def _route_wire(self, pts: list[list[float]],
+                    exclude: set[str] | None = None) -> list[list[float]]:
         if len(pts) < 2:
             return [list(p) for p in pts]
         try:
-            return route_points(pts, self._obstacle_list(), clearance=8.0)
+            return route_points(pts, self._obstacle_list(), clearance=8.0,
+                                wire_obs=self._wire_segments(exclude))
         except Exception:  # noqa: BLE001
             return [list(p) for p in pts]
+
+    def path_parallel_conflict(self, pts: list[list[float]],
+                               exclude: set[str] | None = None) -> bool:
+        return not path_clear(pts, [], 4.0, self._wire_segments(exclude))
 
     def path_hits_keepout(self, pts: list[list[float]], ignore: set[str] | None = None):
         ignore = ignore or set()
@@ -1659,6 +1687,8 @@ class SchematicCanvas(QWidget):
                     hit = self.path_hits_keepout(routed)
                     if hit:
                         self.message.emit(f"线束绕不开 {hit.name} 的禁布区，请换个方向")
+                    elif self.path_parallel_conflict(routed):
+                        self.message.emit("线束与其他平行线距离不足一格，请换个方向")
                     else:
                         self.bundleRequested.emit(routed)
                 self.bundle_default = None
@@ -1738,25 +1768,34 @@ class SchematicCanvas(QWidget):
                 return
             if dev.id not in self.multi_selection:
                 self.set_selection({"kind": "device", "id": dev.id})
-            ids = self.selected_by_kind("device") or {dev.id}
-            self._drag_group = [
-                (did, self.doc.device(did).layout.x, self.doc.device(did).layout.y)
-                for did in ids if self.doc.device(did) and not self.doc.device(did).locked
-            ]
-            self._drag = {"id": dev.id, "sx": w[0], "sy": w[1],
-                          "ox": dev.layout.x, "oy": dev.layout.y, "moved": False}
+            self._begin_drag((w[0], w[1]), {"kind": "device", "id": dev.id})
             return
         wire = self.hit_wire(w[0], w[1])
         if wire:
-            self.set_selection({"kind": "wire", "id": wire.id}, additive=ctrl)
+            if ctrl:
+                self.set_selection({"kind": "wire", "id": wire.id}, additive=True)
+                return
+            if wire.id not in self.multi_selection:
+                self.set_selection({"kind": "wire", "id": wire.id})
+            self._begin_drag((w[0], w[1]), {"kind": "wire", "id": wire.id})
             return
         bundle = self.hit_bundle(w[0], w[1])
         if bundle:
-            self.set_selection({"kind": "bundle", "id": bundle.id}, additive=ctrl)
+            if ctrl:
+                self.set_selection({"kind": "bundle", "id": bundle.id}, additive=True)
+                return
+            if bundle.id not in self.multi_selection:
+                self.set_selection({"kind": "bundle", "id": bundle.id})
+            self._begin_drag((w[0], w[1]), {"kind": "bundle", "id": bundle.id})
             return
         lb = self.hit_label(w[0], w[1])
         if lb:
-            self.set_selection({"kind": "label", "id": lb.id}, additive=ctrl)
+            if ctrl:
+                self.set_selection({"kind": "label", "id": lb.id}, additive=True)
+                return
+            if lb.id not in self.multi_selection:
+                self.set_selection({"kind": "label", "id": lb.id})
+            self._begin_drag((w[0], w[1]), {"kind": "label", "id": lb.id})
             return
         if not ctrl:
             self.set_selection(None)
@@ -1784,16 +1823,46 @@ class SchematicCanvas(QWidget):
             dx, dy = w[0] - self._drag["sx"], w[1] - self._drag["sy"]
             if abs(dx) > 1 or abs(dy) > 1:
                 self._drag["moved"] = True
-                self._drag_pos = (snap(self._drag["ox"] + dx), snap(self._drag["oy"] + dy))
+                self._drag_delta = (snap(dx), snap(dy))
+                self._drag_pos = (snap(self._drag["ox"] + self._drag_delta[0]),
+                                  snap(self._drag["oy"] + self._drag_delta[1]))
         if self._box:
             self._box["end"] = (w[0], w[1])
         self.update()
 
+    def _begin_drag(self, anchor: tuple[float, float], clicked: dict[str, str]) -> None:
+        """把当前选中集（器件 + 导线 + 线束 + 自由标签）打包成一个整体拖拽。"""
+        if clicked.get("id") not in self.multi_selection:
+            self.select_many({clicked["id"]})
+        dev_ids = self.selected_by_kind("device")
+        self._drag_group = [
+            (did, self.doc.device(did).layout.x, self.doc.device(did).layout.y)
+            for did in dev_ids if self.doc.device(did) and not self.doc.device(did).locked
+        ]
+        self._drag_wires = [
+            (wid, [list(p) for p in self.doc.wire(wid).points])
+            for wid in self.selected_by_kind("wire") if self.doc.wire(wid)
+        ]
+        self._drag_bundles = [
+            (bid, [list(p) for p in self.doc.bundle(bid).points])
+            for bid in self.selected_by_kind("bundle") if self.doc.bundle(bid)
+        ]
+        self._drag_labels = []
+        for lid in self.selected_by_kind("label"):
+            lb = self.doc.label(lid)
+            if lb and not lb.anchor_device_id:
+                self._drag_labels.append((lid, lb.x, lb.y))
+        anchor_dev = self.doc.device(clicked["id"]) if clicked.get("kind") == "device" else None
+        self._drag = {"id": clicked.get("id"), "sx": anchor[0], "sy": anchor[1],
+                      "ox": anchor_dev.layout.x if anchor_dev else 0.0,
+                      "oy": anchor_dev.layout.y if anchor_dev else 0.0,
+                      "moved": False}
+        self._drag_delta = (0.0, 0.0)
+
     def _drag_offset(self, device_id: str):
-        if not self._drag or not self._drag_pos:
+        if not self._drag:
             return None
-        dx = self._drag_pos[0] - self._drag["ox"]
-        dy = self._drag_pos[1] - self._drag["oy"]
+        dx, dy = self._drag_delta
         for did, ox, oy in self._drag_group:
             if did == device_id:
                 return (snap(ox + dx), snap(oy + dy))
@@ -1825,22 +1894,50 @@ class SchematicCanvas(QWidget):
         self.update()
 
     def _finish_drag(self) -> None:
-        if self._drag and self._drag.get("moved") and self._drag_pos:
-            ops = []
+        if self._drag and self._drag.get("moved"):
+            dx, dy = self._drag_delta
+            ops: list[dict[str, Any]] = []
+            # 先平移显式选中的导线/线束/自由标签，再移动器件；
+            # 这样 move_device 的自动重布线只会处理没被选中的外部导线。
+            for wid, old_pts in self._drag_wires:
+                if abs(dx) < 1e-6 and abs(dy) < 1e-6:
+                    continue
+                ops.append({"op": "update_wire", "wire_id": wid,
+                            "points": [[p[0] + dx, p[1] + dy] for p in old_pts]})
+            for bid, old_pts in self._drag_bundles:
+                if abs(dx) < 1e-6 and abs(dy) < 1e-6:
+                    continue
+                ops.append({"op": "update_bundle", "bundle_id": bid,
+                            "points": [[p[0] + dx, p[1] + dy] for p in old_pts]})
+            for lid, ox, oy in self._drag_labels:
+                if abs(dx) < 1e-6 and abs(dy) < 1e-6:
+                    continue
+                ops.append({"op": "update_label", "label_id": lid,
+                            "x": ox + dx, "y": oy + dy})
+            moved_dev = 0
             for did, ox, oy in self._drag_group:
-                off = self._drag_offset(did)
-                if off and (abs(off[0] - ox) > 1e-6 or abs(off[1] - oy) > 1e-6):
-                    ops.append({"op": "move_device", "device_id": did,
-                                "x": off[0], "y": off[1]})
+                nx, ny = snap(ox + dx), snap(oy + dy)
+                if abs(nx - ox) > 1e-6 or abs(ny - oy) > 1e-6:
+                    ops.append({"op": "move_device", "device_id": did, "x": nx, "y": ny,
+                                "ignore_devices": [x[0] for x in self._drag_group]})
+                    moved_dev += 1
             self._drag = None
             self._drag_pos = None
             self._drag_group = []
+            self._drag_wires = []
+            self._drag_bundles = []
+            self._drag_labels = []
+            self._drag_delta = (0.0, 0.0)
             if ops:
-                self.requestApply.emit(ops, f"移动 {len(ops)} 个器件")
+                self.requestApply.emit(ops, f"移动 {moved_dev} 个器件 / {len(ops)-moved_dev} 条线")
             return
         self._drag = None
         self._drag_pos = None
         self._drag_group = []
+        self._drag_wires = []
+        self._drag_bundles = []
+        self._drag_labels = []
+        self._drag_delta = (0.0, 0.0)
         self.update()
 
     def mouseDoubleClickEvent(self, ev) -> None:  # noqa: N802
@@ -1879,9 +1976,10 @@ class SchematicCanvas(QWidget):
     def copy_selection(self) -> bool:
         devices = self.selected_by_kind("device")
         wires = self.selected_by_kind("wire")
+        bundles = self.selected_by_kind("bundle")
         labels = self.selected_by_kind("label")
         probes = self.selected_by_kind("probe")
-        if not any((devices, wires, labels, probes)):
+        if not any((devices, wires, bundles, labels, probes)):
             return False
         self._paste_count = 0
         self._clipboard = {
@@ -1889,6 +1987,8 @@ class SchematicCanvas(QWidget):
                         for x in devices if self.doc.device(x)],
             "wires": [self.doc.wire(x).model_dump(mode="json")
                       for x in wires if self.doc.wire(x)],
+            "bundles": [self.doc.bundle(x).model_dump(mode="json")
+                        for x in bundles if self.doc.bundle(x)],
             "labels": [self.doc.label(x).model_dump(mode="json")
                        for x in labels if self.doc.label(x)],
             "probes": [p.model_dump(mode="json") for p in self.doc.probes
@@ -1973,6 +2073,10 @@ class SchematicCanvas(QWidget):
             hit = self.path_hits_keepout(routed)
             if hit:
                 self.message.emit(f"导线绕不开 {hit.name} 的禁布区，请换个方向")
+                self.update()
+                return
+            if self.path_parallel_conflict(routed):
+                self.message.emit("与其他平行线距离不足一格，请换个方向")
                 self.update()
                 return
             self.requestApply.emit([{"op": "add_wire", "points": routed}], "绘制导线")

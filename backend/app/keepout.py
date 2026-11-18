@@ -25,6 +25,7 @@ LOCAL_BOX: dict[str, tuple[float, float, float, float]] = {
 }
 
 Rect = tuple[float, float, float, float]
+WireSeg = tuple[tuple[float, float], tuple[float, float], str]
 
 
 def _shape_bbox(shapes: list[dict[str, Any]]) -> Rect | None:
@@ -50,29 +51,68 @@ def _shape_bbox(shapes: list[dict[str, Any]]) -> Rect | None:
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def keepout_local(dev: Device) -> tuple[float, float, float, float]:
-    if dev.type == "BUSTAP":
-        if dev.tap_groups:
-            n = max(len(dev.tap_groups.get("left") or []),
-                    len(dev.tap_groups.get("right") or []), 1)
-            return 0.0, 0.0, 40.0, max(30.0, n * 10.0 + 10.0)
-        hh = max(12.0, (dev.bundle_count - 1) * 10.0 + 10.0)
-        return 0.0, 0.0, 40.0, hh
+def _pin_local(dev: Device) -> list[tuple[float, float]]:
+    """器件局部坐标下的引脚位置（BLOCK/BUSTAP 也走同一套）。"""
+    out: list[tuple[float, float]] = []
     if dev.type == "BLOCK":
-        bb = _shape_bbox(dev.block_shapes)
-        if bb:
-            x0, y0, x1, y1 = bb
-            # 模块引脚在框线上；禁布区稍微内缩，给引脚留接线通道。
-            return ((x0 + x1) / 2, (y0 + y1) / 2,
-                    max(6.0, (x1 - x0) / 2 - 4.0), max(6.0, (y1 - y0) / 2 - 4.0))
-        return 0.0, 0.0, 40.0, 60.0
-    if dev.type in LOCAL_BOX:
-        return LOCAL_BOX[dev.type]
-    bb = _shape_bbox(dev.symbol.get("shapes") or [])
-    if bb:
+        for p in dev.block_pins:
+            out.append((float(p.get("x", 0)), float(p.get("y", 0))))
+        return out
+    for p in dev.symbol.get("pins", []):
+        out.append((float(p[1]), float(p[2])))
+    return out
+
+
+def _body_bbox(dev: Device) -> Rect | None:
+    """全部可见符号图元的包围盒（含引脚引线）。
+
+    排斥区 = 这个矩形再向内缩一格，所以引脚仍在框外，但黑色器件线不会被漏掉；
+    这正是“端口最小矩形缩小一格”的等价实现，避免导线压到黑色引线。
+    """
+    shapes = dev.block_shapes if dev.type == "BLOCK" else dev.symbol.get("shapes") or []
+    return _shape_bbox(shapes)
+
+
+def keepout_local(dev: Device) -> tuple[float, float, float, float]:
+    """排斥区（局部坐标矩形）。
+
+    规则：优先用可见本体的包围盒；没有本体时退回“全部引脚包围盒缩小一格”。
+    引脚引线不并入本体，因此端口仍然露在排斥区外；电容极板/沟道会被盖住。
+    """
+    bb = _body_bbox(dev)
+    if bb is not None:
         x0, y0, x1, y1 = bb
-        return ((x0 + x1) / 2, (y0 + y1) / 2,
-                max(4.0, (x1 - x0) / 2 - 4.0), max(4.0, (y1 - y0) / 2 - 4.0))
+        pins = _pin_local(dev)
+        # 只在“引脚贴在包围盒边缘”的方向内缩一格；像电容极板这种内部图元不缩，
+        # 否则排斥区会缩得比极板还小，导线仍能从中间穿过。
+        if any(px <= x0 + 1.0 and px >= x0 - 1.0 for px, _ in pins):
+            x0 += 10.0
+        if any(px >= x1 - 1.0 and px <= x1 + 1.0 for px, _ in pins):
+            x1 -= 10.0
+        if any(py <= y0 + 1.0 and py >= y0 - 1.0 for _, py in pins):
+            y0 += 10.0
+        if any(py >= y1 - 1.0 and py <= y1 + 1.0 for _, py in pins):
+            y1 -= 10.0
+        if x1 - x0 < 6:
+            cx = (x0 + x1) / 2
+            x0, x1 = cx - 3, cx + 3
+        if y1 - y0 < 6:
+            cy = (y0 + y1) / 2
+            y0, y1 = cy - 3, cy + 3
+        return (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
+    pins = _pin_local(dev)
+    if pins:
+        x0 = min(p[0] for p in pins) + 10
+        x1 = max(p[0] for p in pins) - 10
+        y0 = min(p[1] for p in pins) + 10
+        y1 = max(p[1] for p in pins) - 10
+        if x1 <= x0:
+            cx = (min(p[0] for p in pins) + max(p[0] for p in pins)) / 2
+            x0, x1 = cx - 10, cx + 10
+        if y1 <= y0:
+            cy = (min(p[1] for p in pins) + max(p[1] for p in pins)) / 2
+            y0, y1 = cy - 10, cy + 10
+        return (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
     return 0.0, 0.0, 12.0, 18.0
 
 
@@ -142,13 +182,47 @@ def _seg_hits(a: tuple[float, float], b: tuple[float, float], rect: Rect,
     return False
 
 
+def _parallel_conflict(a: tuple[float, float], b: tuple[float, float],
+                       segs: list[WireSeg], clearance: float = 10.0) -> bool:
+    """只禁止平行线段靠得太近；垂直交叉仍然允许。"""
+    ax, ay = a
+    bx, by = b
+    for (c, d, _wid) in segs:
+        cx, cy = c
+        dx, dy = d
+        if abs(ay - by) < 1e-6 and abs(cy - dy) < 1e-6 and abs(ay - cy) < clearance:
+            lo1, hi1 = sorted((ax, bx))
+            lo2, hi2 = sorted((cx, dx))
+            if min(hi1, hi2) - max(lo1, lo2) > 1.0:
+                return True
+        if abs(ax - bx) < 1e-6 and abs(cx - dx) < 1e-6 and abs(ax - cx) < clearance:
+            lo1, hi1 = sorted((ay, by))
+            lo2, hi2 = sorted((cy, dy))
+            if min(hi1, hi2) - max(lo1, lo2) > 1.0:
+                return True
+    return False
+
+
 def path_clear(points: list[list[float]], obs: list[tuple[Rect, str]],
-               clearance: float = 6.0) -> bool:
+               clearance: float = 6.0, wire_obs: list[WireSeg] = ()) -> bool:
     for a, b in zip(points, points[1:]):
         for rect, _did in obs:
             if _seg_hits((a[0], a[1]), (b[0], b[1]), rect, clearance):
                 return False
+        if wire_obs and _parallel_conflict((a[0], a[1]), (b[0], b[1]), wire_obs):
+            return False
     return True
+
+
+def _orthogonalize(points: list[list[float]]) -> list[list[float]]:
+    out: list[list[float]] = [list(points[0])]
+    for b in points[1:]:
+        a = out[-1]
+        if abs(a[0] - b[0]) > 1e-6 and abs(a[1] - b[1]) > 1e-6:
+            corner = [b[0], a[1]] if abs(b[0] - a[0]) >= abs(b[1] - a[1]) else [a[0], b[1]]
+            out.append(corner)
+        out.append(list(b))
+    return out
 
 
 def _simplify(points: list[list[float]]) -> list[list[float]]:
@@ -176,19 +250,26 @@ def _simplify(points: list[list[float]]) -> list[list[float]]:
 
 def route_segment(p0: tuple[float, float], p1: tuple[float, float],
                   obs: list[tuple[Rect, str]], *, clearance: float = 7.0,
-                  step: float = 10.0) -> list[list[float]] | None:
+                  step: float = 10.0,
+                  wire_obs: list[WireSeg] = ()) -> list[list[float]] | None:
     """A* 正交避障；没有可行路径时返回 None。"""
     bx0, bx1 = min(p0[0], p1[0]) - 120, max(p0[0], p1[0]) + 120
     by0, by1 = min(p0[1], p1[1]) - 120, max(p0[1], p1[1]) + 120
     obs = [(r, d) for r, d in obs
            if not (r[2] < bx0 or r[0] > bx1 or r[3] < by0 or r[1] > by1)]
-    if not any(_seg_hits(p0, p1, r, clearance) for r, _d in obs):
+    wire_obs = [x for x in wire_obs
+                if not (max(x[0][0], x[1][0]) < bx0 or min(x[0][0], x[1][0]) > bx1
+                        or max(x[0][1], x[1][1]) < by0 or min(x[0][1], x[1][1]) > by1)]
+    if (not any(_seg_hits(p0, p1, r, clearance) for r, _d in obs)
+            and not _parallel_conflict(p0, p1, wire_obs)):
         # 直线不水平也不垂直时补一个拐角
         if abs(p0[0] - p1[0]) < 1e-6 or abs(p0[1] - p1[1]) < 1e-6:
             return [[p0[0], p0[1]], [p1[0], p1[1]]]
         cand1 = [[p0[0], p0[1]], [p1[0], p0[1]], [p1[0], p1[1]]]
         cand2 = [[p0[0], p0[1]], [p0[0], p1[1]], [p1[0], p1[1]]]
-        return cand1 if path_clear(cand1, obs, clearance) else cand2
+        ok1 = path_clear(cand1, obs, clearance, wire_obs)
+        ok2 = path_clear(cand2, obs, clearance, wire_obs)
+        return cand1 if ok1 else cand2 if ok2 else None
 
     step = float(step)
     xs = [p0[0], p1[0]]
@@ -252,6 +333,12 @@ def route_segment(p0: tuple[float, float], p1: tuple[float, float],
                 continue
             if blocked[jy * nx + jx]:
                 continue
+            # 方向相关的线-线排斥：横向移动只和横向线冲突，纵向移动只和纵向线冲突，
+            # 因此垂直交叉可以通过。
+            cx, cy = xy(ix, iy)
+            nx2, ny2 = xy(jx, jy)
+            if _parallel_conflict((cx, cy), (nx2, ny2), wire_obs):
+                continue
             ng = g + 1
             if ng >= cost.get((jx, jy), 1 << 30):
                 continue
@@ -268,19 +355,20 @@ def route_segment(p0: tuple[float, float], p1: tuple[float, float],
     path = list(reversed(rev))
     path[0] = [p0[0], p0[1]]
     path[-1] = [p1[0], p1[1]]
-    return _simplify(path)
+    return _simplify(_orthogonalize(path))
 
 
 def route_points(points: list[list[float]], obs: list[tuple[Rect, str]],
-                 *, clearance: float = 7.0) -> list[list[float]]:
+                 *, clearance: float = 7.0,
+                 wire_obs: list[WireSeg] = ()) -> list[list[float]]:
     """对整条折线逐段避障；无法绕开时保留原段。"""
-    if len(points) < 2 or not obs:
+    if len(points) < 2 or (not obs and not wire_obs):
         return [list(p) for p in points]
     out: list[list[float]] = [[float(points[0][0]), float(points[0][1])]]
     for a, b in zip(points, points[1:]):
         p0 = (float(a[0]), float(a[1]))
         p1 = (float(b[0]), float(b[1]))
-        routed = route_segment(p0, p1, obs, clearance=clearance)
+        routed = route_segment(p0, p1, obs, clearance=clearance, wire_obs=wire_obs)
         if routed:
             out.extend(routed[1:])
         else:
