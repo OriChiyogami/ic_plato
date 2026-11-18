@@ -336,7 +336,9 @@ def _text(topic: str, registry: LibraryRegistry, app) -> str:
             "AI 应先读 actions，再缺什么补什么；不要假设 Qt 控件名。\n"
             "鼠标框选=selection.select/all；滚轮缩放=view.zoom；拖拽平移=view.pan；\n"
             "键盘 S/R/N/B/P=tool.mode；F=view.fit；Del=ops delete_selection。\n"
-            "批量仿真：POST /api/sim/batch {project_id, analyses, corners, settings, parallel}。"
+            "批量仿真：POST /api/sim/batch {project_id, analyses, corners, settings, parallel}。\n"
+            "全局信任：GET/PUT /api/ai/trust {trust_all}；开启后 AI 跳过 review 直接应用，"
+            "跨工程、跨重启保存。恢复前请再次确认。"
         )
     if topic == "channel":
         return (

@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 from .canvas import SchematicCanvas
 from .style import QSS
 from .core import Workspace, nature_label
-from .panels import AiPanel, HistoryPanel, NetPanel, PropertiesPanel, SimPanel
+from .panels import GlobalAiPanel, HistoryPanel, NetPanel, PropertiesPanel, SimPanel
 from .ai_server import AiServer
 from .analysis_ui import AnalysisDialog
 from .module_ui import PackageDialog, SymbolEditor
@@ -88,6 +88,7 @@ class MainWindow(QMainWindow):
         self._build_toolbar()
         self._build_left()
         self._build_right()
+        self._build_ai_dock()
         self._build_wave_dock()
         self.setStatusBar(QStatusBar())
         self._wire()
@@ -134,7 +135,7 @@ class MainWindow(QMainWindow):
         self.http_timer.start()
         self.presence_timer = QTimer(self)
         self.presence_timer.setInterval(2000)
-        self.presence_timer.timeout.connect(self.ai.poll_presence)
+        self.presence_timer.timeout.connect(self.ai_global.poll_presence)
         self.presence_timer.start()
 
     # ---------------- 构建 ----------------
@@ -352,18 +353,31 @@ class MainWindow(QMainWindow):
         self.sim = SimPanel(self.ws, self._run, self._cancel, self._netlist,
                             self._open_batch, self.apply_ops, self._open_script_dialog)
         self.history = HistoryPanel(self.ws, self._undo, self._redo, self._restore)
-        self.ai = AiPanel(self.ws, self._policy, self._review, self.open_review,
-                          self._show_help, self._toggle_http,
-                          self._selfcheck_http, self._ai_log_tail)
         self.nets = NetPanel(self.ws, self.canvas)
         self.tabs.addTab(self.props, "属性")
         self.tabs.addTab(self.nets, "网络")
         self.tabs.addTab(self.sim, "仿真")
         self.tabs.addTab(self.history, "历史")
-        self.tabs.addTab(self.ai, "AI")
         dock.setWidget(self.tabs)
         self.addDockWidget(Qt.RightDockWidgetArea, dock)
         self.right_dock = dock
+
+    def _build_ai_dock(self) -> None:
+        """AI 控制台独立于检查器和工程，固定在底部 dock，可浮动/关闭。"""
+        from app.main import get_ai_trust, set_ai_trust
+        dock = QDockWidget("AI 控制台（全局）", self)
+        dock.setObjectName("ai_global_console")
+        dock.setFeatures(QDockWidget.DockWidgetMovable | QDockWidget.DockWidgetFloatable
+                         | QDockWidget.DockWidgetClosable)
+        panel = GlobalAiPanel(
+            self._toggle_http, self._selfcheck_http, self._show_help,
+            lambda: self.open_review(), get_ai_trust, set_ai_trust,
+            self._ai_log_tail, self)
+        dock.setWidget(panel)
+        dock.setMinimumHeight(230)
+        self.addDockWidget(Qt.BottomDockWidgetArea, dock)
+        self.ai_global = panel
+        self.ai_global_dock = dock
 
     def _build_wave_dock(self) -> None:
         self.setCorner(Qt.BottomLeftCorner, Qt.LeftDockWidgetArea)
@@ -411,7 +425,7 @@ class MainWindow(QMainWindow):
         self.canvas.refresh()
         self.props.rebuild(self.canvas.selection, self.result, self.wave_sel)
         self.history.refresh()
-        self.ai.refresh()
+        self.ai_global.refresh_trust()
         self.sim.refresh_netlist()
         self.nets.refresh()
         self._update_title()
@@ -832,7 +846,7 @@ class MainWindow(QMainWindow):
             self._auto_http = True
             self._http_retries = 0
         st = self.ai_server.toggle()
-        self.ai.set_http_status(st)
+        self.ai_global.set_http_status(st)
         if st["state"] == "on":
             self.statusBar().showMessage(f"AI 接口已开启 → {st['url']}", 6000)
         elif st["state"] == "off":
@@ -856,7 +870,7 @@ class MainWindow(QMainWindow):
                 st = self.ai_server.status()
         if st["state"] == "on":
             self._http_retries = 0
-        self.ai.set_http_status(st)
+        self.ai_global.set_http_status(st)
 
     def _selfcheck_http(self) -> None:
         """在后台做真实往返检测，结果用弹窗展示（连不上时不会卡住界面）。"""
@@ -1379,7 +1393,7 @@ class MainWindow(QMainWindow):
     def start_http(self) -> dict:
         st = self.ai_server.start()
         if getattr(self, "ai", None):
-            self.ai.set_http_status(st)
+            self.ai_global.set_http_status(st)
         if getattr(self, "http_timer", None):
             self.http_timer.start()
         return st
@@ -1387,7 +1401,7 @@ class MainWindow(QMainWindow):
     def stop_http(self) -> dict:
         st = self.ai_server.stop()
         if getattr(self, "ai", None):
-            self.ai.set_http_status(st)
+            self.ai_global.set_http_status(st)
         return st
 
     def showEvent(self, ev) -> None:  # noqa: N802

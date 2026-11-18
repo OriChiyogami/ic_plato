@@ -71,6 +71,31 @@ AI_FEED: list[dict[str, Any]] = []
 UI_HANDLER: Any = None
 UI_VIEWS: dict[str, dict[str, Any]] = {}
 
+# 全局 AI 信任开关：保存到数据根目录，不属于任何工程。
+AI_TRUST_FILE = ROOT / "ai_global.json"
+AI_TRUST_ALL = False
+try:
+    if AI_TRUST_FILE.exists():
+        AI_TRUST_ALL = bool(json.loads(AI_TRUST_FILE.read_text(encoding="utf-8")).get("trust_all"))
+except Exception:  # noqa: BLE001
+    AI_TRUST_ALL = False
+
+
+def get_ai_trust() -> bool:
+    return bool(AI_TRUST_ALL)
+
+
+def set_ai_trust(on: bool) -> bool:
+    global AI_TRUST_ALL
+    AI_TRUST_ALL = bool(on)
+    try:
+        AI_TRUST_FILE.write_text(json.dumps({"trust_all": AI_TRUST_ALL,
+                                             "updated": time.time()}, ensure_ascii=False),
+                                 encoding="utf-8")
+    except OSError:
+        pass
+    return AI_TRUST_ALL
+
 
 def set_ui_handler(handler: Any) -> None:
     global UI_HANDLER
@@ -392,9 +417,9 @@ def circuit_apply(body: ApplyBody) -> dict[str, Any]:
                 "diagnostics": [d.model_dump() for d in view.diagnostics],
                 "netlist_errors": _deck_errors(applied.doc)}
 
-    need_review = body.author == "ai" and any(
+    need_review = (body.author == "ai" and not get_ai_trust() and any(
         proj.policy.get(c) == "review" for c in applied.classes
-    )
+    ))
     if need_review:
         rid = "rev_" + str(int(time.time() * 1000))
         proj.pending_reviews[rid] = {
@@ -1332,6 +1357,20 @@ class PolicyBody(BaseModel):
     param: Literal["auto", "review"] | None = None
     topology: Literal["auto", "review"] | None = None
     meta: Literal["auto", "review"] | None = None
+
+
+@app.get("/api/ai/trust")
+def ai_trust_get() -> dict[str, Any]:
+    return {"trust_all": get_ai_trust(), "global": True}
+
+
+class AiTrustBody(BaseModel):
+    trust_all: bool
+
+
+@app.put("/api/ai/trust")
+def ai_trust_put(body: AiTrustBody) -> dict[str, Any]:
+    return {"trust_all": set_ai_trust(body.trust_all), "global": True}
 
 
 @app.get("/api/policy")

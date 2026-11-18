@@ -267,3 +267,7 @@ AI 端到端结果链路：`/api/results/register` 注册派生结果，`/api/ch
 
 AI 可先 `GET /api/actions` 发现全部可调用动作；电路改动走 `/api/circuit/apply`，
 桌面选择/缩放/工具/保存等走 `/api/ui/command`。
+
+
+AI 控制台已从右侧检查器独立为底部全局 dock；其中的“完全信任 AI”会写入数据根目录
+`ai_global.json`，开启后跳过 AI review，跨工程/重启保持。

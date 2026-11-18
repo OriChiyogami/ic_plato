@@ -92,20 +92,57 @@ ACTIONS: list[dict[str, Any]] = [
     {"id": "library.add", "category": "library", "method": "POST", "path": "/api/libraries"},
     # ui command bus
     {"id": "ui.command", "category": "ui", "method": "POST", "path": "/api/ui/command",
+     "transport": "ui", "command": "ui_command",
      "desc": "在桌面 Qt 主线程执行选择/视图/工具/保存等命令"},
     {"id": "ui.state", "category": "ui", "method": "GET", "path": "/api/ui/state"},
+    {"id": "ai.trust", "category": "meta", "method": "PUT", "path": "/api/ai/trust",
+     "desc": "全局完全信任 AI：跳过所有审阅，跨工程/重启保存"},
     {"id": "help", "category": "meta", "method": "GET", "path": "/api/ai/help"},
 ]
 
 
+def _enrich(a: dict[str, Any]) -> dict[str, Any]:
+    """给每条动作补齐 requires / permission / example，作为稳定契约。"""
+    item = dict(a)
+    item.setdefault("transport", "ui" if item.get("command") else "http")
+    if item["transport"] == "ui":
+        item.setdefault("requires", ["desktop"])
+        item.setdefault("permission", "ui")
+        item.setdefault("example", {"project_id": "proj_x", "command": item.get("command"),
+                                     "args": item.get("body") or {}})
+    else:
+        req = []
+        path = str(item.get("path") or "")
+        for token, key in (("{project_id}", "project_id"), ("{pid}", "project_id"),
+                           ("{result_id}", "result_id"), ("{run_id}", "run_id"),
+                           ("{batch_id}", "batch_id"), ("{view_id}", "view_id"),
+                           ("{name}", "script_name"), ("{mid}", "module_id")):
+            if token in path and key not in req:
+                req.append(key)
+        item.setdefault("requires", req)
+        if item.get("id") == "circuit.apply":
+            item.setdefault("permission", "topology")
+            item.setdefault("requires", ["project_id", "base_version"])
+        elif item.get("id") == "ai.trust":
+            item.setdefault("permission", "global-admin")
+        elif (item.get("method") or "GET").upper() == "GET":
+            item.setdefault("permission", "read")
+        else:
+            item.setdefault("permission", "write")
+        item.setdefault("example", {"method": item.get("method"), "path": item.get("path")})
+    return item
+
+
 def catalog() -> dict[str, Any]:
     cats: dict[str, int] = {}
-    for a in ACTIONS:
+    items = [_enrich(a) for a in ACTIONS]
+    for a in items:
         cats[a.get("category", "other")] = cats.get(a.get("category", "other"), 0) + 1
     return {
         "format": "ic_plato.actions/1",
-        "count": len(ACTIONS),
+        "count": len(items),
         "categories": cats,
         "hint": "ops 类动作统一走 POST /api/circuit/apply；ui 类动作先启动桌面版，再 POST /api/ui/command。",
-        "actions": ACTIONS,
+        "trust": "PUT /api/ai/trust {trust_all:true} 可全局跳过 AI review；这是高风险总开关。",
+        "actions": items,
     }
