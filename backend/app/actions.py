@@ -95,6 +95,8 @@ ACTIONS: list[dict[str, Any]] = [
      "transport": "ui", "command": "ui_command",
      "desc": "在桌面 Qt 主线程执行选择/视图/工具/保存等命令"},
     {"id": "ui.state", "category": "ui", "method": "GET", "path": "/api/ui/state"},
+    {"id": "ui.ai_console", "category": "ui", "transport": "ui", "command": "ai_console",
+     "desc": "重新显示被关闭的全局 AI 控制台"},
     {"id": "ai.trust", "category": "meta", "method": "PUT", "path": "/api/ai/trust",
      "desc": "全局完全信任 AI：跳过所有审阅，跨工程/重启保存"},
     {"id": "help", "category": "meta", "method": "GET", "path": "/api/ai/help"},

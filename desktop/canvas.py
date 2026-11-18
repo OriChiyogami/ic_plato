@@ -1360,8 +1360,10 @@ class SchematicCanvas(QWidget):
             pos = dev.pin_positions().get(ref.pin)
             if not pos:
                 continue
-            c = self.to_screen(*pos)
-            p.drawEllipse(c, 8, 8)
+            # 这里在已 translate/scale 的 painter 里，必须用世界坐标；
+            # 再调 to_screen 会二次变换，圈会飞离引脚且移动速度不一致。
+            p.drawEllipse(QPointF(pos[0], pos[1]), 8 / max(self.k, 1e-6),
+                          8 / max(self.k, 1e-6))
 
     def _draw_pin_nets(self, p: QPainter) -> None:
         """把引脚所在的网络名直接显示在端口旁；导入网表无导线时尤其重要。"""

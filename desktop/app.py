@@ -167,6 +167,7 @@ class MainWindow(QMainWindow):
         m_edit.addAction("以选中器件批量生成阵列…", self._create_array)
 
         m_view = mb.addMenu("显示(&V)")
+        self.m_view = m_view
         a = m_view.addAction("显示引脚网络名")
         a.setCheckable(True)
         a.setChecked(True)
@@ -378,6 +379,10 @@ class MainWindow(QMainWindow):
         self.addDockWidget(Qt.BottomDockWidgetArea, dock)
         self.ai_global = panel
         self.ai_global_dock = dock
+        act = dock.toggleViewAction()
+        act.setText("AI 控制台（全局）")
+        act.setShortcut("Ctrl+Alt+A")
+        self.m_view.addAction(act)
 
     def _build_wave_dock(self) -> None:
         self.setCorner(Qt.BottomLeftCorner, Qt.LeftDockWidgetArea)
@@ -1296,6 +1301,10 @@ class MainWindow(QMainWindow):
             self._delete_selection()
         elif cmd == "rotate_selection":
             self._rotate_selection()
+        elif cmd in ("ai_console", "show_ai_console"):
+            self.ai_global_dock.show()
+            self.ai_global_dock.raise_()
+            self.ai_global.refresh_trust()
         elif cmd == "open_analysis":
             if not self.result:
                 raise ValueError("当前没有结果，先打开/运行一个结果")
@@ -1341,6 +1350,12 @@ class MainWindow(QMainWindow):
                 "signal": dlg.sig.currentData(), "params": params,
                 "visible": dlg.isVisible(), "period": dlg.period.text(),
                 "offset": dlg.offset.text(), "tab": dlg.tabs.currentIndex()}
+
+    def _show_ai_console(self) -> None:
+        """菜单/快捷键恢复被关闭的全局 AI 控制台。"""
+        self.ai_global_dock.show()
+        self.ai_global_dock.raise_()
+        self.ai_global_dock.activateWindow()
 
     def _open_analysis(self) -> None:
         if not self.result:
