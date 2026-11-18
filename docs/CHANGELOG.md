@@ -113,3 +113,6 @@
 - `/api/ui/show` 异步请求桌面 Qt 主线程打开结果视图，`/api/ui/views/{id}` 查 shown/failed。
 
 - 新增 AI 动作目录 `/api/actions`、桌面命令总线 `/api/ui/command`、批量仿真 API。
+
+- AI 控制台可通过“显示 → AI 控制台（全局）”/Ctrl+Alt+A/`ui.ai_console` 重新打开。
+- 网络高亮引脚圈修复双重坐标变换；API 画线增加引脚吸附、正交化和器件本体穿线校验。

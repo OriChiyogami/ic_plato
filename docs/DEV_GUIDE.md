@@ -276,5 +276,13 @@ python tools/build_exe.py
   - `tool.mode`
   - `save|undo|redo|delete_selection|rotate_selection|open_analysis|state`
 - `GET /api/ui/state` 查询当前 project / zoom / tool / selection / highlight。
+- 关闭 AI 控制台后：菜单「显示 → AI 控制台（全局）」或 `Ctrl+Alt+A` 恢复；
+  AI 可用 `ui.ai_console` 命令恢复。
 - 批量仿真：`POST /api/sim/batch`，`GET /api/sim/batch/{batch_id}`。
 - 新面板/快捷键必须同时加入 `ACTIONS`，否则 AI 无法发现。
+
+
+### 8.1 网络高亮
+- `desktop/canvas.py::_draw_net_highlight` 在已缩放 painter 内必须用世界坐标；
+  不要再次调用 `to_screen`，否则圈会飞离引脚。
+- `_prepare_wire_points` 对 API 画线统一做引脚吸附、正交化、器件本体穿线校验。

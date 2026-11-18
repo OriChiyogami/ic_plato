@@ -980,6 +980,45 @@ def _orthogonalize_wire(w: Wire) -> None:
     w.points = _clean_points(_dedupe(out))
 
 
+def _orthogonalize_points(points: list[list[float]]) -> list[list[float]]:
+    out: list[list[float]] = [list(points[0])]
+    for b in points[1:]:
+        a = out[-1]
+        if abs(a[0] - b[0]) > 0.6 and abs(a[1] - b[1]) > 0.6:
+            corner = [b[0], a[1]] if abs(b[0] - a[0]) >= abs(b[1] - a[1]) else [a[0], b[1]]
+            if abs(corner[0] - a[0]) + abs(corner[1] - a[1]) > 0.6:
+                out.append(corner)
+        out.append(list(b))
+    return out
+
+
+def _prepare_wire_points(doc: CircuitDoc, raw: Any) -> list[list[float]]:
+    """AI/API 画线也走和 UI 一样的几何规则：吸附引脚、正交、不能穿器件本体。"""
+    pts = _clean_points(raw)
+    # 端点误差在 2 单位内就吸附到最近引脚，避免“看起来接上、实际没接”。
+    pins = [(px, py) for d in doc.devices for px, py in d.pin_positions().values()]
+    for i in (0, len(pts) - 1):
+        best = None
+        for px, py in pins:
+            dist = math.hypot(px - pts[i][0], py - pts[i][1])
+            if dist <= 2.0 and (best is None or dist < best[0]):
+                best = (dist, px, py)
+        if best:
+            pts[i] = [best[1], best[2]]
+    pts = _orthogonalize_points(pts)
+    # 端点不能落在器件本体内；线段也不能穿过器件本体。
+    for d in doc.devices:
+        rect = keepout_rect(d)
+        dpins = list(d.pin_positions().values())
+        for a, b in zip(pts, pts[1:]):
+            if _seg_hits((a[0], a[1]), (b[0], b[1]), rect, 0.0):
+                at_pin = (any(abs(a[0] - px) < 0.6 and abs(a[1] - py) < 0.6 for px, py in dpins)
+                          or any(abs(b[0] - px) < 0.6 and abs(b[1] - py) < 0.6 for px, py in dpins))
+                if not at_pin:
+                    raise ValueError(f"导线不能穿过或终止在 {d.name} 的器件本体内")
+    return _clean_points(_dedupe(pts))
+
+
 def _repair_moved_topology(doc: CircuitDoc, dev: Device,
                            old: dict[str, tuple[float, float]],
                            new: dict[str, tuple[float, float]]) -> None:
@@ -1103,7 +1142,7 @@ def _clean_points(points: list[Any]) -> list[list[float]]:
 
 
 def _add_wire(doc: CircuitDoc, op: dict[str, Any], idx: int, out: AppliedOps) -> None:
-    pts = _clean_points(op.get("points"))
+    pts = _prepare_wire_points(doc, op.get("points"))
     for existing in doc.wires:
         if len(existing.points) != len(pts):
             continue
@@ -1154,6 +1193,7 @@ def _update_wire(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
                     new[i] = attached
         w.points = new
         _orthogonalize_wire(w)
+        w.points = _prepare_wire_points(doc, w.points)
         # 单独拖动导线也不能穿过器件本体；避开后如果仍然不行就保留原路径，
         # 由画布的落线检查提示用户。
         obs = obstacles(doc)
