@@ -1719,6 +1719,18 @@ def measure_dac(body: DacMeasureBody) -> dict[str, Any]:
         raise _bad(str(e), 422, {"code": "dac_measure_invalid"}) from None
 
 
+class ClosedLoopBody(BaseModel):
+    records: list[dict[str, Any]]
+
+
+@app.post("/api/measure/dac/closed_loop")
+def measure_dac_closed_loop(body: ClosedLoopBody) -> dict[str, Any]:
+    try:
+        return dac.closed_loop_metrics(body.records)
+    except ValueError as e:
+        raise _bad(str(e), 422, {"code": "dac_closed_loop_invalid"}) from None
+
+
 class ImpedanceBody(BaseModel):
     voltages: list[float]
     currents: list[float]

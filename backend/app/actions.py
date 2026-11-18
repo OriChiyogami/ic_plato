@@ -100,6 +100,8 @@ ACTIONS: list[dict[str, Any]] = [
     {"id": "measure.pam", "category": "measure", "method": "POST", "path": "/api/measure/pam"},
     {"id": "measure.dac", "category": "measure", "method": "POST", "path": "/api/measure/dac"},
     {"id": "measure.impedance", "category": "measure", "method": "POST", "path": "/api/measure/impedance"},
+    {"id": "measure.dac_closed_loop", "category": "measure", "method": "POST",
+     "path": "/api/measure/dac/closed_loop"},
     {"id": "measure.pll", "category": "measure", "method": "POST", "path": "/api/measure/pll"},
     {"id": "measure.pll.tuning", "category": "measure", "method": "POST", "path": "/api/measure/pll/tuning"},
     {"id": "measure.pnoise", "category": "measure", "method": "POST", "path": "/api/measure/pnoise"},
