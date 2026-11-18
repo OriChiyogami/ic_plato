@@ -1060,7 +1060,11 @@ def _move_device(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
             if _rect_overlap(rect, keepout_rect(other)):
                 dev.layout = old_layout
                 raise ValueError(f"{dev.name} 的排斥区会压到 {other.name}")
+        ignore_wires = set(op.get("ignore_wires") or [])
+        ignore_bundles = set(op.get("ignore_bundles") or [])
         for ow in doc.wires:
+            if ow.id in ignore_wires:
+                continue
             # 接到本器件引脚上的线会跟着重布，不算占位冲突。
             if any(abs(p[0] - q[0]) < 12 and abs(p[1] - q[1]) < 12
                    for p in ow.points for q in list(before.values()) + list(after.values())):
@@ -1070,6 +1074,8 @@ def _move_device(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
                     dev.layout = old_layout
                     raise ValueError(f"{dev.name} 的排斥区会压到导线 {ow.id}")
         for ob in doc.bundles:
+            if ob.id in ignore_bundles:
+                continue
             for a, b in zip(ob.points, ob.points[1:]):
                 if _seg_hits((a[0], a[1]), (b[0], b[1]), rect, 0.0):
                     dev.layout = old_layout

@@ -833,17 +833,29 @@ class SchematicCanvas(QWidget):
             p.restore()
         p.setBrush(Qt.NoBrush)
 
+    def _drag_preview_offset(self, kind: str, item_id: str) -> tuple[float, float]:
+        """拖拽中的视觉偏移；真正落盘仍由 _finish_drag 统一发操作。"""
+        if not self._drag or not self._drag.get("moved"):
+            return 0.0, 0.0
+        ids = {"wire": {x[0] for x in self._drag_wires},
+               "bundle": {x[0] for x in self._drag_bundles},
+               "label": {x[0] for x in self._drag_labels}}.get(kind, set())
+        if item_id in ids:
+            return self._drag_delta
+        return 0.0, 0.0
+
     def _draw_bundles(self, p: QPainter) -> None:
         for bundle in self.doc.bundles:
             selected = self.is_selected(bundle.id)
             base = COL_SEL if selected else bundle_color(bundle.name)
+            bdx, bdy = self._drag_preview_offset("bundle", bundle.id)
             outer = QColor(base)
             outer.setAlpha(110)
             pen = QPen(outer, 7.0)
             pen.setCapStyle(Qt.RoundCap)
             pen.setJoinStyle(Qt.RoundJoin)
             p.setPen(pen)
-            pts = [QPointF(x, y) for x, y in bundle.points]
+            pts = [QPointF(x + bdx, y + bdy) for x, y in bundle.points]
             p.drawPolyline(QPolygonF(pts))
             p.setPen(_pen(base, 1.4))
             p.drawPolyline(QPolygonF(pts))
@@ -949,7 +961,14 @@ class SchematicCanvas(QWidget):
         clip_boxes = self._wire_clip_boxes()
         bus_wires = self._bustap_bus_wires()
         for w in self.doc.wires:
-            segments = self._visible_wire_segments(w, hidden_ids, clip_boxes)
+            wdx, wdy = self._drag_preview_offset("wire", w.id)
+            preview_wire = w
+            if wdx or wdy:
+                preview_wire = type("_PreviewWire", (), {
+                    "id": w.id,
+                    "points": [[p[0] + wdx, p[1] + wdy] for p in w.points],
+                })()
+            segments = self._visible_wire_segments(preview_wire, hidden_ids, clip_boxes)
             if not segments:
                 continue
             sel = self.is_selected(w.id)
@@ -1317,7 +1336,10 @@ class SchematicCanvas(QWidget):
             if lb.id in hidden_labels:
                 continue
             lx, ly = lb.resolved_xy(self.doc)
-            c = self.to_screen(lx, ly)
+            ldx, ldy = self._drag_preview_offset("label", lb.id)
+            if lb.anchor_device_id and any(lb.anchor_device_id == x[0] for x in self._drag_group):
+                ldx, ldy = self._drag_delta
+            c = self.to_screen(lx + ldx, ly + ldy)
             sel = self.is_selected(lb.id)
             col = COL_SEL if sel else COL_WIRE
             p.setPen(Qt.NoPen)
@@ -1919,7 +1941,9 @@ class SchematicCanvas(QWidget):
                 nx, ny = snap(ox + dx), snap(oy + dy)
                 if abs(nx - ox) > 1e-6 or abs(ny - oy) > 1e-6:
                     ops.append({"op": "move_device", "device_id": did, "x": nx, "y": ny,
-                                "ignore_devices": [x[0] for x in self._drag_group]})
+                                "ignore_devices": [x[0] for x in self._drag_group],
+                                "ignore_wires": [x[0] for x in self._drag_wires],
+                                "ignore_bundles": [x[0] for x in self._drag_bundles]})
                     moved_dev += 1
             self._drag = None
             self._drag_pos = None
