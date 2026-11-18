@@ -286,3 +286,32 @@ python tools/build_exe.py
 - `desktop/canvas.py::_draw_net_highlight` 在已缩放 painter 内必须用世界坐标；
   不要再次调用 `to_screen`，否则圈会飞离引脚。
 - `_prepare_wire_points` 对 API 画线统一做引脚吸附、正交化、器件本体穿线校验。
+
+
+## 9. 论文仿真 P0/P1 测量引擎（2026-11-19）
+
+### 9.1 参考标签眼高
+
+- `postproc.reference_eye_metrics`：按参考位分组，`eye_height = min(ref=1)-max(ref=0)`；
+  `threshold` 只参与 `matched_bits`，不先按电压判决分组。
+- `postproc.eye_metrics`：保留几何眼图口径，两者分开报告。
+- API：`GET /api/results/{result_id}/eye?reference=true&reference_index=96&valid_bits=127&sample_phase_ui=...`。
+- P0 旧口径：TX 647.589 mV / RX 386.346 mV，各 127/127。
+- 配方：`GET/PUT /api/recipes/{name}?project_id=...`、`POST /api/recipes/{name}/run`。
+
+### 9.2 测量引擎（无需 DUT 也能先回归算法）
+
+- PAM3/PAM4：`POST /api/measure/pam`；逐眼高度/宽度、swing、RLM、参考符号、门限。
+- DAC：`POST /api/measure/dac`（DNL/INL/单调性/失码）；`/api/measure/impedance`；
+  `/api/measure/dac/closed_loop`（只汇总真实闭环记录）。
+- PLL：`POST /api/measure/pll`（锁定、Kvco、杂散、谐波、功耗）；未锁定不返回锁定后指标；
+  `POST /api/measure/pll/tuning`。
+- Pnoise：`POST /api/measure/pnoise` 只积分外部 PSS/Pnoise 曲线，不是相噪求解器。
+- 能力状态：`GET /api/capabilities`。
+
+### 9.3 状态边界
+
+- `verified`：参考/几何眼图、Sdd21、P0 配方、桌面显示。
+- `available_unverified`：PAM、DAC/阻抗、PLL 分析、Pnoise 积分、批量矩阵；都缺实际 DUT 波形。
+- `needs_external_engine`：混合模 S11/S22、Pnoise 求解、PEX/EM/DRC/LVS。
+- 详细矩阵见 `docs/PAPER_SIM_MATRIX.md`。

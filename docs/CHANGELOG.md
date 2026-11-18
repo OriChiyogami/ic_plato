@@ -116,3 +116,12 @@
 
 - AI 控制台可通过“显示 → AI 控制台（全局）”/Ctrl+Alt+A/`ui.ai_console` 重新打开。
 - 网络高亮引脚圈修复双重坐标变换；API 画线增加引脚吸附、正交化和器件本体穿线校验。
+
+### 2026-11-19 论文测量准备
+
+- 新增 `reference_eye_metrics`：参考位眼高与几何眼图分离；支持参考下标/有效位/极性/门限/固定相位和对齐诊断。
+- 新增 `/api/recipes`、`/api/capabilities`；P0 配方可绑定工程/版本/电气哈希/结果/参数。
+- 新增 `/api/measure/pam`、`/api/measure/dac`、`/api/measure/impedance`、
+  `/api/measure/dac/closed_loop`、`/api/measure/pll`、`/api/measure/pll/tuning`、
+  `/api/measure/pnoise`。
+- 这些是测量引擎，不生成拓扑、不写死论文数值；未锁定/未实现/缺引擎在矩阵中标明。
