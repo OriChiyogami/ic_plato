@@ -1332,6 +1332,8 @@ class MainWindow(QMainWindow):
             raise ValueError(f"结果 {payload.get('result_id')} 不存在")
         view = str(payload.get("view") or "eye")
         params = dict(payload.get("params") or {})
+        if payload.get("signal"):
+            params.setdefault("signal", payload.get("signal"))
         self.run_id = str(payload["result_id"])
         self._on_results(res)
         if view == "waveform":

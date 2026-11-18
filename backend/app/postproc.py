@@ -15,11 +15,22 @@ def _pairs(scale: list[float], values: list[float]) -> list[tuple[float, float]]
 
 
 def eye(scale: list[float], values: list[float], period: float,
-        offset: float = 0.0, count: int = 120) -> dict[str, Any]:
+        offset: float = 0.0, count: int = 120,
+        start: float | None = None, stop: float | None = None,
+        exclude_start: float | None = None) -> dict[str, Any]:
     """把时域波形按周期折叠成眼图，返回若干条折线（x 为 0..period 内的相位）。"""
     if period <= 0:
         raise ValueError("period 必须大于 0")
     data = _pairs(scale, values)
+    lo = data[0][0] if data else 0.0
+    if start is not None:
+        lo = max(lo, float(start))
+    if exclude_start:
+        lo = max(lo, (data[0][0] if data else 0.0) + float(exclude_start))
+    hi = data[-1][0] if data else 0.0
+    if stop is not None:
+        hi = min(hi, float(stop))
+    data = [(t, v) for t, v in data if lo <= t <= hi]
     traces: list[list[list[float]]] = []
     cur: list[list[float]] = []
     prev_cycle: int | None = None
@@ -333,4 +344,114 @@ def eye_metrics(scale: list[float], values: list[float], *,
         "valid_bits": best["valid_bits"],
         "units": {"time": "s", "voltage": "V"},
         "definition": "eye_height = min(high samples) - max(low samples); swing = max-min",
+    }
+
+
+def reference_eye_metrics(scale: list[float], values: list[float], *,
+                          ui: float | None = None, bit_rate: float | None = None,
+                          reference_index: int = 0, valid_bits: int = 127,
+                          sample_phase_ui: float = 0.0,
+                          polarity: int = 1, threshold: float | None = None,
+                          start: float | None = None, stop: float | None = None,
+                          reference_pattern: str | None = "PRBS7",
+                          reference_align: bool = False,
+                          best_phase: bool = True, phases: int = 64) -> dict[str, Any]:
+    """参考标签眼高（reference-labeled eye）。
+
+    和 `eye_metrics` 的几何眼高不同：这里先按 PRBS/参考位把样本分组，
+    眼高 = min(ref=1 采样) - max(ref=0 采样)，因此误码不会因为电压判决
+    把错误样本分到另一组而被掩盖。`threshold` 只用于计算匹配位数。
+    """
+    if ui is None:
+        if not bit_rate or bit_rate <= 0:
+            raise ValueError("必须提供 ui 或 bit_rate")
+        ui = 1.0 / float(bit_rate)
+    if ui <= 0:
+        raise ValueError("ui 必须大于 0")
+    if len(scale) != len(values) or len(scale) < 8:
+        raise ValueError("scale/values 长度不一致或数据点太少")
+    if int(valid_bits) < 8:
+        raise ValueError("valid_bits 必须至少为 8")
+    if int(reference_index) < 0:
+        raise ValueError("reference_index 必须是非负 0-based 下标")
+    if int(polarity) not in (-1, 1):
+        raise ValueError("polarity 只能是 +1 或 -1")
+    t = [float(x) for x in scale]
+    v = [float(y) for y in values]
+    lo_t = t[0] if start is None else max(t[0], float(start))
+    hi_t = t[-1] if stop is None else min(t[-1], float(stop))
+    if hi_t <= lo_t:
+        raise ValueError("start/stop 后没有有效窗口")
+    n = max(8, min(int(valid_bits), 4096))
+    ref_all, ref_kind = _reference_bits(reference_pattern, max(n + abs(int(reference_index)) + 8, 256))
+    if ref_kind == "PRBS7":
+        ref_all = ref_all[:127]  # 7 位 LFSR 周期是 127，索引必须按周期回绕
+    idx0 = int(reference_index) % len(ref_all)
+    base_ref = [ref_all[(idx0 + k) % len(ref_all)] for k in range(n)]
+    if int(polarity) < 0:
+        base_ref = ["1" if b == "0" else "0" for b in base_ref]
+    window_vals = [y for x, y in zip(t, v) if lo_t <= x <= hi_t]
+    full_swing = max(window_vals) - min(window_vals) if window_vals else 0.0
+    base_t = lo_t + float(sample_phase_ui) * ui
+
+    def phase_measure(ph_ui: float, align: bool = False) -> dict[str, Any]:
+        ys = []
+        for k in range(n):
+            ys.append(_interp_at(t, v, base_t + (ph_ui + k) * ui))
+        ref = base_ref
+        hi = [y for y, b in zip(ys, ref) if b == "1"]
+        lo = [y for y, b in zip(ys, ref) if b == "0"]
+        eye_h = (min(hi) - max(lo)) if hi and lo else 0.0
+        th = threshold
+        if th is None:
+            th = (max(ys) + min(ys)) / 2 if ys else 0.0
+        bits = ["1" if y >= th else "0" for y in ys]
+        # 对齐诊断只在指定参考上算一次，不改变每个相位的采样。
+        matched = sum(a == b for a, b in zip(bits, ref))
+        shift, invert = 0, False
+        if reference_align:
+            best = (matched, 0, False)
+            for inv in (False, True):
+                cand = ["1" if (b == "0") == inv else "0" for b in bits] if inv else bits
+                for sh in range(n):
+                    m = sum(cand[i] == ref[(i + sh) % n] for i in range(n))
+                    if m > best[0]:
+                        best = (m, sh, inv)
+            matched, shift, invert = best
+        return {
+            "phase_ui": ph_ui,
+            "eye_height": eye_h,
+            "high_mean": sum(hi) / len(hi) if hi else 0.0,
+            "low_mean": sum(lo) / len(lo) if lo else 0.0,
+            "high_min": min(hi) if hi else None,
+            "low_max": max(lo) if lo else None,
+            "swing": full_swing,
+            "threshold": th,
+            "matched_bits": matched,
+            "valid_bits": n,
+            "pattern_shift": shift,
+            "inverted": invert,
+        }
+
+    fixed = phase_measure(0.0, reference_align)
+    best = fixed
+    best_phase = 0.0
+    if best_phase:
+        for i in range(max(8, int(phases))):
+            ph = (i + 0.5) / max(8, phases)
+            c = phase_measure(ph, False)
+            if c["eye_height"] > best["eye_height"]:
+                best, best_phase = c, ph
+    return {
+        "mode": "reference", "reference": ref_kind, "reference_index": int(reference_index),
+        "valid_bits": n, "ui": ui, "start": lo_t, "stop": hi_t,
+        "sample_phase_ui": float(sample_phase_ui), "polarity": int(polarity),
+        "eye_height": fixed["eye_height"], "swing": full_swing,
+        "matched_bits": fixed["matched_bits"],
+        "fixed": fixed, "best": best, "best_phase_ui": best_phase,
+        "diagnostic_alignment": {"shift": fixed["pattern_shift"],
+                                 "inverted": fixed["inverted"]},
+        "definition": ("ref-eye: min(samples labeled 1)-max(samples labeled 0); "
+                       "threshold only for matched_bits"),
+        "units": {"time": "s", "voltage": "V"},
     }

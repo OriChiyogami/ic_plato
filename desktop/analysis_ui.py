@@ -255,8 +255,17 @@ class AnalysisDialog(QDialog):
         try:
             if idx == 0:
                 period = self._num(self.period, 1e-9)
+                start = None
+                stop = None
+                try:
+                    if self.request.get("start") is not None:
+                        start = float(parse_value(str(self.request["start"])))
+                    if self.request.get("stop") is not None:
+                        stop = float(parse_value(str(self.request["stop"])))
+                except Exception:  # noqa: BLE001
+                    start = stop = None
                 d = postproc.eye(scale, vals, period, self._num(self.offset, 0.0),
-                                 self.count.value())
+                                 self.count.value(), start=start, stop=stop)
                 series = [([pt[0] for pt in tr], [pt[1] for pt in tr],
                            COL[i % len(COL)]) for i, tr in enumerate(d["traces"])]
                 self.eye_plot.set_data(
@@ -265,9 +274,18 @@ class AnalysisDialog(QDialog):
                     title=f"{len(d['traces'])} 条轨迹 · 交叉点 {len(d['crossings'])} 个")
                 extra = ""
                 try:
-                    met = postproc.eye_metrics(
-                        scale, vals, ui=period, offset=self._num(self.offset, 0.0),
-                        start=None, stop=None, phases=64)
+                    if self.request.get("reference"):
+                        met = postproc.reference_eye_metrics(
+                            scale, vals, ui=period,
+                            reference_index=int(self.request.get("reference_index", 0)),
+                            valid_bits=int(self.request.get("valid_bits", 127)),
+                            sample_phase_ui=float(self.request.get("sample_phase_ui", 0.0)),
+                            polarity=int(self.request.get("polarity", 1)),
+                            start=start, stop=stop, phases=64)
+                    else:
+                        met = postproc.eye_metrics(
+                            scale, vals, ui=period, offset=self._num(self.offset, 0.0),
+                            start=start, stop=stop, phases=64)
                     extra = (f" · 眼高 {met['eye_height']*1e3:.1f} mV"
                              f" · 摆幅 {met['swing']*1e3:.1f} mV"
                              f" · 匹配 {met['matched_bits']}/{met['valid_bits']}")

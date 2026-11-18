@@ -23,6 +23,7 @@ SECTIONS: list[tuple[str, str]] = [
     ("channel", "Touchstone .s4p 匹配 Sdd21 信道后处理"),
     ("ui", "让桌面 Qt 主线程打开结果视图并查询 shown/failed"),
     ("actions", "AI 动作目录：鼠标/键盘可做动作到 HTTP / ops / UI 命令的映射"),
+    ("paper", "论文仿真：P0 参考眼高/配方、P1/P2 能力矩阵与未实现边界"),
     ("policy", "权限策略与审阅流程"),
     ("errors", "错误码与常见失败原因"),
     ("flow", "推荐调用顺序（含代码片段）"),
@@ -325,6 +326,17 @@ def _text(topic: str, registry: LibraryRegistry, app) -> str:
                   "   timeout_s: 请求顶层可选字段，墙钟执行超时秒数；默认 300，范围 0 < timeout_s <= 3600。",
                   "   超时值记录为 snapshot.execution_timeout_s，不修改电路或瞬态停止时间。"]
         return "\n".join(lines)
+    if topic == "paper":
+        return (
+            "论文仿真 P0 状态：已验证 reference_eye / geometry_eye / matched_sdd21 / recipe_eye / desktop_show。\n"
+            "P0 验收：proj_90ab7486 + run_2ce5e22068，pad_diff，28Gb/s，参考 PRBS7 96..222，\n"
+            "TX sample_phase_ui=143.62（47.62+96），RX sample_phase_ui=0.5；\n"
+            "TX/RX 参考眼高约 647.589/386.346 mV，127/127；RX swing 约 745 mV。\n"
+            "配方：GET/PUT /api/recipes/{name}?project_id=...，POST /api/recipes/{name}/run。\n"
+            "能力矩阵：GET /api/capabilities；verified / available_unverified / not_implemented / needs_external_engine。\n"
+            "P1/P2 的 PAM、DAC/阻抗、混合模端口、PLL、Pnoise、PEX/EM 不在没有 DUT/引擎时伪造；\n"
+            "Pnoise 必须用 PSS/Pnoise 或注册外部结果，普通 .noise/无噪声 FFT 不能替代。"
+        )
     if topic == "actions":
         return (
             "GET /api/actions 返回所有可调用动作的稳定 id、分类、传输方式（ops/http/ui）。\n"
@@ -405,6 +417,10 @@ def _text(topic: str, registry: LibraryRegistry, app) -> str:
             "  fixed 和 best 分别给固定相位、最佳相位结果；reference_pattern 可写 PRBS7 或 0/1 串。\n"
             "  UI 指单位间隔（秒）；bit_rate=28e9 是 1/ui 的简写。\n"
             "  明确区分 xx mV 的峰峰摆幅与按参考位分类后的采样眼高，不要混用。\n"
+            "参考标签眼高（P0，推荐）：加 reference=true\n"
+            "  reference_index=96&valid_bits=127&sample_phase_ui=143.62&polarity=1\n"
+            "  眼高 = min(ref=1 采样)-max(ref=0 采样)，threshold 只用于算 matched_bits；\n"
+            "  诊断对齐报告 shift/inverted，不会在每个相位重新对齐掩盖误码。\n"
             "PNG：GET /api/results/{result_id}/eye.png?... 返回 image/png。\n"
             "POST /api/ai/process {run_id, expr, kind, params} 仍保留 FFT/stats/hist/旧眼图折叠。"
         )

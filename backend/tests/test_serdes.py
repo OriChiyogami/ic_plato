@@ -29,6 +29,34 @@ class SerdesAcceptanceTests(unittest.TestCase):
         self.assertEqual(m["matched_bits"], 127)
         self.assertEqual(m["valid_bits"], 127)
 
+    @unittest.skipUnless(SRC.exists(), "缺少源 run")
+    def test_reference_eye_fixed_values(self):
+        r = json.loads(SRC.read_text(encoding="utf-8"))
+        ser = next(s for s in r["series"] if s["expr"] == "pad_diff")
+        m = postproc.reference_eye_metrics(
+            r["scale"], ser["values"], ui=1 / 28e9, start=1e-9,
+            reference_index=96, valid_bits=127, sample_phase_ui=143.62)
+        self.assertAlmostEqual(m["eye_height"], 0.647589, delta=0.001)
+        self.assertAlmostEqual(m["swing"], 0.856189, delta=0.002)
+        self.assertEqual(m["matched_bits"], 127)
+        # 反相/错误参考必须产生负眼高或误码，不能被电压判决掩盖
+        bad = postproc.reference_eye_metrics(
+            r["scale"], ser["values"], ui=1 / 28e9, start=1e-9,
+            reference_index=96, valid_bits=127, sample_phase_ui=143.62,
+            polarity=-1)
+        self.assertLess(bad["eye_height"], 0)
+        self.assertLess(bad["matched_bits"], 127)
+        # 错相位/错参考不能被“每相位重新对齐”掩盖
+        wrong = postproc.reference_eye_metrics(
+            r["scale"], ser["values"], ui=1 / 28e9, start=1e-9,
+            reference_index=95, valid_bits=127, sample_phase_ui=143.62)
+        self.assertLess(wrong["matched_bits"], 127)
+        with self.assertRaises(ValueError):
+            postproc.reference_eye_metrics(r["scale"], ser["values"], ui=1 / 28e9,
+                                            valid_bits=4)
+        with self.assertRaises(ValueError):
+            postproc.reference_eye_metrics(r["scale"], ser["values"], ui=0)
+
     @unittest.skipUnless(SRC.exists() and S4P.exists(), "缺少源 run 或 3in Touchstone")
     def test_matched_sdd21_channel_after_startup(self):
         r = json.loads(SRC.read_text(encoding="utf-8"))

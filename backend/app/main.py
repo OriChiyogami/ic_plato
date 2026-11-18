@@ -32,7 +32,7 @@ from .modules import (
 )
 from .netlist import build_deck
 from .ops import OpError, apply_ops
-from . import actions, channel, postproc, results
+from . import actions, capabilities, channel, postproc, recipes, results
 from .sim import SimManager
 from .store import Store, diff_docs
 from .symbols import symbols_payload
@@ -806,6 +806,10 @@ def result_eye(result_id: str, project_id: str | None = None,
                offset: str | None = None, start: str | None = None,
                stop: str | None = None, exclude_start: str | None = None,
                reference_pattern: str | None = "PRBS7",
+               reference: bool = False, reference_index: int = 0,
+               valid_bits: int = 127, sample_phase_ui: float = 0.0,
+               polarity: int = 1, reference_align: bool = False,
+               threshold: float | None = None,
                phases: int = 64, include_traces: bool = False,
                trace_count: int = 40) -> dict[str, Any]:
     """眼图指标：eye_height / swing / matched_bits / best phase。"""
@@ -823,13 +827,23 @@ def result_eye(result_id: str, project_id: str | None = None,
             start = rp.get("start")
         if stop is None:
             stop = rp.get("stop")
-        m = postproc.eye_metrics(
-            res.get("scale") or [], series.get("values") or [], ui=u,
-            bit_rate=bit_rate, fixed_phase_ui=fixed_phase_ui,
-            offset=_num_param(offset, 0.0) or 0.0,
-            start=_num_param(start, None), stop=_num_param(stop, None),
-            exclude_start=_num_param(exclude_start, None),
-            reference_pattern=reference_pattern, phases=phases)
+        if reference:
+            m = postproc.reference_eye_metrics(
+                res.get("scale") or [], series.get("values") or [], ui=u,
+                bit_rate=bit_rate, reference_index=reference_index,
+                valid_bits=valid_bits, sample_phase_ui=sample_phase_ui,
+                polarity=polarity, threshold=threshold,
+                start=_num_param(start, None), stop=_num_param(stop, None),
+                reference_pattern=reference_pattern,
+                reference_align=reference_align, phases=phases)
+        else:
+            m = postproc.eye_metrics(
+                res.get("scale") or [], series.get("values") or [], ui=u,
+                bit_rate=bit_rate, fixed_phase_ui=fixed_phase_ui,
+                offset=_num_param(offset, 0.0) or 0.0,
+                start=_num_param(start, None), stop=_num_param(stop, None),
+                exclude_start=_num_param(exclude_start, None),
+                reference_pattern=reference_pattern, phases=phases)
     except ValueError as e:
         raise _bad(str(e), 422) from None
     out: dict[str, Any] = {"project_id": proj.id, "result_id": result_id,
@@ -839,7 +853,8 @@ def result_eye(result_id: str, project_id: str | None = None,
         # 只回传折叠后的短轨迹，绝不默认把整条 12 ns 波形塞给调用方。
         traces = postproc.eye(res.get("scale") or [], series.get("values") or [],
                               m["ui"], m["fixed"]["phase_ui"] * m["ui"],
-                              max(1, min(200, trace_count)))
+                              max(1, min(200, trace_count)),
+                              start=m.get("start"), stop=m.get("stop"))
         out["eye"] = {"flags": {"period": m["ui"], "offset": 0.0},
                       "traces": traces["traces"][:trace_count],
                       "levels": traces["levels"]}
@@ -872,12 +887,14 @@ def result_eye_png(result_id: str, project_id: str | None = None,
                    signal: str | None = None, ui: str | None = None,
                    bit_rate: float | None = None,
                    fixed_phase_ui: float = 0.0,
+                   start: str | None = None, stop: str | None = None,
                    include_axes: bool = True):
     proj = _project_scoped(project_id)
     res, series = results.prepare_for_show(proj, sim, result_id, signal)
     u = _num_param(ui, None) or (1.0 / float(bit_rate) if bit_rate else 1e-9)
     eye = postproc.eye(res.get("scale") or [], series.get("values") or [],
-                       u, fixed_phase_ui * u, 120)
+                       u, fixed_phase_ui * u, 120,
+                       start=_num_param(start, None), stop=_num_param(stop, None))
     from .plotpng import eye_png
     target = proj.results_dir / f"{result_id}_eye.png"
     eye_png(eye["traces"], eye["levels"], target,
@@ -1645,6 +1662,55 @@ def ai_entry() -> dict[str, Any]:
 def action_catalog() -> dict[str, Any]:
     """AI 的鼠标/键盘动作目录：ops、HTTP、桌面 UI 命令统一可发现。"""
     return actions.catalog()
+
+
+@app.get("/api/capabilities")
+def capability_matrix() -> dict[str, Any]:
+    return capabilities.matrix()
+
+
+@app.get("/api/recipes")
+def recipe_list(project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
+    return {"project_id": proj.id, "recipes": recipes.list_recipes(proj)}
+
+
+@app.get("/api/recipes/{name}")
+def recipe_get(name: str, project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
+    r = recipes.load_recipe(proj, name)
+    if not r:
+        raise _bad("配方不存在", 404)
+    return {"project_id": proj.id, "recipe": r}
+
+
+@app.put("/api/recipes/{name}")
+def recipe_put(name: str, body: dict[str, Any],
+               project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
+    try:
+        r = recipes.save_recipe(proj, name, body)
+    except ValueError as e:
+        raise _bad(str(e), 422) from None
+    return {"project_id": proj.id, "recipe": r}
+
+
+class RecipeRunBody(BaseModel):
+    project_id: str | None = None
+    overrides: dict[str, Any] = Field(default_factory=dict)
+
+
+@app.post("/api/recipes/{name}/run")
+def recipe_run(name: str, body: RecipeRunBody | None = None) -> dict[str, Any]:
+    body = body or RecipeRunBody()
+    proj = _project_scoped(body.project_id)
+    r = recipes.load_recipe(proj, name)
+    if not r:
+        raise _bad("配方不存在", 404)
+    try:
+        return recipes.run_recipe(proj, sim, r, body.overrides)
+    except ValueError as e:
+        raise _bad(str(e), 422, {"code": "recipe_invalid"}) from None
 
 
 @app.get("/api/ai/help")
