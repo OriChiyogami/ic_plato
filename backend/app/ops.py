@@ -1139,13 +1139,17 @@ def _update_wire(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
                     if attached:
                         break
                 if attached is None:
-                    for ow in doc.wires:
-                        if ow.id == w.id:
-                            continue
-                        if any(abs(p[0] - op_old[0]) < 0.6 and abs(p[1] - op_old[1]) < 0.6
-                               for p in (ow.points[0], ow.points[-1])):
-                            attached = [op_old[0], op_old[1]]
-                            break
+                    # 也保留落在别的导线中间（T 结点）的端点，避免拖线时从 T 点脱开。
+                    if _host_segments_for_point(doc, op_old, w.id):
+                        attached = [op_old[0], op_old[1]]
+                    else:
+                        for ow in doc.wires:
+                            if ow.id == w.id:
+                                continue
+                            if any(abs(p[0] - op_old[0]) < 0.6 and abs(p[1] - op_old[1]) < 0.6
+                                   for p in (ow.points[0], ow.points[-1])):
+                                attached = [op_old[0], op_old[1]]
+                                break
                 if attached is not None:
                     new[i] = attached
         w.points = new
