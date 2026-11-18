@@ -32,7 +32,7 @@ from .modules import (
 )
 from .netlist import build_deck
 from .ops import OpError, apply_ops
-from . import actions, capabilities, channel, postproc, recipes, results
+from . import actions, capabilities, channel, dac, pam, pll, pnoise, postproc, recipes, results
 from .sim import SimManager
 from .store import Store, diff_docs
 from .symbols import symbols_payload
@@ -1662,6 +1662,140 @@ def ai_entry() -> dict[str, Any]:
 def action_catalog() -> dict[str, Any]:
     """AI 的鼠标/键盘动作目录：ops、HTTP、桌面 UI 命令统一可发现。"""
     return actions.catalog()
+
+
+class PamMeasureBody(BaseModel):
+    project_id: str | None = None
+    result_id: str | None = None
+    signal: str | None = None
+    mode: str = "PAM4"
+    baud: float = 56e9
+    levels: list[float] | None = None
+    thresholds: list[float] | None = None
+    reference_symbols: list[int] | None = None
+    sample_phase_ui: float = 0.5
+    start: float | None = None
+    stop: float | None = None
+    valid_symbols: int | None = None
+    t: list[float] | None = None
+    values: list[float] | None = None
+
+
+@app.post("/api/measure/pam")
+def measure_pam(body: PamMeasureBody) -> dict[str, Any]:
+    """PAM3/PAM4 眼高/眼宽/RLM；不依赖具体 PAM 拓扑。"""
+    t, v = body.t, body.values
+    if body.result_id:
+        proj = _project_scoped(body.project_id)
+        res, ser = results.prepare_for_show(proj, sim, body.result_id, body.signal)
+        t, v = res.get("scale") or [], ser.get("values") or []
+    if not t or not v:
+        raise _bad("需要 t/values，或 result_id+signal", 422)
+    try:
+        return pam.pam_metrics(t, v, mode=body.mode, baud=body.baud,
+                               levels=body.levels, thresholds=body.thresholds,
+                               reference_symbols=body.reference_symbols,
+                               sample_phase_ui=body.sample_phase_ui,
+                               start=body.start, stop=body.stop,
+                               valid_symbols=body.valid_symbols)
+    except ValueError as e:
+        raise _bad(str(e), 422, {"code": "pam_measure_invalid"}) from None
+
+
+class DacMeasureBody(BaseModel):
+    codes: list[int]
+    values: list[float]
+    bits: int | None = None
+    ideal_step: float | None = None
+    method: str = "endpoint"
+
+
+@app.post("/api/measure/dac")
+def measure_dac(body: DacMeasureBody) -> dict[str, Any]:
+    try:
+        return dac.dac_static_metrics(body.codes, body.values, bits=body.bits,
+                                      ideal_step=body.ideal_step, method=body.method)
+    except ValueError as e:
+        raise _bad(str(e), 422, {"code": "dac_measure_invalid"}) from None
+
+
+class ImpedanceBody(BaseModel):
+    voltages: list[float]
+    currents: list[float]
+    label: str = ""
+
+
+@app.post("/api/measure/impedance")
+def measure_impedance(body: ImpedanceBody) -> dict[str, Any]:
+    try:
+        return dac.impedance_metrics(body.voltages, body.currents, label=body.label)
+    except ValueError as e:
+        raise _bad(str(e), 422, {"code": "impedance_invalid"}) from None
+
+
+class PlMeasureBody(BaseModel):
+    project_id: str | None = None
+    result_id: str | None = None
+    t: list[float]
+    freq: list[float]
+    reference_freq: float
+    lock_ppm: float = 100.0
+    hold_s: float = 1e-6
+    vctrl: list[float] | None = None
+    vco: list[float] | None = None
+    phase_error: list[float] | None = None
+    vdd: list[float] | None = None
+    idd: list[float] | None = None
+    spur_span_hz: float = 100e6
+
+
+@app.post("/api/measure/pll")
+def measure_pll(body: PlMeasureBody) -> dict[str, Any]:
+    """PLL 锁定/调谐/杂散/谐波；未锁定不返回锁定后指标。"""
+    try:
+        out = pll.transient_metrics(
+            body.t, body.freq, reference_freq=body.reference_freq,
+            lock_ppm=body.lock_ppm, hold_s=body.hold_s, vctrl=body.vctrl,
+            vco=body.vco, phase_error=body.phase_error,
+            vdd=body.vdd, idd=body.idd, spur_span_hz=body.spur_span_hz)
+        return out
+    except ValueError as e:
+        raise _bad(str(e), 422, {"code": "pll_measure_invalid"}) from None
+
+
+class TuningBody(BaseModel):
+    vctrl: list[float]
+    freq: list[float]
+
+
+@app.post("/api/measure/pll/tuning")
+def measure_pll_tuning(body: TuningBody) -> dict[str, Any]:
+    try:
+        return pll.tuning_metrics(body.vctrl, body.freq)
+    except ValueError as e:
+        raise _bad(str(e), 422, {"code": "pll_tuning_invalid"}) from None
+
+
+class PnoiseBody(BaseModel):
+    offset_hz: list[float]
+    dbc_hz: list[float]
+    carrier_hz: float
+    fmin: float
+    fmax: float
+    single_sideband: bool = True
+    power_mw: float | None = None
+
+
+@app.post("/api/measure/pnoise")
+def measure_pnoise(body: PnoiseBody) -> dict[str, Any]:
+    """外部 PSS/Pnoise 曲线积分；不是相噪求解器。"""
+    try:
+        return pnoise.pnoise_metrics(
+            body.offset_hz, body.dbc_hz, carrier_hz=body.carrier_hz,
+            fmin=body.fmin, fmax=body.fmax,
+            single_sideband=body.single_sideband, power_mw=body.power_mw)
+    except ValueError as e:
+        raise _bad(str(e), 422, {"code": "pnoise_invalid"}) from None
 
 
 @app.get("/api/capabilities")

@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from . import postproc, results
+from . import dac, pam, pll, pnoise, postproc, results
 from .store import Project
 
 
@@ -75,6 +75,36 @@ def _num(v: Any, default: float | None = None) -> float | None:
 def _run_check(proj: Project, sim, check: dict[str, Any],
                defaults: dict[str, Any]) -> dict[str, Any]:
     params = {**defaults, **(check.get("params") or {})}
+    kind = str(check.get("kind") or "reference_eye")
+    data = check.get("data") or {}
+    if kind in ("dac_static", "dac"):
+        source = {**params, **data}
+        return {"check": check.get("name") or kind, "kind": kind,
+                "metrics": dac.dac_static_metrics(
+                    source["codes"], source["values"], bits=source.get("bits"),
+                    ideal_step=_num(source.get("ideal_step"), None),
+                    method=str(source.get("method", "endpoint")))}
+    if kind in ("pnoise", "phase_noise"):
+        source = {**params, **data}
+        return {"check": check.get("name") or kind, "kind": kind,
+                "metrics": pnoise.pnoise_metrics(
+                    source["offset_hz"], source["dbc_hz"],
+                    carrier_hz=float(source["carrier_hz"]),
+                    fmin=float(source["fmin"]), fmax=float(source["fmax"]),
+                    single_sideband=bool(source.get("single_sideband", True)),
+                    power_mw=_num(source.get("power_mw"), None))}
+    if kind in ("pll_transient", "pll"):
+        source = {**params, **data}
+        return {"check": check.get("name") or kind, "kind": kind,
+                "metrics": pll.transient_metrics(
+                    source["t"], source["freq"],
+                    reference_freq=float(source["reference_freq"]),
+                    lock_ppm=float(source.get("lock_ppm", 100)),
+                    hold_s=float(source.get("hold_s", 1e-6)),
+                    vctrl=source.get("vctrl"), vco=source.get("vco"),
+                    phase_error=source.get("phase_error"),
+                    vdd=source.get("vdd"), idd=source.get("idd"),
+                    spur_span_hz=float(source.get("spur_span_hz", 100e6)))}
     result_id = str(check.get("result_id") or defaults.get("result_id") or "")
     if not result_id:
         raise ValueError("check.result_id 缺失")
@@ -83,7 +113,6 @@ def _run_check(proj: Project, sim, check: dict[str, Any],
     ui = _num(params.get("ui"), None)
     if ui is None and params.get("bit_rate"):
         ui = 1.0 / float(params["bit_rate"])
-    kind = str(check.get("kind") or "reference_eye")
     if kind in ("reference_eye", "ref_eye"):
         m = postproc.reference_eye_metrics(
             res.get("scale") or [], series.get("values") or [], ui=ui,
@@ -98,6 +127,16 @@ def _run_check(proj: Project, sim, check: dict[str, Any],
             reference_align=bool(params.get("reference_align", False)),
             best_phase=bool(params.get("best_phase", True)),
             phases=int(params.get("phases", 64)))
+    elif kind in ("pam_eye", "pam3", "pam4"):
+        m = pam.pam_metrics(
+            res.get("scale") or [], series.get("values") or [],
+            mode=str(params.get("mode", "PAM4")),
+            baud=_num(params.get("baud"), None),
+            levels=params.get("levels"), thresholds=params.get("thresholds"),
+            reference_symbols=params.get("reference_symbols"),
+            sample_phase_ui=float(params.get("sample_phase_ui", 0.5)),
+            start=_num(params.get("start"), None), stop=_num(params.get("stop"), None),
+            valid_symbols=params.get("valid_symbols"))
     elif kind in ("eye", "geometric_eye", "geometry_eye"):
         m = postproc.eye_metrics(
             res.get("scale") or [], series.get("values") or [], ui=ui,

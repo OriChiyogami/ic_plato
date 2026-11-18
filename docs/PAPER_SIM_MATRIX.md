@@ -10,11 +10,11 @@
 | 自定义向量/.meas/保存脚本 | `/api/ai/simulate/custom` | ngspice-47 | **verified**（已有入口） | 波形/measures 保留 |
 | 3in 匹配 Sdd21 | `/api/channel/sdd21` | Python FFT + Touchstone | **verified** | 单向匹配，无反射回灌；哈希/延迟保留 |
 | 批量分析×工艺角 | `/api/sim/batch` | ngspice + threads | **available_unverified** | 入口/并发/状态已有；需 DUT 矩阵实测 |
-| PAM-3/PAM-4 三模式 | 待扩展 `pam_eye` | Python/外部 | **not_implemented** | 需参考符号、门限、RLM、逐眼统计 |
-| DAC 逐码/INL/DNL/阻抗 | 待扩展 `dac_sweep` | ngspice 外部测试台 | **not_implemented** | 需闭环日志、V/I 定义 |
+| PAM-3/PAM-4 三模式 | `/api/measure/pam` / recipe `pam_eye` | Python postproc | **available_unverified** | 测量引擎已就绪；需 DUT 波形/符号映射 |
+| DAC 逐码/INL/DNL/阻抗 | `/api/measure/dac` / `impedance` | Python postproc | **available_unverified** | DNL/INL/阻抗引擎已就绪；需逐码 V/I/闭环记录 |
 | 单端/混合模 S11/S22 | 待接多端口 AC | 外部 SPICE/EM | **needs_external_engine** | 现有仅 Sdd21 单向 |
-| PLL 锁定/Kvco/杂散 | 待扩展 `pll_transient` | ngspice 长瞬态 | **needs_external_engine** | 未锁定不得报锁定后指标 |
-| PSS/Pnoise 相噪 | `register` 外部结果 + 后续 | Spectre PSS/Pnoise | **needs_external_engine** | 普通 .noise/无噪声 FFT 不能替代 |
+| PLL 锁定/Kvco/杂散 | `/api/measure/pll` / recipe `pll_transient` | ngspice 长瞬态 + Python | **available_unverified** | 锁定/杂散/谐波引擎已就绪；需实际 PLL 和长瞬态 |
+| PSS/Pnoise 相噪 | `/api/measure/pnoise` + 外部结果 | Spectre PSS/Pnoise | **available_unverified** | 外部曲线积分已就绪；求解器仍需外部 |
 | PEX/EM/DRC/LVS/天线 | 待接网表/报告 | 外部工具 | **needs_external_engine** | 缺 PDK/版图/提取数据必须标注 |
 
 ## P0 配方示例

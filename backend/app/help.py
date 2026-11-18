@@ -24,6 +24,7 @@ SECTIONS: list[tuple[str, str]] = [
     ("ui", "让桌面 Qt 主线程打开结果视图并查询 shown/failed"),
     ("actions", "AI 动作目录：鼠标/键盘可做动作到 HTTP / ops / UI 命令的映射"),
     ("paper", "论文仿真：P0 参考眼高/配方、P1/P2 能力矩阵与未实现边界"),
+    ("measure", "PAM3/PAM4、DAC、PLL、Pnoise 测量入口与口径"),
     ("policy", "权限策略与审阅流程"),
     ("errors", "错误码与常见失败原因"),
     ("flow", "推荐调用顺序（含代码片段）"),
@@ -326,6 +327,20 @@ def _text(topic: str, registry: LibraryRegistry, app) -> str:
                   "   timeout_s: 请求顶层可选字段，墙钟执行超时秒数；默认 300，范围 0 < timeout_s <= 3600。",
                   "   超时值记录为 snapshot.execution_timeout_s，不修改电路或瞬态停止时间。"]
         return "\n".join(lines)
+    if topic == "measure":
+        return (
+            "PAM3/PAM4：POST /api/measure/pam\n"
+            "  {mode, baud, levels?, reference_symbols?, sample_phase_ui, t, values}\n"
+            "  逐眼 eye_height=min(高一级)-max(低一级)，另给 swing、eye_width_ui、RLM；\n"
+            "  没有 reference_symbols 时按最近电平判决，有参考时按参考分组。\n"
+            "DAC：POST /api/measure/dac {codes, values, bits, ideal_step?, method:endpoint|fit}\n"
+            "  返回 DNL/INL/单调性/失码；POST /api/measure/impedance {voltages,currents}。\n"
+            "PLL：POST /api/measure/pll {t, freq, reference_freq, lock_ppm, hold_s, vco?}\n"
+            "  未锁定返回 locked=false 且不返回锁定后杂散；Kvco 用 /api/measure/pll/tuning。\n"
+            "Pnoise：POST /api/measure/pnoise {offset_hz, dbc_hz, carrier_hz, fmin, fmax}\n"
+            "  只积分外部 PSS/Pnoise 曲线，FOM 可给 power_mw；不是相噪求解器。\n"
+            "所有入口都只做测量，不决定 PAM/PLL/DAC 拓扑。能力状态见 GET /api/capabilities。"
+        )
     if topic == "paper":
         return (
             "论文仿真 P0 状态：已验证 reference_eye / geometry_eye / matched_sdd21 / recipe_eye / desktop_show。\n"
