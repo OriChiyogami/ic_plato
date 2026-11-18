@@ -263,3 +263,7 @@ python tools/build_exe.py
 AI 端到端结果链路：`/api/results/register` 注册派生结果，`/api/channel/sdd21` 做 Touchstone 匹配信道，
 `/api/results/{id}/eye` 取眼图指标，`/api/ui/show` 让桌面打开同一结果视图；完整契约见 `GET /api/ai/help` 的
 `results`、`postproc`、`channel`、`ui` 主题。
+
+
+AI 可先 `GET /api/actions` 发现全部可调用动作；电路改动走 `/api/circuit/apply`，
+桌面选择/缩放/工具/保存等走 `/api/ui/command`。

@@ -22,6 +22,7 @@ SECTIONS: list[tuple[str, str]] = [
     ("postproc", "后处理：眼图指标 / FFT / 统计"),
     ("channel", "Touchstone .s4p 匹配 Sdd21 信道后处理"),
     ("ui", "让桌面 Qt 主线程打开结果视图并查询 shown/failed"),
+    ("actions", "AI 动作目录：鼠标/键盘可做动作到 HTTP / ops / UI 命令的映射"),
     ("policy", "权限策略与审阅流程"),
     ("errors", "错误码与常见失败原因"),
     ("flow", "推荐调用顺序（含代码片段）"),
@@ -324,6 +325,19 @@ def _text(topic: str, registry: LibraryRegistry, app) -> str:
                   "   timeout_s: 请求顶层可选字段，墙钟执行超时秒数；默认 300，范围 0 < timeout_s <= 3600。",
                   "   超时值记录为 snapshot.execution_timeout_s，不修改电路或瞬态停止时间。"]
         return "\n".join(lines)
+    if topic == "actions":
+        return (
+            "GET /api/actions 返回所有可调用动作的稳定 id、分类、传输方式（ops/http/ui）。\n"
+            "  · circuit.apply  → POST /api/circuit/apply，所有增删改/移动/连线/阵列/模块都走这里；\n"
+            "  · result.*       → 结果注册、眼图、窗口、PNG、桌面显示；\n"
+            "  · sim.*          → 单次/自定义/批量仿真、轮询、取消；\n"
+            "  · selection/view/tool → POST /api/ui/command（需要桌面版）；\n"
+            "  · ui.state       → GET /api/ui/state 查询当前选择、缩放、工具。\n"
+            "AI 应先读 actions，再缺什么补什么；不要假设 Qt 控件名。\n"
+            "鼠标框选=selection.select/all；滚轮缩放=view.zoom；拖拽平移=view.pan；\n"
+            "键盘 S/R/N/B/P=tool.mode；F=view.fit；Del=ops delete_selection。\n"
+            "批量仿真：POST /api/sim/batch {project_id, analyses, corners, settings, parallel}。"
+        )
     if topic == "channel":
         return (
             "Touchstone 匹配后处理只做单向 Sdd21：\n"

@@ -111,3 +111,5 @@
 - 结果注册表（原生/派生/CSV）、稳定 result_id、项目作用域 API。
 - Touchstone 匹配 Sdd21 单向信道后处理；固定/最佳相位眼高、摆幅、PRBS7 匹配位数。
 - `/api/ui/show` 异步请求桌面 Qt 主线程打开结果视图，`/api/ui/views/{id}` 查 shown/failed。
+
+- 新增 AI 动作目录 `/api/actions`、桌面命令总线 `/api/ui/command`、批量仿真 API。

@@ -32,7 +32,7 @@ from .modules import (
 )
 from .netlist import build_deck
 from .ops import OpError, apply_ops
-from . import channel, postproc, results
+from . import actions, channel, postproc, results
 from .sim import SimManager
 from .store import Store, diff_docs
 from .symbols import symbols_payload
@@ -1012,6 +1012,53 @@ def ui_view(view_id: str) -> dict[str, Any]:
     return dict(UI_VIEWS[view_id])
 
 
+class UICommandBody(BaseModel):
+    project_id: str | None = None
+    command: str
+    args: dict[str, Any] = Field(default_factory=dict)
+    wait: bool = True
+
+
+@app.post("/api/ui/command")
+def ui_command(body: UICommandBody) -> dict[str, Any]:
+    """在桌面 Qt 主线程执行选择/视图/工具/撤销等 UI 命令。"""
+    proj = _project_scoped(body.project_id)
+    if UI_HANDLER is None:
+        raise _bad("桌面 UI 未连接", 409, {"code": "desktop_not_attached"})
+    vid = "cmd_" + os.urandom(6).hex()
+    payload = {"command": body.command, "args": body.args,
+               "project_id": proj.id, "view_id": vid}
+    UI_VIEWS[vid] = {"view_id": vid, "status": "queued", "command": body.command,
+                     "args": body.args, "created": time.time()}
+
+    def worker():
+        try:
+            out = UI_HANDLER(payload)
+            UI_VIEWS[vid].update({"status": "shown", "result": out,
+                                  "finished": time.time()})
+        except Exception as e:  # noqa: BLE001
+            UI_VIEWS[vid].update({"status": "failed", "error": f"{type(e).__name__}: {e}",
+                                  "finished": time.time()})
+
+    th = threading.Thread(target=worker, daemon=True)
+    th.start()
+    if body.wait:
+        th.join(timeout=30)
+    out = {"view_id": vid, "status": UI_VIEWS[vid]["status"],
+           "project_id": proj.id, "poll": f"/api/ui/views/{vid}"}
+    if UI_VIEWS[vid].get("result"):
+        out["result"] = UI_VIEWS[vid]["result"]
+    if UI_VIEWS[vid].get("error"):
+        out["error"] = UI_VIEWS[vid]["error"]
+    return out
+
+
+@app.get("/api/ui/state")
+def ui_state(project_id: str | None = None) -> dict[str, Any]:
+    """查询桌面当前选择、工具、缩放；没有桌面时返回 409。"""
+    return ui_command(UICommandBody(project_id=project_id, command="state", wait=True))
+
+
 
 # ---------------------------------------------------------------------------
 # 自定义仿真脚本：AI 写“分析 + 采集向量 + .meas + 绘图指令”，保存后可重复运行
@@ -1127,6 +1174,73 @@ async def sim_script_run(name: str, body: dict[str, Any] | None = None) -> dict[
             "status": "queued", "script": name,
             "plots": script.get("plots") or [], "snapshot": snapshot,
             "dir": str(run_dir)}
+
+
+class BatchBody(BaseModel):
+    project_id: str | None = None
+    analyses: list[str] = Field(default_factory=lambda: ["tran"])
+    corners: list[str] = Field(default_factory=lambda: [""])
+    settings: dict[str, Any] = Field(default_factory=dict)
+    parallel: int = 4
+    base_version: int | None = None
+    timeout_s: float = Field(default=300.0, gt=0, le=3600, allow_inf_nan=False)
+
+
+BATCHES: dict[str, dict[str, Any]] = {}
+
+
+@app.post("/api/sim/batch")
+async def sim_batch(body: BatchBody) -> dict[str, Any]:
+    """批量分析×工艺角；复用 sim.prepare/execute，返回可查询的 batch_id。"""
+    proj = _project_scoped(body.project_id)
+    if body.base_version is not None and body.base_version != proj.version:
+        raise _bad("工程版本不一致", 409, {"code": "version_conflict"})
+    bid = "batch_" + os.urandom(5).hex()
+    items: list[dict[str, Any]] = []
+    for ana in body.analyses:
+        for corner in body.corners:
+            st = proj.doc.sim.model_copy(deep=True)
+            st.analysis = ana  # type: ignore[assignment]
+            st.corner = corner or None
+            for k, v in (body.settings or {}).items():
+                if hasattr(st, k):
+                    setattr(st, k, v)
+            try:
+                rid, _d, _s = sim.prepare(proj, st, author="ai", timeout_s=body.timeout_s)
+            except ValueError as e:
+                items.append({"analysis": ana, "corner": corner, "status": "failed",
+                              "error": str(e)})
+                continue
+            items.append({"analysis": ana, "corner": corner, "run_id": rid,
+                          "status": "queued"})
+    BATCHES[bid] = {"batch_id": bid, "project_id": proj.id, "items": items,
+                    "status": "running", "created": time.time()}
+
+    async def run_all():
+        sem = asyncio.Semaphore(max(1, min(16, int(body.parallel))))
+        async def one(it):
+            if not it.get("run_id"):
+                return
+            async with sem:
+                it["status"] = "running"
+                await sim.execute(it["run_id"], timeout=body.timeout_s)
+                info = sim.info_for(proj, it["run_id"]) or {}
+                it["status"] = info.get("status", "failed")
+                it["error"] = info.get("error", "")
+        await asyncio.gather(*(one(it) for it in items))
+        BATCHES[bid]["status"] = "done"
+
+    asyncio.create_task(run_all())
+    return {"batch_id": bid, "project_id": proj.id, "status": "running", "items": items,
+            "poll": f"/api/sim/batch/{bid}"}
+
+
+@app.get("/api/sim/batch/{batch_id}")
+def sim_batch_status(batch_id: str) -> dict[str, Any]:
+    b = BATCHES.get(batch_id)
+    if not b:
+        raise _bad("batch_id 不存在", 404)
+    return dict(b)
 
 
 class RunBody(BaseModel):
@@ -1486,6 +1600,12 @@ def ai_entry() -> dict[str, Any]:
     from . import help as help_mod
 
     return help_mod.entry("http://127.0.0.1:8017")
+
+
+@app.get("/api/actions")
+def action_catalog() -> dict[str, Any]:
+    """AI 的鼠标/键盘动作目录：ops、HTTP、桌面 UI 命令统一可发现。"""
+    return actions.catalog()
 
 
 @app.get("/api/ai/help")

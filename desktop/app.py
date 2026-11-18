@@ -1229,7 +1229,75 @@ class MainWindow(QMainWindow):
             except Exception as e:  # noqa: BLE001
                 fut.set_exception(e)
 
+    def _perform_api_command(self, payload: dict) -> dict:
+        """Qt 主线程执行 AI 的 UI 命令；所有参数都来自 JSON，不拼 eval。"""
+        pid = str(payload.get("project_id") or "")
+        if pid and (not self.ws.project or self.ws.project.id != pid):
+            self.ws.open_project(pid)
+            self.reload_all()
+        cmd = str(payload.get("command") or "state")
+        args = dict(payload.get("args") or {})
+        c = self.canvas
+        if cmd == "state":
+            pass
+        elif cmd == "fit":
+            c.fit(); c.update()
+        elif cmd == "zoom":
+            factor = float(args.get("factor") or 1.2)
+            c.zoom_at(factor, QPointF(c.width() / 2, c.height() / 2))
+            c.update()
+        elif cmd == "pan":
+            c.ox += float(args.get("dx") or 0) * c.k
+            c.oy += float(args.get("dy") or 0) * c.k
+            c.update()
+        elif cmd == "tool":
+            kind = str(args.get("kind") or "select")
+            if kind not in ("select", "wire", "label", "bundle", "probe"):
+                raise ValueError(f"未知工具 {kind}")
+            self._set_tool_kind(kind)
+        elif cmd == "select":
+            ids = {str(x) for x in (args.get("ids") or [])}
+            c.select_many(ids)
+        elif cmd == "select_all":
+            ids = {d.id for d in self.ws.doc.devices}
+            ids |= {w.id for w in self.ws.doc.wires}
+            ids |= {b.id for b in self.ws.doc.bundles}
+            ids |= {l.id for l in self.ws.doc.labels}
+            c.select_many(ids)
+        elif cmd == "clear_selection":
+            c.set_selection(None)
+        elif cmd == "show_pin_nets":
+            c.show_pin_nets = bool(args.get("show", True)); c.update()
+        elif cmd == "highlight_net":
+            c.set_highlight_net(args.get("net_id") or None)
+        elif cmd == "label_threshold":
+            c.label_threshold = float(args.get("value") or 0.62); c.update()
+        elif cmd == "save":
+            self._save()
+        elif cmd == "undo":
+            self._undo()
+        elif cmd == "redo":
+            self._redo()
+        elif cmd == "delete_selection":
+            self._delete_selection()
+        elif cmd == "rotate_selection":
+            self._rotate_selection()
+        elif cmd == "open_analysis":
+            if not self.result:
+                raise ValueError("当前没有结果，先打开/运行一个结果")
+            dlg = AnalysisDialog(self.result, self)
+            dlg.show(); dlg.raise_()
+        else:
+            raise ValueError(f"未知 UI 命令 {cmd}")
+        return {"ok": True, "command": cmd, "project_id": self.ws.project.id,
+                "zoom": c.k, "tool": c.tool.get("kind"),
+                "selection": sorted(c.multi_selection),
+                "highlight_net": c.highlight_net_id,
+                "show_pin_nets": c.show_pin_nets}
+
     def _perform_api_ui(self, payload: dict) -> dict:
+        if payload.get("command"):
+            return self._perform_api_command(payload)
         pid = str(payload.get("project_id") or "")
         if pid and (not self.ws.project or self.ws.project.id != pid):
             self.ws.open_project(pid)

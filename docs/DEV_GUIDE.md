@@ -264,3 +264,17 @@ python tools/build_exe.py
 2. `GET /api/results/{id}/eye?...` 看指标，确认 `ui`/`start`/`stop`
 3. `POST /api/ui/show` 后 `GET /api/ui/views/{id}`，看 `status=shown` 和 `shown.visible`
 4. 若 409 desktop_not_attached：启动桌面版，或只走 `/eye` 数据接口
+
+
+## 8. AI 动作目录 / UI 命令总线（2026-11-19）
+
+- 目录：`backend/app/actions.py::ACTIONS`，`GET /api/actions`
+- 电路动作统一 `POST /api/circuit/apply`；
+- 选择/缩放/工具/保存/撤销等桌面动作：`POST /api/ui/command`
+  - `selection.select|select_all|clear_selection`
+  - `view.fit|zoom|pan|pin_nets|highlight_net|label_threshold`
+  - `tool.mode`
+  - `save|undo|redo|delete_selection|rotate_selection|open_analysis|state`
+- `GET /api/ui/state` 查询当前 project / zoom / tool / selection / highlight。
+- 批量仿真：`POST /api/sim/batch`，`GET /api/sim/batch/{batch_id}`。
+- 新面板/快捷键必须同时加入 `ACTIONS`，否则 AI 无法发现。
