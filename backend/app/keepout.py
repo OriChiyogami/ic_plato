@@ -143,6 +143,32 @@ def keepout_rect(dev: Device) -> Rect:
     return min(xs), min(ys), max(xs), max(ys)
 
 
+DEVICE_GAP = 10.0  # 器件本体/引脚外沿之间至少留一格
+
+
+def device_envelope(dev: Device) -> Rect:
+    """器件完整外沿（本体图元 + 引脚），用于器件-器件最小间距。"""
+    bb = _body_bbox(dev)
+    pins = _pin_local(dev)
+    pts: list[tuple[float, float]] = []
+    if bb:
+        pts += [(bb[0], bb[1]), (bb[2], bb[1]), (bb[2], bb[3]), (bb[0], bb[3])]
+    pts += pins
+    if not pts:
+        pts = [(-12, -18), (12, -18), (12, 18), (-12, 18)]
+    world = [transform_point(x, y, dev.layout.x, dev.layout.y,
+                             dev.layout.rot, dev.layout.mirror) for x, y in pts]
+    xs = [p[0] for p in world]
+    ys = [p[1] for p in world]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def placement_rect(dev: Device, gap: float = DEVICE_GAP) -> Rect:
+    """器件放置占位：完整外沿再向外扩 gap；与相邻器件不能相交。"""
+    x0, y0, x1, y1 = device_envelope(dev)
+    return x0 - gap, y0 - gap, x1 + gap, y1 + gap
+
+
 def inside_keepout(dev: Device, x: float, y: float, *, pin_tol: float = 3.0) -> bool:
     # 引脚附近留出接线通道
     for px, py in dev.pin_positions().values():
@@ -374,3 +400,4 @@ def route_points(points: list[list[float]], obs: list[tuple[Rect, str]],
         else:
             out.append([p1[0], p1[1]])
     return _simplify(out)
+

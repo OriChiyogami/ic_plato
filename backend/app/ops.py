@@ -38,7 +38,8 @@ from .model import (
     new_id,
     parse_tap_groups,
 )
-from .keepout import _seg_hits, keepout_rect, obstacles, path_clear, route_points
+from .keepout import (DEVICE_GAP, _seg_hits, device_envelope, keepout_rect,
+                      obstacles, path_clear, placement_rect, route_points)
 from .symbols import SYMBOLS, pin_dirs, rotate_vec
 from .units import parse_value
 
@@ -380,6 +381,7 @@ def _add_device(doc: CircuitDoc, op: dict[str, Any], registry: LibraryRegistry,
     )
     dev = Device(id=new_id("dev"), type=dtype, name=name, params=params,
                  model=model, layout=layout)
+    _ensure_device_spacing(doc, dev)
     doc.devices.append(dev)
     out.created[dev.id] = dev.name
     out.summary.append(f"放置 {name} ({dtype})")
@@ -428,6 +430,7 @@ def _add_block(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps, idx: int) -
         block_dependencies=list(mod.get("dependencies") or []),
         block_libs=list(mod.get("libs") or []),
     )
+    _ensure_device_spacing(doc, dev)
     doc.devices.append(dev)
     out.created[dev.id] = dev.name
     out.summary.append(f"放置模块 {mod.get('name')}（{len(pins)} 引脚）")
@@ -964,6 +967,26 @@ def _rect_overlap(a: tuple[float, float, float, float],
             and min(a[3], b[3]) - max(a[1], b[1]) > 1.0)
 
 
+def _ensure_device_spacing(doc: CircuitDoc, dev: Device,
+                           ignore: set[str] | None = None) -> None:
+    """器件完整外沿（含引脚）之间至少留 DEVICE_GAP；避免引脚/腿重叠。"""
+    skip = set(ignore or ())
+    rect = placement_rect(dev)
+    for other in doc.devices:
+        if other.id == dev.id or other.id in skip:
+            continue
+        if _rect_overlap(rect, placement_rect(other)):
+            raise ValueError(
+                f"{dev.name} 与 {other.name} 的引脚/本体间距不足（至少 {DEVICE_GAP:g} px），请拉开")
+
+
+def _rect_overlap_area(a: tuple[float, float, float, float],
+                       b: tuple[float, float, float, float]) -> float:
+    dx = min(a[2], b[2]) - max(a[0], b[0])
+    dy = min(a[3], b[3]) - max(a[1], b[1])
+    return max(0.0, dx) * max(0.0, dy)
+
+
 def _orthogonalize_wire(w: Wire) -> None:
     """把移动后可能产生的斜线补成直角折线。"""
     pts = [list(p) for p in w.points]
@@ -1078,6 +1101,7 @@ def _move_device(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
     if dev.locked:
         raise ValueError(f"{dev.name} 已锁定")
     old_layout = dev.layout.model_copy(deep=True)
+    old_placement = placement_rect(dev)
     before = dev.pin_positions()
     if "x" in op:
         dev.layout.x = _snap(op["x"])
@@ -1093,12 +1117,20 @@ def _move_device(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
     if not op.get("force"):
         ignore_ids = set(op.get("ignore_devices") or [])
         rect = keepout_rect(dev)
+        placement = placement_rect(dev)
         for other in doc.devices:
             if other.id == dev.id or other.id in ignore_ids:
                 continue
-            if _rect_overlap(rect, keepout_rect(other)):
+            other_rect = placement_rect(other)
+            if _rect_overlap(placement, other_rect):
+                # 已重叠的旧电路允许“往外挪”：只要本步重叠面积变小，就不阻止用户分开。
+                if (_rect_overlap(old_placement, other_rect)
+                        and _rect_overlap_area(placement, other_rect)
+                        < _rect_overlap_area(old_placement, other_rect) - 1.0):
+                    continue
                 dev.layout = old_layout
-                raise ValueError(f"{dev.name} 的排斥区会压到 {other.name}")
+                raise ValueError(
+                    f"{dev.name} 与 {other.name} 的引脚/本体间距不足（至少 {DEVICE_GAP:g} px）")
         ignore_wires = set(op.get("ignore_wires") or [])
         ignore_bundles = set(op.get("ignore_bundles") or [])
         for ow in doc.wires:
@@ -1609,6 +1641,20 @@ def _identity(device: Device) -> tuple[Any, ...]:
             tuple(device.block_libs))
 
 
+def _validate_array_pitch(base: Device, rule: ArrayRule) -> None:
+    env = device_envelope(base)
+    dx = env[2] - env[0]
+    dy = env[3] - env[1]
+    if abs(rule.pitch_x) > 1e-9 and abs(rule.pitch_x) < dx + DEVICE_GAP:
+        raise ValueError(
+            f"阵列 X 间距 {abs(rule.pitch_x):g} px 太小；该器件外沿宽 {dx:g} px，"
+            f"至少需要 {dx + DEVICE_GAP:g} px")
+    if abs(rule.pitch_y) > 1e-9 and abs(rule.pitch_y) < dy + DEVICE_GAP:
+        raise ValueError(
+            f"阵列 Y 间距 {abs(rule.pitch_y):g} px 太小；该器件外沿高 {dy:g} px，"
+            f"至少需要 {dy + DEVICE_GAP:g} px")
+
+
 def _validate_rule(rule: ArrayRule) -> None:
     if not 2 <= rule.count <= 256:
         raise ValueError("阵列数量必须在 2…256 之间")
@@ -1650,6 +1696,7 @@ def _create_array(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) -> None:
     if exprs is not None:
         rule.param_exprs = {str(k): str(v) for k, v in exprs.items() if str(v).strip()}
     _validate_rule(rule)
+    _validate_array_pitch(base, rule)
 
     base.array_index = 0
     base.array_offsets = dict(base.array_offsets)
@@ -1762,6 +1809,7 @@ def _update_array(doc: CircuitDoc, op: dict[str, Any]) -> None:
     if base is None:
         base = members[0]
         array.base_device_id = base.id
+    _validate_array_pitch(base, array.rule)
 
     # 统一按每个成员的原始 i 重算“阵列值 + 自身偏移”。
     for dev in members:

@@ -276,3 +276,6 @@ AI 控制台已从右侧检查器独立为底部全局 dock；其中的“完全
 论文测量准备：`/api/recipes` 保存可重跑配方，`/api/measure/pam|dac|pll|pnoise`
 提供 PAM/DAC/PLL/Pnoise 测量引擎；`/api/capabilities` 区分已验证、可用未验证和需外部引擎。
 `reference=true` 的 `/api/results/{id}/eye` 使用参考位眼高，未加时是几何眼图。
+
+桌面新增「文件 → 工程管理器…」和工具栏「工程…」，按分组/搜索管理大量工程；
+器件放置使用完整引脚外沿最小间距，阵列间距也会校验。

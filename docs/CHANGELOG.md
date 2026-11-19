@@ -125,3 +125,11 @@
   `/api/measure/dac/closed_loop`、`/api/measure/pll`、`/api/measure/pll/tuning`、
   `/api/measure/pnoise`。
 - 这些是测量引擎，不生成拓扑、不写死论文数值；未锁定/未实现/缺引擎在矩阵中标明。
+
+### 2026-11-19 工程管理/间距/仿真前置
+
+- 新增工程文件管理器（搜索、分组、打开、删除）。
+- 器件完整外沿（含引脚）最小间距；阵列 X/Y 间距不得小于器件外沿 + 10px。
+- SimSettings 新增 `pre_control`、`num_threads`、`tran_max_step`，前置命令写在分析语句之前。
+- `/api/sim/list` 运行中状态不再误报 failed；无结果文件标记 incomplete。
+- AI circuit/query/hierarchy/apply/package 支持显式 project_id。

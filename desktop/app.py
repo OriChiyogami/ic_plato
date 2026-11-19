@@ -30,6 +30,7 @@ from .panels import GlobalAiPanel, HistoryPanel, NetPanel, PropertiesPanel, SimP
 from .ai_server import AiServer
 from .analysis_ui import AnalysisDialog
 from .module_ui import PackageDialog, SymbolEditor
+from .project_manager import ProjectManagerDialog
 from .review import ReviewDialog
 from .waveform import WaveformPanel
 
@@ -143,6 +144,7 @@ class MainWindow(QMainWindow):
         mb = self.menuBar()
         m_file = mb.addMenu("文件(&F)")
         m_file.addAction("新建工程…", self._new_project)
+        m_file.addAction("工程管理器…", self._open_project_manager)
         m_file.addAction("删除当前工程…", self._delete_project)
         m_file.addAction("保存", self._save).setShortcut("Ctrl+S")
         m_file.addSeparator()
@@ -213,6 +215,11 @@ class MainWindow(QMainWindow):
         tb.addWidget(brand)
         tb.addWidget(QLabel(" 工程 "))
         tb.addWidget(self.proj_combo)
+        self.btn_projects = QToolButton()
+        self.btn_projects.setText("工程…")
+        self.btn_projects.setToolTip("打开工程文件管理器（搜索、分组、删除）")
+        self.btn_projects.clicked.connect(self._open_project_manager)
+        tb.addWidget(self.btn_projects)
 
         self.ver_label = QLabel(" v0 ")
         self.ver_label.setStyleSheet(
@@ -954,6 +961,37 @@ class MainWindow(QMainWindow):
         self.canvas.set_selection(None)
         self.reload_all(initial=True)
         QTimer.singleShot(120, self.canvas.auto_fit)
+
+    def _open_project_manager(self) -> None:
+        dlg = ProjectManagerDialog(
+            self.ws, self._open_project_from_manager,
+            self._new_project, self._delete_project_id, self)
+        dlg.exec()
+
+    def _open_project_from_manager(self, pid: str) -> None:
+        try:
+            self.ws.open_project(pid)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "打开工程失败", str(e))
+            return
+        self._show_current_project()
+
+    def _delete_project_id(self, pid: str) -> None:
+        proj = next((p for p in self.ws.projects() if p.get("id") == pid), None)
+        if not proj:
+            return
+        if QMessageBox.question(
+                self, "删除工程",
+                f"删除工程「{proj.get('name')}」及其 runs/revisions/history？\n此操作不可撤销。") != QMessageBox.Yes:
+            return
+        try:
+            self.ws.delete_project(pid)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.warning(self, "删除失败", str(e))
+            return
+        self.result = None
+        self.wave_sel = set()
+        self.reload_all(initial=True)
 
     def _delete_project(self) -> None:
         proj = self.ws.project

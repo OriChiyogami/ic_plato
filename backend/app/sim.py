@@ -453,10 +453,10 @@ class SimManager:
         if not (run_dir / "snapshot.json").exists():
             return None
         snap = json.loads((run_dir / "snapshot.json").read_text(encoding="utf-8"))
-        status = "done" if (run_dir / "result.json").exists() else "failed"
+        status = "done" if (run_dir / "result.json").exists() else "incomplete"
         return {"run_id": run_id, "status": status, "created": snap.get("created", ""),
-                "error": "" if status == "done" else "运行记录不完整", "warnings": [],
-                "snapshot": snap}
+                "error": "" if status == "done" else "运行记录不完整（结果文件缺失）",
+                "warnings": [], "snapshot": snap}
 
     def info(self, run_id: str) -> dict[str, Any] | None:
         proj = self.store.active
@@ -563,6 +563,9 @@ class SimManager:
                 continue
             snap = json.loads(sf.read_text(encoding="utf-8"))
             rf = d / "result.json"
+            active = self.runs.get(d.name)
+            status = (active["info"].status if active else
+                      ("done" if rf.exists() else "incomplete"))
             out.append({
                 "run_id": d.name,
                 "created": snap.get("created"),
@@ -570,8 +573,10 @@ class SimManager:
                 "corner": snap.get("corner"),
                 "doc_version": snap.get("doc_version"),
                 "electrical_hash": snap.get("electrical_hash"),
-                "status": "done" if rf.exists() else "failed",
+                "status": status,
                 "is_current": snap.get("electrical_hash") == proj.doc.electrical_hash(),
                 "author": snap.get("author"),
+                "elapsed": active["info"].elapsed if active else None,
+                "progress_at": active["info"].started if active and status == "running" else None,
             })
         return out

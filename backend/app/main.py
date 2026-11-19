@@ -379,6 +379,7 @@ def save_project(body: SaveProject) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 class ApplyBody(BaseModel):
+    project_id: str | None = None
     base_version: int
     ops: list[dict[str, Any]]
     author: Literal["human", "ai"] = "human"
@@ -390,7 +391,7 @@ class ApplyBody(BaseModel):
 
 @app.post("/api/circuit/apply")
 def circuit_apply(body: ApplyBody) -> dict[str, Any]:
-    proj = store.require()
+    proj = _project_scoped(body.project_id)
     if body.base_version != proj.version:
         view = build_view(proj.doc)
         raise _bad(
@@ -1415,6 +1416,7 @@ def put_policy(body: PolicyBody) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 class PackageModuleBody(BaseModel):
+    project_id: str | None = None
     name: str
     device_ids: list[str]
     port_net_ids: list[str] = Field(default_factory=list)
@@ -1437,7 +1439,7 @@ def modules_list(include_subckt: bool = False) -> dict[str, Any]:
 @app.post("/api/modules/package")
 def modules_package(body: PackageModuleBody) -> dict[str, Any]:
     """把选中的器件封装成可复用 .subckt 模块（不删除原器件）。"""
-    proj = store.require()
+    proj = _project_scoped(body.project_id)
     if body.base_version is not None and body.base_version != proj.version:
         raise _bad("电路在请求期间被修改，请重新读取后再封装", 409,
                    {"code": "version_conflict", "current_version": proj.version})
@@ -1497,9 +1499,9 @@ def modules_delete(mid: str) -> dict[str, Any]:
 
 
 @app.get("/api/ai/hierarchy")
-def ai_hierarchy() -> dict[str, Any]:
+def ai_hierarchy(project_id: str | None = None) -> dict[str, Any]:
     """先读层次，再读器件：顶层模块实例、端口网络、阵列、线束与扁平器件统计。"""
-    proj = store.require()
+    proj = _project_scoped(project_id)
     view = build_view(proj.doc)
     return {
         "project": {"id": proj.id, "name": proj.name, "version": proj.version},
@@ -1509,9 +1511,9 @@ def ai_hierarchy() -> dict[str, Any]:
 
 
 @app.get("/api/ai/circuit")
-def ai_circuit(include_view: bool = True,
-               include_hierarchy: bool = True) -> dict[str, Any]:
-    proj = store.require()
+def ai_circuit(include_view: bool = True, include_hierarchy: bool = True,
+               project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
     payload: dict[str, Any] = {
         "project": {"id": proj.id, "name": proj.name, "version": proj.version},
         "doc": json.loads(proj.doc.model_dump_json()),
@@ -1529,8 +1531,9 @@ def ai_circuit(include_view: bool = True,
 @app.get("/api/ai/query")
 def ai_query(kind: Literal["device", "net", "devices", "nets", "diagnostics",
                           "pins", "hierarchy"],
-             id: str | None = None, name: str | None = None) -> dict[str, Any]:
-    proj = store.require()
+             id: str | None = None, name: str | None = None,
+             project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
     view = build_view(proj.doc)
     if kind == "hierarchy":
         return {"hierarchy": _hierarchy_payload(proj.doc, view)}

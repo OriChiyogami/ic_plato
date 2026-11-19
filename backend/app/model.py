@@ -310,6 +310,9 @@ class SimSettings(BaseModel):
     tran_step: str = "1p"
     tran_stop: str = "2n"
     tran_start: str = "0"
+    tran_max_step: str | None = None   # tran 的第四个参数 tmax，限制内部最大步长
+    pre_control: list[str] = Field(default_factory=list)  # 分析前命令：set/save/option
+    num_threads: int | None = None     # ngspice set num_threads
     ac_dec: int = 10
     ac_fstart: str = "1"
     ac_fstop: str = "10G"
@@ -336,7 +339,8 @@ class SimSettings(BaseModel):
         if self.analysis == "op":
             lines = ["op"]
         elif self.analysis == "tran":
-            lines = [f"tran {self.tran_step} {self.tran_stop} {self.tran_start}"]
+            tail = f" {self.tran_max_step}" if self.tran_max_step else ""
+            lines = [f"tran {self.tran_step} {self.tran_stop} {self.tran_start}{tail}"]
         elif self.analysis == "ac":
             lines = [f"ac dec {self.ac_dec} {self.ac_fstart} {self.ac_fstop}"]
         elif self.analysis == "dc":

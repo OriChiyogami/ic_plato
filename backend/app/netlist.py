@@ -431,7 +431,13 @@ def build_deck(
                 have.add(extra["expr"])
 
     expr_line = " ".join(v["expr"] for v in vectors)
-    ctrl_lines = list(st.analyses())
+    # 前置设置必须在 tran/ac/... 之前；否则 set num_threads/save/tmax 不生效。
+    pre = []
+    if st.num_threads:
+        pre.append(f"set num_threads={int(st.num_threads)}")
+    pre += [c.strip() for c in st.pre_control if c.strip()]
+    ctrl_lines = pre
+    ctrl_lines += list(st.analyses())
     ctrl_lines += [m.strip() for m in st.measures if m.strip()]
     ctrl_lines += [c.strip() for c in st.extra_control if c.strip()]
     ctrl = "\n".join(ctrl_lines)

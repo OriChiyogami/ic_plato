@@ -315,3 +315,18 @@ python tools/build_exe.py
 - `available_unverified`：PAM、DAC/阻抗、PLL 分析、Pnoise 积分、批量矩阵；都缺实际 DUT 波形。
 - `needs_external_engine`：混合模 S11/S22、Pnoise 求解、PEX/EM/DRC/LVS。
 - 详细矩阵见 `docs/PAPER_SIM_MATRIX.md`。
+
+## 10. 工程文件管理器与器件最小间距（2026-11-19）
+
+- 工程管理器：`desktop/project_manager.py`，菜单「文件 → 工程管理器…」或工具栏「工程…」；
+  按名称首段分组、搜索、双击打开、删除选中；不再要求从长下拉列表里找工程。
+- 器件间距：`keepout.device_envelope` / `placement_rect`，完整符号（含引脚）外沿之间至少
+  `DEVICE_GAP=10px`；新增、移动、模块放置都检查。已有重叠的旧电路允许“只往外挪”逐步拆开。
+- 阵列间距：`ops._validate_array_pitch`，X/Y 间距必须至少为器件对应外沿 + `DEVICE_GAP`；
+  创建和更新阵列都会校验并返回最小值。
+- 仿真前置设置：`SimSettings.pre_control`、`num_threads`、`tran_max_step`；
+  网表顺序为 pre_control → num_threads → 分析语句，快照记录实际设置。
+- 运行状态：`sim.list_runs` 优先使用内存任务状态，不再把 running 误报 failed；
+  无结果文件的磁盘残留标记 `incomplete`，取消保留 `cancelled`。
+- 工程定域：`/api/ai/circuit`、`/api/ai/query`、`/api/ai/hierarchy`、
+  `/api/circuit/apply`、`/api/modules/package` 支持/使用 `project_id`，写操作同时校验 `base_version`。
