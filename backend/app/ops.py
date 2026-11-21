@@ -1942,7 +1942,8 @@ def _add_bundle(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) -> None:
         raise ValueError("线束名必须以字母开头")
     members = _member_list(op, name)
     pts = _clean_points(op.get("points"))
-    bundle = Bundle(id=new_id("bnd"), name=name, members=members, points=pts)
+    bundle = Bundle(id=new_id("bnd"), name=name, members=members, points=pts,
+                    origin=str(op.get("origin") or "user"))
     doc.bundles.append(bundle)
     out.created[bundle.id] = f"{name}（{len(members)} 根）"
     out.summary.append(f"绘制线束 {name}（{len(members)} 根彼此独立的线）")

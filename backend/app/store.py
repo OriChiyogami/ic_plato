@@ -485,8 +485,8 @@ class Store:
 
     # ---- 提交 ----
     def commit(self, new_doc: CircuitDoc, *, author: str, summary: str,
-               ops: list[dict[str, Any]]) -> Project:
-        proj = self.require()
+               ops: list[dict[str, Any]], project: Project | None = None) -> Project:
+        proj = project or self.require()
         new_name = str(new_doc.name or "").strip()
         if new_name and new_name.lower() != proj.name.strip().lower():
             if any(str(p.get("id")) != proj.id
@@ -504,6 +504,9 @@ class Store:
         proj.append_history(Revision(proj.version, proj.modified, author, summary, ops,
                                      new_doc.content_hash()))
         proj.log(author, f"v{proj.version} {summary}")
+        self.projects[proj.id] = proj
+        if self.active is None:
+            self.active = proj
         return proj
 
     def undo(self, author: str = "human") -> Project:

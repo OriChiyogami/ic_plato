@@ -25,6 +25,7 @@ SECTIONS: list[tuple[str, str]] = [
     ("actions", "AI 动作目录：鼠标/键盘可做动作到 HTTP / ops / UI 命令的映射"),
     ("paper", "论文仿真：P0 参考眼高/配方、P1/P2 能力矩阵与未实现边界"),
     ("measure", "PAM3/PAM4、DAC、PLL、Pnoise 测量入口与口径"),
+    ("projects", "工程 Worktree、Check/Save、封装树、重新封装与 BLOCK 来源"),
     ("policy", "权限策略与审阅流程"),
     ("errors", "错误码与常见失败原因"),
     ("flow", "推荐调用顺序（含代码片段）"),
@@ -327,6 +328,26 @@ def _text(topic: str, registry: LibraryRegistry, app) -> str:
                   "   timeout_s: 请求顶层可选字段，墙钟执行超时秒数；默认 300，范围 0 < timeout_s <= 3600。",
                   "   超时值记录为 snapshot.execution_timeout_s，不修改电路或瞬态停止时间。"]
         return "\n".join(lines)
+    if topic == "projects":
+        return (
+            "Worktree（完整独立 CircuitDoc）：\n"
+            "  GET  /api/projects/{pid}/worktrees\n"
+            "  POST /api/projects/{pid}/worktrees {name}\n"
+            "  POST /api/projects/{pid}/worktrees/{wid}/switch\n"
+            "  active Worktree 才是封装源；切换版本会走引脚检查。\n"
+            "Check：POST /api/project/check {project_id}；"
+            "POST /api/project/check-and-save；GET /api/project/status。\n"
+            "  Check = ERC/网表零 error；自动保存仍是草稿，不等于 checked。\n"
+            "封装树：GET /api/ai/projects/tree?project_id=...；"
+            "节点包含实例数、version、checked、子节点。\n"
+            "重新封装：POST /api/modules/repackage\n"
+            "  {project_id,module_id,name,device_ids,port_net_ids,symbol_mode,confirm_pin_change}\n"
+            "  引脚变化未确认返回 409 pin_change_confirmation；确认后同名引脚继承，"
+            "删除/改名引脚保留悬空端点，父工程 checked_version 清零。\n"
+            "双击 BLOCK 进 source_project；符号编辑走 Shift+E/右键。\n"
+            "工程定域：/api/ai/circuit、/api/ai/query、/api/ai/hierarchy、"
+            "/api/circuit/apply、/api/modules/package 都支持 project_id。"
+        )
     if topic == "measure":
         return (
             "PAM3/PAM4：POST /api/measure/pam\n"

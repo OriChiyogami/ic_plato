@@ -126,3 +126,14 @@ POST /api/ai/clipboard/block
 - 工程管理器与近期打开列表；
 - 器件完整外沿 10px 间距、阵列 pitch 校验、端口/net 标签分开布局；
 - 运行状态 running/incomplete 修复；仿真前置 `pre_control/num_threads/tran_max_step`。
+
+### 8.1 2026-11-21 进一步实现
+
+- `POST /api/modules/repackage`：引脚预览；未确认返回 409 `pin_change_confirmation`；
+  确认后同名引脚继承、缺失引脚保留悬空端点，所有引用该模块的父工程 `checked_version` 清零。
+- 桌面封装流程在引脚变化时询问“保留现有外形 / 使用自动外形”。
+- `/api/ai/projects/tree` 与桌面「工程结构树…」已完成基础版本。
+- 工程定域提交已修正：`POST /api/circuit/apply` 使用请求的 `project_id`，
+  不再落到当前活动工程。
+
+尚未完成：Worktree 切换的引脚差异确认弹窗、幻影线束自动清理、拖动幻线具体工程复测。

@@ -818,13 +818,34 @@ class MainWindow(QMainWindow):
             return
         name, ports = dlg.payload()
         try:
+            from app.modules import list_modules
+            from app.repackage import preview as _preview, apply_to_projects
+            old = next((m for m in list_modules()
+                        if m.get("name") == name or m.get("id") == name), None)
             mod = package(self.ws.doc, name, dlg.inner, ports)
             mod["source_project_id"] = self.ws.project.id
             mod["source_worktree_id"] = self.ws.project.active_worktree_id
             mod["source_version"] = self.ws.project.version
             mod["source_hash"] = self.ws.doc.electrical_hash()
             mod["checked_version"] = self.ws.project.checked_version
+            mode = "auto"
+            if old:
+                diff = _preview(old, mod)
+                if not diff["same"]:
+                    ans = QMessageBox.question(
+                        self, "封装引脚发生变化",
+                        f"新增 {diff['added']}，删除 {diff['removed']}，移动 {diff['moved']}。\n"
+                        "是：保留现有器件外形；否：使用自动生成外形。\n"
+                        "父工程同名引脚会继承，缺失引脚悬空并标为未 check。",
+                        QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel,
+                        QMessageBox.Yes)
+                    if ans == QMessageBox.Cancel:
+                        return
+                    mode = "preserve" if ans == QMessageBox.Yes else "auto"
             save_module(mod)
+            if old:
+                from app.main import store
+                apply_to_projects(store, str(old.get("id")), str(old.get("name")), mod, mode)
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "封装失败", str(e))
             return

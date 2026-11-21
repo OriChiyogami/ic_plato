@@ -141,3 +141,10 @@
 - Check and Save API/UI 与 checked 元数据。
 - 工程封装结构树、双击进源工程、节点复制粘贴 BLOCK。
 - 模块记录 source project/worktree/version/hash。
+
+### 2026-11-21 续
+
+- Worktree 完整副本与切换 API/桌面管理器。
+- Check and Save/工程结构树/工程定域 apply。
+- 重新封装预览、引脚变化确认、父工程 checked 清零。
+- Bundle 增加 origin 字段（清理策略待接）。

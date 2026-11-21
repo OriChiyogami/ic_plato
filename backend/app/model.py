@@ -394,6 +394,7 @@ class Bundle(BaseModel):
     members: list[str] = Field(default_factory=list)   # ["Q[0]", "Q[1]", ...]
     points: list[list[float]]
     width: float = 5.0
+    origin: str = "user"   # user / auto / block-port；自动线束可被显式清理
 
     @field_validator("points")
     @classmethod

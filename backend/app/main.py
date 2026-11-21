@@ -32,7 +32,7 @@ from .modules import (
 )
 from .netlist import build_deck
 from .ops import OpError, apply_ops
-from . import actions, capabilities, channel, dac, pam, pll, pnoise, postproc, project_tree, recipes, results
+from . import actions, capabilities, channel, dac, pam, pll, pnoise, postproc, project_tree, recipes, repackage, results
 from .sim import SimManager
 from .store import Store, diff_docs
 from .symbols import symbols_payload
@@ -521,7 +521,8 @@ def circuit_apply(body: ApplyBody) -> dict[str, Any]:
                 "message": "该修改包含需要人工审阅的操作，等待确认后才会生效"}
 
     summary = body.note or diff["summary"] or "修改电路"
-    store.commit(applied.doc, author=body.author, summary=summary, ops=body.ops)
+    store.commit(applied.doc, author=body.author, summary=summary,
+                 ops=body.ops, project=proj)
     try:
         deck = build_deck(applied.doc, registry)
         if deck.text and not deck.errors:
@@ -1569,6 +1570,47 @@ def modules_package(body: PackageModuleBody) -> dict[str, Any]:
             for p, nid in zip(mod["pins"], mod.get("port_net_ids", []))],
         "hint": "用 POST /api/ai/apply 的 op=add_block 放置该 module；block_module 填 module.id。",
     }
+
+
+class RepackageBody(BaseModel):
+    project_id: str | None = None
+    module_id: str | None = None
+    name: str
+    device_ids: list[str]
+    port_net_ids: list[str] = Field(default_factory=list)
+    symbol_mode: str = "auto"          # auto | preserve
+    confirm_pin_change: bool = False
+    overwrite: bool = True
+
+
+@app.post("/api/modules/repackage")
+def modules_repackage(body: RepackageBody) -> dict[str, Any]:
+    proj = _project_scoped(body.project_id)
+    old = load_module(body.module_id) if body.module_id else None
+    if old is None:
+        old = next((m for m in list_modules() if m.get("name") == body.name), None)
+    if old is None:
+        raise _bad("旧模块不存在", 404)
+    try:
+        new = package_module(proj.doc, body.name, body.device_ids, body.port_net_ids)
+        new["source_project_id"] = proj.id
+        new["source_worktree_id"] = proj.active_worktree_id
+        new["source_version"] = proj.version
+        new["source_hash"] = proj.doc.electrical_hash()
+        new["checked_version"] = proj.checked_version
+    except ValueError as e:
+        raise _bad(str(e), 422, {"code": "repackage_failed"}) from None
+    diff = repackage.preview(old, new)
+    if not diff["same"] and not body.confirm_pin_change:
+        raise _bad("封装引脚发生变化，需要确认", 409,
+                   {"code": "pin_change_confirmation", "before": old.get("pins"),
+                    "after": new.get("pins"), "diff": diff})
+    path = save_module(new)
+    result = repackage.apply_to_projects(store, str(old.get("id")), str(old.get("name")),
+                                         new, body.symbol_mode)
+    return {"module": _module_summary(new), "path": str(path), "diff": diff,
+            "sync": result,
+            "hint": "父工程引脚悬空会保留；请检查红色 net 后重新 check and save"}
 
 
 @app.get("/api/modules/{mid}")
