@@ -350,3 +350,8 @@ python tools/build_exe.py
 - `docs/CODE_ANNOTATIONS.md`
 
 原则：先保行为/数据，再拆结构；读路径不要写盘；跨工程写必须 dry-run/备份；桌面/API 共用 ops/store/postproc。
+
+## 12. 产品需求总览
+
+不需要再从对话重敲需求：先读 `docs/PRODUCT_REQUIREMENTS.md`。
+工程级细节在 `docs/HANDOFF_REQUIREMENTS.md`，状态在 `docs/FEATURE_MATRIX.md`。

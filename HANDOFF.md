@@ -2,14 +2,15 @@
 
 这是给下一位旗舰模型/工程师的重构入口。先按顺序读：
 
-1. `docs/HANDOFF_REQUIREMENTS.md` — 从所有对话回收的完整需求与不可破坏约束；
-2. `docs/FEATURE_MATRIX.md` — 当前功能真实状态（含未完成/未实测）；
-3. `docs/CODE_STRUCTURE.md` — 代码地图、数据流、风险热点；
-4. `docs/API_CONTRACT.md` — 当前 API 契约；
-5. `docs/KNOWN_ISSUES.md` — 已知 bug/架构债；
-6. `docs/REFACTOR_PLAN.md` — 建议的重构顺序与回归清单；
-7. `docs/ARCHITECTURE_V2.md` — Worktree/封装/Check 的设计；
-8. `docs/CODE_ANNOTATIONS.md` — 关键函数注释索引。
+1. `docs/PRODUCT_REQUIREMENTS.md` — 产品语言的总需求（先读这个）；
+2. `docs/HANDOFF_REQUIREMENTS.md` — 工程级需求与不可破坏约束；
+3. `docs/FEATURE_MATRIX.md` — 当前功能真实状态（含未完成/未实测）；
+4. `docs/CODE_STRUCTURE.md` — 代码地图、数据流、风险热点；
+5. `docs/API_CONTRACT.md` — 当前 API 契约；
+6. `docs/KNOWN_ISSUES.md` — 已知 bug/架构债；
+7. `docs/REFACTOR_PLAN.md` — 建议的重构顺序与回归清单；
+8. `docs/ARCHITECTURE_V2.md` — Worktree/封装/Check 的设计；
+9. `docs/CODE_ANNOTATIONS.md` — 关键函数注释索引。
 
 ## 最少验证命令
 

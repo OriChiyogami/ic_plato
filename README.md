@@ -285,4 +285,4 @@ AI 控制台已从右侧检查器独立为底部全局 dock；其中的“完全
 API 入口见 `/api/ai/help?topic=projects` 和 `/api/actions`。
 
 
-重构/交接入口：`HANDOFF.md` → `docs/HANDOFF_REQUIREMENTS.md` / `docs/FEATURE_MATRIX.md` / `docs/CODE_STRUCTURE.md`。
+重构/交接入口：`HANDOFF.md` → `docs/PRODUCT_REQUIREMENTS.md` / `docs/HANDOFF_REQUIREMENTS.md` / `docs/FEATURE_MATRIX.md` / `docs/CODE_STRUCTURE.md`。
