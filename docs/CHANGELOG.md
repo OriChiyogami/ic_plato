@@ -148,3 +148,5 @@
 - Check and Save/工程结构树/工程定域 apply。
 - 重新封装预览、引脚变化确认、父工程 checked 清零。
 - Bundle 增加 origin 字段（清理策略待接）。
+
+- 2026-11-21：补齐 worktree create/switch、repackage、bundle orphan cleanup 的 action/help/矩阵路径。

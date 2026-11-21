@@ -77,16 +77,17 @@
 
 ```text
 GET  /api/ai/projects/tree?project_id=...
-GET  /api/ai/projects/{id}/worktrees
-POST /api/ai/projects/{id}/worktrees
-POST /api/ai/projects/{id}/worktrees/{wid}/switch
+GET  /api/ai/projects/tree?project_id=...
+GET  /api/projects/{pid}/worktrees
+POST /api/projects/{pid}/worktrees
+POST /api/projects/{pid}/worktrees/{wid}/switch?force=false
 POST /api/project/check
 POST /api/project/check-and-save
 GET  /api/project/status
-GET  /api/ai/modules/{mid}/hierarchy
-POST /api/ai/modules/{mid}/repackage-preview
-POST /api/ai/modules/{mid}/repackage-apply
-POST /api/ai/clipboard/block
+POST /api/modules/repackage
+GET  /api/circuit/bundles/orphans?project_id=...
+POST /api/circuit/bundles/cleanup
+# BLOCK 节点复制粘贴由桌面工程树 + Canvas clipboard 完成
 ```
 
 ## 7. 分阶段验收
@@ -136,4 +137,5 @@ POST /api/ai/clipboard/block
 - 工程定域提交已修正：`POST /api/circuit/apply` 使用请求的 `project_id`，
   不再落到当前活动工程。
 
-尚未完成：Worktree 切换的引脚差异确认弹窗、幻影线束自动清理、拖动幻线具体工程复测。
+已完成：Worktree 切换引脚差异确认、未连接线束候选/确认清理、repack API 与父工程 checked 清零。
+仍待实测/完善：拖动幻线用具体工程回归、工程树逐节点动画、线束 cleanup UI 不自动删除。

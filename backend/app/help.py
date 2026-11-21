@@ -345,6 +345,9 @@ def _text(topic: str, registry: LibraryRegistry, app) -> str:
             "  引脚变化未确认返回 409 pin_change_confirmation；确认后同名引脚继承，"
             "删除/改名引脚保留悬空端点，父工程 checked_version 清零。\n"
             "双击 BLOCK 进 source_project；符号编辑走 Shift+E/右键。\n"
+            "线束清理：GET /api/circuit/bundles/orphans?project_id=...；"
+            "POST /api/circuit/bundles/cleanup {bundle_ids,base_version}。\n"
+            "Worktree 切换带 force=false：引脚变化会返回确认；确认后 force=true。\n"
             "工程定域：/api/ai/circuit、/api/ai/query、/api/ai/hierarchy、"
             "/api/circuit/apply、/api/modules/package 都支持 project_id。"
         )
