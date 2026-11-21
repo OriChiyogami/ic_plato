@@ -226,6 +226,18 @@ class Workspace:
     def projects(self) -> list[dict[str, Any]]:
         return store.list()
 
+    def worktrees(self) -> list[dict[str, Any]]:
+        return store.list_worktrees(store.require().id)
+
+    def create_worktree(self, name: str) -> dict[str, Any]:
+        wt = store.create_worktree(store.require().id, name)
+        self.invalidate()
+        return wt
+
+    def switch_worktree(self, wid: str) -> None:
+        store.switch_worktree(store.require().id, wid)
+        self.invalidate()
+
     def history(self) -> list[Any]:
         return list(reversed(store.require().history))
 

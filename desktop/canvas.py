@@ -132,6 +132,7 @@ class SchematicCanvas(QWidget):
         self._flash: dict[str, Any] | None = None
         self._obs_cache: tuple[int, list] | None = None
         self._clipboard: dict[str, Any] | None = None
+        self._block_clipboard: dict[str, Any] | None = None
         self._paste_count = 0
         self.bundle_default: dict[str, Any] | None = None
         self._label_template: str | None = None
@@ -2105,7 +2106,20 @@ class SchematicCanvas(QWidget):
         self.message.emit(f"已复制 {n} 个对象（Ctrl+V 粘贴）")
         return True
 
+    def set_block_clipboard(self, mod: dict[str, Any]) -> None:
+        self._block_clipboard = dict(mod)
+        self.message.emit(f"已复制封装 {mod.get('name') or mod.get('id')}；Ctrl+V 粘贴实例")
+
     def paste_clipboard(self) -> None:
+        if self._block_clipboard:
+            mod = self._block_clipboard
+            self._block_clipboard = None
+            c = self.to_world(QPointF(self.width() / 2, self.height() / 2))
+            self.requestApply.emit([{"op": "add_block", "module": mod,
+                                     "layout": {"x": round(c[0] / 10) * 10,
+                                                "y": round(c[1] / 10) * 10}}],
+                                   f"粘贴封装 {mod.get('name')}")
+            return
         if not self._clipboard:
             self.message.emit("剪贴板为空：先选中器件/导线后 Ctrl+C")
             return

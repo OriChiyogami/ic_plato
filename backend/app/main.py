@@ -32,7 +32,7 @@ from .modules import (
 )
 from .netlist import build_deck
 from .ops import OpError, apply_ops
-from . import actions, capabilities, channel, dac, pam, pll, pnoise, postproc, recipes, results
+from . import actions, capabilities, channel, dac, pam, pll, pnoise, postproc, project_tree, recipes, results
 from .sim import SimManager
 from .store import Store, diff_docs
 from .symbols import symbols_payload
@@ -353,6 +353,37 @@ def open_project(pid: str) -> dict[str, Any]:
     except FileNotFoundError:
         raise _bad(f"工程 {pid} 不存在", 404) from None
     return _project_payload()
+
+
+@app.get("/api/projects/{pid}/worktrees")
+def worktrees_list(pid: str) -> dict[str, Any]:
+    try:
+        return {"project_id": pid, "worktrees": store.list_worktrees(pid)}
+    except FileNotFoundError:
+        raise _bad("工程不存在", 404) from None
+
+
+class WorktreeBody(BaseModel):
+    name: str
+
+
+@app.post("/api/projects/{pid}/worktrees")
+def worktree_create(pid: str, body: WorktreeBody) -> dict[str, Any]:
+    try:
+        wt = store.create_worktree(pid, body.name)
+    except (ValueError, FileNotFoundError) as e:
+        raise _bad(str(e), 422) from None
+    return {"project_id": pid, "worktree": wt}
+
+
+@app.post("/api/projects/{pid}/worktrees/{wid}/switch")
+def worktree_switch(pid: str, wid: str) -> dict[str, Any]:
+    try:
+        proj = store.switch_worktree(pid, wid)
+    except (ValueError, FileNotFoundError) as e:
+        raise _bad(str(e), 422) from None
+    return {"project_id": pid, "active_worktree_id": proj.active_worktree_id,
+            "version": proj.version, "dirty": proj.checked_version != proj.version}
 
 
 @app.get("/api/project")
@@ -1512,6 +1543,7 @@ def modules_package(body: PackageModuleBody) -> dict[str, Any]:
     try:
         mod = package_module(proj.doc, body.name, device_ids, port_ids)
         mod["source_project_id"] = proj.id
+        mod["source_worktree_id"] = proj.active_worktree_id
         mod["source_version"] = proj.version
         mod["source_hash"] = proj.doc.electrical_hash()
         mod["checked_version"] = proj.checked_version
@@ -1918,6 +1950,14 @@ def recipe_run(name: str, body: RecipeRunBody | None = None) -> dict[str, Any]:
         return recipes.run_recipe(proj, sim, r, body.overrides)
     except ValueError as e:
         raise _bad(str(e), 422, {"code": "recipe_invalid"}) from None
+
+
+@app.get("/api/ai/projects/tree")
+def ai_projects_tree(project_id: str | None = None) -> dict[str, Any]:
+    try:
+        return project_tree.build_tree(store, project_id)
+    except Exception as e:  # noqa: BLE001
+        raise _bad(f"构建封装树失败：{e}", 422) from None
 
 
 @app.get("/api/ai/help")

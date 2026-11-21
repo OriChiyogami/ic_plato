@@ -17,6 +17,10 @@ ACTIONS: list[dict[str, Any]] = [
      "path": "/api/projects/{pid}/open", "desc": "打开工程（会切换桌面活动工程）"},
     {"id": "project.delete", "category": "project", "method": "DELETE",
      "path": "/api/projects/{pid}", "desc": "删除工程（无 AI 专用保护，调用前确认）"},
+    {"id": "project.tree", "category": "project", "method": "GET",
+     "path": "/api/ai/projects/tree?project_id={project_id}"},
+    {"id": "project.worktrees", "category": "project", "method": "GET",
+     "path": "/api/projects/{pid}/worktrees"},
     {"id": "project.save", "category": "project", "method": "POST", "path": "/api/project/save",
      "desc": "保存当前工程"},
     # ops

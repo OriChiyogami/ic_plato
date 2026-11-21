@@ -133,3 +133,11 @@
 - SimSettings 新增 `pre_control`、`num_threads`、`tran_max_step`，前置命令写在分析语句之前。
 - `/api/sim/list` 运行中状态不再误报 failed；无结果文件标记 incomplete。
 - AI circuit/query/hierarchy/apply/package 支持显式 project_id。
+
+
+### 2026-11-21 Worktree/工程树/Check
+
+- Worktree 完整副本、切换 API 和桌面管理器。
+- Check and Save API/UI 与 checked 元数据。
+- 工程封装结构树、双击进源工程、节点复制粘贴 BLOCK。
+- 模块记录 source project/worktree/version/hash。

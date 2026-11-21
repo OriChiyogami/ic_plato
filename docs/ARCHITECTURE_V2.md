@@ -1,6 +1,6 @@
 # ic_plato v2：工程、Worktree、封装与检查状态设计
 
-> 状态：方案已确认，分阶段实现中。不要把本文件当作已完成能力清单。
+> 状态：方案已确认。Worktree/工程树/检查状态/封装源已开始落库；重新封装引脚同步仍是后续。
 
 ## 1. 三个不同概念
 
@@ -113,3 +113,16 @@ POST /api/ai/clipboard/block
 
 ### E. AI 同步
 - 上述操作全部通过 `/api/...` 有对应 action；每次实际测试后更新 `docs/PAPER_SIM_MATRIX.md`/help。
+
+
+## 8. 当前已实现（2026-11-21）
+
+- Worktree 数据层：`projects/<id>/worktrees/*.json`，完整独立 CircuitDoc；
+- `GET/POST /api/projects/{pid}/worktrees`、`POST .../{wid}/switch`；
+- 桌面「Worktree 管理器…」；
+- Check and Save：`/api/project/check`、`/api/project/check-and-save`、`/api/project/status`；
+- 工程结构树：`/api/ai/projects/tree`、桌面「工程结构树…」；
+- 新封装记录 source_project/worktree/version/hash；双击 BLOCK 进源工程；Shift+E 符号编辑；
+- 工程管理器与近期打开列表；
+- 器件完整外沿 10px 间距、阵列 pitch 校验、端口/net 标签分开布局；
+- 运行状态 running/incomplete 修复；仿真前置 `pre_control/num_threads/tran_max_step`。

@@ -31,6 +31,8 @@ from .ai_server import AiServer
 from .analysis_ui import AnalysisDialog
 from .module_ui import PackageDialog, SymbolEditor
 from .project_manager import ProjectManagerDialog
+from .project_tree_ui import ProjectTreeDialog
+from .worktree_ui import WorktreeDialog
 from .review import ReviewDialog
 from .waveform import WaveformPanel
 
@@ -149,6 +151,8 @@ class MainWindow(QMainWindow):
         m_file = mb.addMenu("文件(&F)")
         m_file.addAction("新建工程…", self._new_project)
         m_file.addAction("工程管理器…", self._open_project_manager)
+        m_file.addAction("Worktree 管理器…", self._open_worktree_manager)
+        m_file.addAction("工程结构树…", self._open_project_tree)
         m_file.addAction("删除当前工程…", self._delete_project)
         m_file.addAction("保存草稿", self._save).setShortcut("Ctrl+S")
         m_file.addAction("检查并保存（Check and Save）", self._check_save).setShortcut("Ctrl+Shift+S")
@@ -815,6 +819,11 @@ class MainWindow(QMainWindow):
         name, ports = dlg.payload()
         try:
             mod = package(self.ws.doc, name, dlg.inner, ports)
+            mod["source_project_id"] = self.ws.project.id
+            mod["source_worktree_id"] = self.ws.project.active_worktree_id
+            mod["source_version"] = self.ws.project.version
+            mod["source_hash"] = self.ws.doc.electrical_hash()
+            mod["checked_version"] = self.ws.project.checked_version
             save_module(mod)
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "封装失败", str(e))
@@ -1037,6 +1046,28 @@ class MainWindow(QMainWindow):
         self.canvas.set_selection(None)
         self.reload_all(initial=True)
         QTimer.singleShot(120, self.canvas.auto_fit)
+
+    def _open_project_tree(self) -> None:
+        dlg = ProjectTreeDialog(self.ws, self._open_project_from_manager,
+                                self._copy_block_node, self)
+        dlg.exec()
+
+    def _copy_block_node(self, pid: str) -> None:
+        from app.modules import list_modules
+        mod = next((m for m in list_modules()
+                    if str(m.get("source_project_id")) == str(pid)), None)
+        if mod:
+            self.canvas.set_block_clipboard(mod)
+            self.statusBar().showMessage(f"已复制封装节点 {mod.get('name')}", 4000)
+        else:
+            self.statusBar().showMessage("该节点没有可放置的封装模块", 4000)
+
+    def _open_worktree_manager(self) -> None:
+        dlg = WorktreeDialog(self.ws, self)
+        if dlg.exec() and dlg.changed:
+            self.result = None
+            self.wave_sel = set()
+            self.reload_all(initial=True)
 
     def _open_project_manager(self) -> None:
         dlg = ProjectManagerDialog(

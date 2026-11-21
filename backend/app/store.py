@@ -67,6 +67,8 @@ class Project:
     checked_hash: str = ""
     checked_at: str = ""
     check_errors: list[str] = field(default_factory=list)
+    active_worktree_id: str = "main"
+    worktrees: dict[str, dict[str, Any]] = field(default_factory=dict)
     policy: dict[str, str] = field(default_factory=lambda: {
         "param": "auto", "topology": "review", "meta": "auto",
     })
@@ -75,6 +77,23 @@ class Project:
     @property
     def circuit_file(self) -> Path:
         return self.path / "circuit.json"
+
+    @property
+    def worktrees_dir(self) -> Path:
+        d = self.path / "worktrees"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def worktree_file(self, wid: str) -> Path:
+        return self.worktrees_dir / f"{_safe_name(wid)}.json"
+
+    def active_worktree(self) -> dict[str, Any]:
+        return self.worktrees.setdefault(self.active_worktree_id, {
+            "id": self.active_worktree_id, "name": self.active_worktree_id,
+            "version": self.version, "checked_version": self.checked_version,
+            "checked_hash": self.checked_hash, "checked_at": self.checked_at,
+            "check_errors": list(self.check_errors),
+        })
 
     @property
     def meta_file(self) -> Path:
@@ -146,6 +165,17 @@ class Project:
         return False
 
     def save_doc(self) -> None:
+        self.active_worktree()
+        wt = self.worktrees[self.active_worktree_id]
+        wt.update({"id": self.active_worktree_id,
+                   "name": wt.get("name") or self.active_worktree_id,
+                   "version": self.version,
+                   "checked_version": self.checked_version,
+                   "checked_hash": self.checked_hash,
+                   "checked_at": self.checked_at,
+                   "check_errors": list(self.check_errors)})
+        _atomic_write(self.worktree_file(self.active_worktree_id),
+                      self.doc.model_dump_json(indent=2))
         _atomic_write(self.circuit_file, self.doc.model_dump_json(indent=2))
         _atomic_write(self.meta_file, json.dumps({
             "id": self.id, "name": self.name, "version": self.version,
@@ -154,6 +184,8 @@ class Project:
             "checked_hash": self.checked_hash,
             "checked_at": self.checked_at,
             "check_errors": self.check_errors,
+            "active_worktree_id": self.active_worktree_id,
+            "worktrees": self.worktrees,
             "policy": self.policy,
         }, indent=2, ensure_ascii=False))
         self.save_sim_setup()
@@ -300,6 +332,40 @@ class Store:
         if self.active is None:
             self.create("untitled")
 
+    @staticmethod
+    def _init_worktrees(proj: Project, meta: dict[str, Any], fallback_doc: CircuitDoc) -> None:
+        data = meta.get("worktrees") or {}
+        if data:
+            proj.worktrees = {str(k): dict(v) for k, v in data.items()}
+            wid = str(meta.get("active_worktree_id") or next(iter(proj.worktrees)))
+            if wid not in proj.worktrees:
+                wid = next(iter(proj.worktrees))
+            proj.active_worktree_id = wid
+            wf = proj.worktree_file(wid)
+            if wf.exists():
+                try:
+                    proj.doc = CircuitDoc.model_validate_json(wf.read_text(encoding="utf-8"))
+                except Exception:  # noqa: BLE001
+                    proj.doc = fallback_doc
+            wt = proj.worktrees[wid]
+            proj.version = int(wt.get("version", meta.get("version", 0)))
+            proj.checked_version = wt.get("checked_version")
+            proj.checked_hash = wt.get("checked_hash", "")
+            proj.checked_at = wt.get("checked_at", "")
+            proj.check_errors = list(wt.get("check_errors") or [])
+            return
+        # 首次迁移：旧工程自动获得一个 main worktree，不复制/丢失原 circuit.json。
+        proj.active_worktree_id = "main"
+        proj.worktrees = {"main": {
+            "id": "main", "name": "main", "version": proj.version,
+            "checked_version": proj.checked_version,
+            "checked_hash": proj.checked_hash,
+            "checked_at": proj.checked_at,
+            "check_errors": list(proj.check_errors),
+            "created": proj.created,
+        }}
+        proj.save_doc()
+
     def project_for(self, pid: str) -> Project:
         """显式按 id 取工程，不切换 active；供 API 的 project_id 参数使用。"""
         if pid in self.projects:
@@ -319,10 +385,11 @@ class Store:
         proj.checked_hash = meta.get("checked_hash", "")
         proj.checked_at = meta.get("checked_at", "")
         proj.check_errors = list(meta.get("check_errors") or [])
+        self._init_worktrees(proj, meta, doc)
         try:
-            _migrate_mos_pins(doc)
+            _migrate_mos_pins(proj.doc)
             from .ops import _orthogonalize_wire
-            for w in doc.wires:
+            for w in proj.doc.wires:
                 if any(abs(a[0] - b[0]) > 0.5 and abs(a[1] - b[1]) > 0.5
                        for a, b in zip(w.points, w.points[1:])):
                     _orthogonalize_wire(w)
@@ -343,6 +410,52 @@ class Store:
     def open(self, pid: str) -> Project:
         proj = self.project_for(pid)
         self.active = proj
+        return proj
+
+    def list_worktrees(self, pid: str) -> list[dict[str, Any]]:
+        proj = self.project_for(pid)
+        out = []
+        for wid, wt in proj.worktrees.items():
+            out.append({**wt, "id": wid, "active": wid == proj.active_worktree_id,
+                        "file": str(proj.worktree_file(wid))})
+        return sorted(out, key=lambda x: (not x.get("active"), str(x.get("name", ""))))
+
+    def create_worktree(self, pid: str, name: str) -> dict[str, Any]:
+        proj = self.project_for(pid)
+        wid = _safe_name(name or "worktree")
+        if wid in proj.worktrees:
+            raise ValueError(f"Worktree {wid} 已存在")
+        proj.save_doc()
+        wt = {"id": wid, "name": name or wid, "version": proj.version,
+              "checked_version": proj.checked_version,
+              "checked_hash": proj.checked_hash, "checked_at": proj.checked_at,
+              "check_errors": list(proj.check_errors), "created": _now()}
+        proj.worktrees[wid] = wt
+        proj.worktree_file(wid).write_text(proj.doc.model_dump_json(indent=2),
+                                           encoding="utf-8")
+        proj.save_doc()
+        return wt
+
+    def switch_worktree(self, pid: str, wid: str) -> Project:
+        proj = self.project_for(pid)
+        wid = _safe_name(wid)
+        if wid not in proj.worktrees:
+            raise ValueError(f"Worktree {wid} 不存在")
+        if wid == proj.active_worktree_id:
+            return proj
+        proj.save_doc()
+        target = proj.worktree_file(wid)
+        if not target.exists():
+            raise ValueError(f"Worktree 文件缺失：{target}")
+        proj.doc = CircuitDoc.model_validate_json(target.read_text(encoding="utf-8"))
+        proj.active_worktree_id = wid
+        wt = proj.worktrees[wid]
+        proj.version = int(wt.get("version", proj.version))
+        proj.checked_version = wt.get("checked_version")
+        proj.checked_hash = wt.get("checked_hash", "")
+        proj.checked_at = wt.get("checked_at", "")
+        proj.check_errors = list(wt.get("check_errors") or [])
+        proj.save_doc()
         return proj
 
     def list(self) -> list[dict[str, Any]]:
