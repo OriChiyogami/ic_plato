@@ -1,7 +1,12 @@
-"""原理图画布（Qt 立即模式绘制）。
+"""原理图画布（Qt 立即模式绘制 + 交互）。
 
-符号图形来自后端 symbols.py 的同一份定义，引脚坐标也由后端计算，
-因此界面画出来的引脚与网表使用的引脚不会错位。
+坐标约定：
+- `self.ox/oy/k` 是 view transform；
+- painter 在 `_draw_*` 中被 translate/scale 后，绘制必须使用**世界坐标**；
+- 屏幕坐标函数 `to_screen` 只能用于未 transform 的 overlay 绘制；
+- 拖拽预览只是视觉，真正落盘由 `_finish_drag` 生成 ops。
+
+已知重构点：renderer / hit-test / interaction / clipboard 应拆分。
 """
 from __future__ import annotations
 

@@ -283,3 +283,6 @@ AI 控制台已从右侧检查器独立为底部全局 dock；其中的“完全
 
 工程管理新增 Worktree、Check and Save、封装结构树、重新封装引脚确认和未连接线束清理；
 API 入口见 `/api/ai/help?topic=projects` 和 `/api/actions`。
+
+
+重构/交接入口：`HANDOFF.md` → `docs/HANDOFF_REQUIREMENTS.md` / `docs/FEATURE_MATRIX.md` / `docs/CODE_STRUCTURE.md`。

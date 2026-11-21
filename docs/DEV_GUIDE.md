@@ -330,3 +330,23 @@ python tools/build_exe.py
   无结果文件的磁盘残留标记 `incomplete`，取消保留 `cancelled`。
 - 工程定域：`/api/ai/circuit`、`/api/ai/query`、`/api/ai/hierarchy`、
   `/api/circuit/apply`、`/api/modules/package` 支持/使用 `project_id`，写操作同时校验 `base_version`。
+
+## 11. 重构交接文档（2026-11-21）
+
+当前代码规模已到需要拆分：
+- `backend/app/main.py` 2270 行；
+- `desktop/canvas.py` 2232 行；
+- `backend/app/ops.py` 2090 行；
+- `desktop/app.py` 1704 行。
+
+交接入口：
+- `HANDOFF.md`
+- `docs/HANDOFF_REQUIREMENTS.md`
+- `docs/FEATURE_MATRIX.md`
+- `docs/CODE_STRUCTURE.md`
+- `docs/API_CONTRACT.md`
+- `docs/KNOWN_ISSUES.md`
+- `docs/REFACTOR_PLAN.md`
+- `docs/CODE_ANNOTATIONS.md`
+
+原则：先保行为/数据，再拆结构；读路径不要写盘；跨工程写必须 dry-run/备份；桌面/API 共用 ops/store/postproc。

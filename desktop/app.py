@@ -1,6 +1,13 @@
 """ic_plato 桌面版主窗口。
 
 单进程：Qt 界面 + 内嵌 HTTP 服务（供 AI 调用），共享同一个 Store。
+
+主要职责（建议重构时拆 controller）：
+- 菜单/工具栏/工程切换；
+- canvas 与 ops 的连接（apply_ops）；
+- 仿真轮询、结果窗口；
+- API -> Qt 主线程 UI 队列；
+- 全局 AI 控制台、工程树/Worktree 对话框。
 """
 from __future__ import annotations
 

@@ -1,4 +1,11 @@
-"""工程持久化、版本、历史（撤销/重做）与差异。
+"""工程持久化、版本、历史（撤销/重做）、Worktree 与 checked 状态。
+
+重要：
+- `circuit.json` 是当前 active Worktree 的镜像；
+- 真正的 Worktree 完整副本在 `worktrees/<id>.json`；
+- `project.json` 保存 worktrees 元数据和 active_worktree_id；
+- `Project` 的 version/checked_* 代表 active Worktree；
+- `Store.commit(..., project=...)` 才能做 project 作用域写，不能默认 active。
 
 一个工程 = 一个目录：
   project.json      元信息（名称、创建时间、当前版本）
@@ -332,6 +339,12 @@ class Store:
         if self.active is None:
             self.create("untitled")
 
+    # ------------------------------------------------------------------
+    # Worktree 迁移与切换
+    # - 旧工程没有 worktrees 元数据时，自动建 main；
+    # - 读 project_for 时只加载 active 的完整副本；
+    # - 这里的写盘是迁移例外，重构时应改成独立 migrate 命令，读操作不写。
+    # ------------------------------------------------------------------
     @staticmethod
     def _init_worktrees(proj: Project, meta: dict[str, Any], fallback_doc: CircuitDoc) -> None:
         data = meta.get("worktrees") or {}
@@ -412,6 +425,7 @@ class Store:
         self.active = proj
         return proj
 
+    # Worktree 对外 API 的数据源；active 只标一个，版本/checked 随 active 改变。
     def list_worktrees(self, pid: str) -> list[dict[str, Any]]:
         proj = self.project_for(pid)
         out = []
@@ -436,6 +450,8 @@ class Store:
         proj.save_doc()
         return wt
 
+    # 引脚差异是“切换版本就像一次器件更新”的检查点。
+    # 注意：当前只能比较已经带 source_worktree_id 的封装模块。
     def worktree_pin_diff(self, pid: str, wid: str) -> dict[str, Any] | None:
         """如果项目已封装成模块，比较 active/target worktree 对应模块的引脚集。"""
         from .modules import list_modules

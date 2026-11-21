@@ -1,6 +1,17 @@
 """FastAPI 服务：人类界面与 AI 接口共用同一套数据层与操作层。
 
-启动：uvicorn app.main:app --port 8017（见 README）
+启动：uvicorn app.main:app --port 8017（见 README）。
+
+重构导航（当前仍是单文件，建议按段落拆 routers）：
+  1. 基础/项目        health, projects, project, worktrees, check
+  2. 电路             circuit/apply, bundles, history, reviews
+  3. 仿真             sim/run, sim/list, sim/{id}, batch
+  4. 结果              results, eye/window/png, channel/sdd21
+  5. UI 桥             ui/show, ui/views, ui/command, ui/state
+  6. 封装/模块         modules/package, modules/repackage, project tree
+  7. AI              ai/circuit, ai/apply, ai/help, actions, trust
+  8. 论文测量         measure/pam|dac|pll|pnoise, recipes, capabilities
+约定：所有写操作显式 project_id + base_version；桌面和 API 必须共用 ops/store。
 """
 from __future__ import annotations
 

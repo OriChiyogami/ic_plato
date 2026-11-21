@@ -27,7 +27,11 @@ def preview(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
 
 
 def update_block(dev: Device, new_mod: dict[str, Any], symbol_mode: str = "auto") -> bool:
-    """更新一个实例；返回是否发生引脚集合变化。"""
+    """更新一个实例；返回是否发生引脚集合变化。
+
+    symbol_mode=preserve 只在引脚集合完全相同时保留旧坐标/形状；
+    引脚变化时使用新模块的默认符号，避免旧引线缺失。
+    """
     old_pins = _pin_map({"pins": dev.block_pins})
     new_pins = _pin_map(new_mod)
     pin_changed = set(old_pins) != set(new_pins)
@@ -56,7 +60,11 @@ def update_block(dev: Device, new_mod: dict[str, Any], symbol_mode: str = "auto"
 
 def apply_to_projects(store, old_id: str, old_name: str,
                       new_mod: dict[str, Any], symbol_mode: str = "auto") -> dict[str, Any]:
-    """扫描所有工程，更新同一 module 的 BLOCK；父工程标记未 check。"""
+    """扫描所有工程，更新同一 module 的 BLOCK；父工程标记未 check。
+
+    注意：这是跨工程写操作，没有事务回滚；重构时应先 dry-run + 备份。
+    删除/改名引脚不会自动删除旧导线端点，父工程会保留悬空供人工处理。
+    """
     affected: list[dict[str, Any]] = []
     for meta in store.list():
         pid = str(meta.get("id"))

@@ -22,6 +22,8 @@ def build_tree(store, root_pid: str | None = None) -> dict[str, Any]:
         except Exception:  # noqa: BLE001
             return None
 
+    # 递归构建节点；stack 防循环封装。
+    # 旧模块没有 source_project_id 时，只做名称弱匹配；匹配不到会标记 orphan。
     def node(pid: str, inst_name: str = "", count: int = 1,
              stack: tuple[str, ...] = ()) -> dict[str, Any] | None:
         meta = projects.get(pid)

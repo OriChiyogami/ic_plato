@@ -973,6 +973,12 @@ def _rect_overlap(a: tuple[float, float, float, float],
             and min(a[3], b[3]) - max(a[1], b[1]) > 1.0)
 
 
+# ---------------------------------------------------------------------------
+# 几何/放置约束
+# - placement_rect 包含完整符号（含引脚/腿），用于器件-器件最小间距；
+# - keepout_rect 只用于走线避障；
+# - 两者不要混用，否则器件会互相压住或线无法接引脚。
+# ---------------------------------------------------------------------------
 def _ensure_device_spacing(doc: CircuitDoc, dev: Device,
                            ignore: set[str] | None = None) -> None:
     """器件完整外沿（含引脚）之间至少留 DEVICE_GAP；避免引脚/腿重叠。"""
@@ -1647,6 +1653,7 @@ def _identity(device: Device) -> tuple[Any, ...]:
             tuple(device.block_libs))
 
 
+# 阵列也必须遵守完整外沿 + DEVICE_GAP，不能只校验中心距。
 def _validate_array_pitch(base: Device, rule: ArrayRule) -> None:
     env = device_envelope(base)
     dx = env[2] - env[0]
