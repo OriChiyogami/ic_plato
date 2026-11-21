@@ -429,6 +429,9 @@ def _add_block(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps, idx: int) -
         block_subckt=mod.get("subckt"),
         block_dependencies=list(mod.get("dependencies") or []),
         block_libs=list(mod.get("libs") or []),
+        block_source_project_id=mod.get("source_project_id"),
+        block_source_version=mod.get("source_version"),
+        block_source_hash=mod.get("source_hash"),
     )
     _ensure_device_spacing(doc, dev)
     doc.devices.append(dev)
@@ -491,6 +494,9 @@ def _relink_block(doc: CircuitDoc, op: dict[str, Any]) -> None:
     dev.block_subckt = mod.get("subckt")
     dev.block_dependencies = list(mod.get("dependencies") or [])
     dev.block_libs = list(mod.get("libs") or [])
+    dev.block_source_project_id = mod.get("source_project_id")
+    dev.block_source_version = mod.get("source_version")
+    dev.block_source_hash = mod.get("source_hash")
     new = {p["name"]: transform_point(float(p.get("x", 0)), float(p.get("y", 0)),
                                       lay.x, lay.y, lay.rot, lay.mirror)
            for p in dev.block_pins}

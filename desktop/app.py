@@ -18,7 +18,7 @@ from PySide6.QtCore import QPointF, Qt, QTimer
 from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPalette, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QFrame, QGridLayout, QHBoxLayout,
-    QLabel, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
+    QLabel, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QPushButton,
     QSizePolicy, QStatusBar, QTabWidget, QToolBar, QToolButton, QVBoxLayout,
     QWidget,
 )
@@ -65,6 +65,10 @@ class MainWindow(QMainWindow):
         self.ai_server = AiServer()
         from PySide6.QtCore import QSettings
         self.settings = QSettings("ic_plato", "desktop")
+        try:
+            self._recent_ids = json.loads(self.settings.value("recent_projects", "[]") or "[]")
+        except Exception:  # noqa: BLE001
+            self._recent_ids = []
 
         self.setWindowTitle(APP_TITLE)
         self.resize(1520, 940)
@@ -146,7 +150,8 @@ class MainWindow(QMainWindow):
         m_file.addAction("新建工程…", self._new_project)
         m_file.addAction("工程管理器…", self._open_project_manager)
         m_file.addAction("删除当前工程…", self._delete_project)
-        m_file.addAction("保存", self._save).setShortcut("Ctrl+S")
+        m_file.addAction("保存草稿", self._save).setShortcut("Ctrl+S")
+        m_file.addAction("检查并保存（Check and Save）", self._check_save).setShortcut("Ctrl+Shift+S")
         m_file.addSeparator()
         m_file.addAction("退出", self.close).setShortcut("Ctrl+Q")
 
@@ -166,6 +171,8 @@ class MainWindow(QMainWindow):
         m_edit.addAction("探针工具 (P)", lambda: self._set_tool_kind("probe"))
         m_edit.addSeparator()
         m_edit.addAction("封装为模块…", self._package_module)
+        a = m_edit.addAction("修改当前器件符号…", self._edit_symbol_current)
+        a.setShortcut("Shift+E")
         m_edit.addAction("以选中器件批量生成阵列…", self._create_array)
 
         m_view = mb.addMenu("显示(&V)")
@@ -220,20 +227,35 @@ class MainWindow(QMainWindow):
         self.btn_projects.setToolTip("打开工程文件管理器（搜索、分组、删除）")
         self.btn_projects.clicked.connect(self._open_project_manager)
         tb.addWidget(self.btn_projects)
+        self.btn_recent = QToolButton()
+        self.btn_recent.setText("近期 ▾")
+        self.btn_recent.setToolTip("只显示最近打开的几个工程")
+        self.btn_recent.setPopupMode(QToolButton.InstantPopup)
+        self.btn_recent.setMenu(QMenu(self.btn_recent))
+        self.btn_recent.menu().aboutToShow.connect(self._fill_recent_menu)
+        tb.addWidget(self.btn_recent)
 
         self.ver_label = QLabel(" v0 ")
         self.ver_label.setStyleSheet(
             "color:#3730a3;background:#eef2ff;border-radius:9px;padding:2px 8px;"
             "font-family:Consolas;font-size:11px;")
         tb.addWidget(self.ver_label)
+        self.check_label = QLabel("")
+        self.check_label.setToolTip("绿色=已 check and save；红色=草稿未检查")
+        self.check_label.setStyleSheet("font-size:12px;padding:0 4px;")
+        tb.addWidget(self.check_label)
 
         tb.addSeparator()
         self.act_undo = QAction("↶ 撤销", self)
         self.act_redo = QAction("↷ 重做", self)
-        self.act_save = QAction("保存", self)
+        self.act_save = QAction("保存草稿", self)
+        self.act_check = QAction("检查并保存", self)
+        self.act_check.setToolTip("ERC/网表零错误后标记 checked；草稿自动保存不变")
+        self.act_check.triggered.connect(self._check_save)
         tb.addAction(self.act_undo)
         tb.addAction(self.act_redo)
         tb.addAction(self.act_save)
+        tb.addAction(self.act_check)
 
         tb.addSeparator()
         self.act_op = QAction("OP 标注", self)
@@ -429,6 +451,12 @@ class MainWindow(QMainWindow):
             except Exception:  # noqa: BLE001
                 pass
         self.ver_label.setText(f" v{proj.version} ")
+        if proj.checked_version == proj.version:
+            self.check_label.setText("✓")
+            self.check_label.setStyleSheet("color:#047857;font-size:12px;padding:0 4px;")
+        else:
+            self.check_label.setText("!")
+            self.check_label.setStyleSheet("color:#b91c1c;font-size:12px;padding:0 4px;")
         self._fill_projects()
         if initial:
             self._fill_libraries()
@@ -661,7 +689,18 @@ class MainWindow(QMainWindow):
 
     def _save(self) -> None:
         self.ws.save()
-        self.statusBar().showMessage("已保存到工程目录", 3000)
+        self.statusBar().showMessage("已保存草稿到工程目录", 3000)
+
+    def _check_save(self) -> None:
+        from app.main import _run_check
+        out = _run_check(self.ws.project, True)
+        if out["ok"]:
+            self.statusBar().showMessage(
+                f"Check and Save 通过：v{out['version']} 已标记 checked", 5000)
+        else:
+            self.statusBar().showMessage(
+                f"Check 未通过：{len(out['errors'])} 个错误，仍是草稿", 6000)
+        self.reload_all()
 
     def _import_subckt(self) -> None:
         from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QVBoxLayout, QLabel
@@ -829,9 +868,45 @@ class MainWindow(QMainWindow):
                        f"重新链接模块 {mod.get('name')}")
 
     def _edit_block(self, dev_id: str) -> None:
+        """双击 BLOCK：优先进入封装源工程；没有源信息才退回符号编辑。"""
         dev = next((d for d in self.ws.doc.devices if d.id == dev_id), None)
         if not dev or dev.type != "BLOCK":
             return
+        from app.modules import load_module
+        mod = load_module(dev.block_module or "") if dev.block_module else None
+        source = dev.block_source_project_id or (mod or {}).get("source_project_id")
+        if not source:
+            # 旧模块迁移：按模块名/工程名匹配一次，不修改历史电路。
+            want = str((mod or {}).get("name") or dev.block_name or "").strip().lower()
+            if want:
+                for p in self.ws.projects():
+                    if str(p.get("name", "")).strip().lower() == want:
+                        source = str(p.get("id"))
+                        break
+        if source:
+            try:
+                self.ws.open_project(str(source))
+                self._show_current_project()
+                self.statusBar().showMessage(f"已进入封装工程 {source}", 5000)
+                return
+            except Exception as e:  # noqa: BLE001
+                QMessageBox.warning(self, "进入封装工程失败", str(e))
+        self._edit_symbol(dev)
+
+    def _edit_symbol_current(self) -> None:
+        dev = next((d for d in self.ws.doc.devices
+                    if self.canvas.selection and d.id == self.canvas.selection.get("id")
+                    and d.type == "BLOCK"), None)
+        if not dev:
+            ids = self.canvas.selected_by_kind("device")
+            dev = next((self.ws.doc.device(x) for x in ids
+                        if self.ws.doc.device(x) and self.ws.doc.device(x).type == "BLOCK"), None)
+        if dev:
+            self._edit_symbol(dev)
+        else:
+            QMessageBox.information(self, "修改器件符号", "先选中一个封装器件（BLOCK）。")
+
+    def _edit_symbol(self, dev) -> None:
         dlg = SymbolEditor(dev.block_name or dev.name, dev.block_shapes, dev.block_pins, self)
         tip = QLabel("提示：移动引脚后导线会自动跟随；按「引脚」按钮可新增引脚。")
         tip.setStyleSheet("color:#6b7280;font-size:11px;")
@@ -947,6 +1022,7 @@ class MainWindow(QMainWindow):
         if not pid or pid == self.ws.project.id:
             return
         self.ws.open_project(pid)
+        self._remember_recent(pid)
         self._show_current_project()
 
     def _show_current_project(self) -> None:
@@ -968,9 +1044,33 @@ class MainWindow(QMainWindow):
             self._new_project, self._delete_project_id, self)
         dlg.exec()
 
+    def _fill_recent_menu(self) -> None:
+        menu = self.btn_recent.menu()
+        menu.clear()
+        projects = {str(p.get("id")): p for p in self.ws.projects()}
+        shown = 0
+        for pid in self._recent_ids:
+            p = projects.get(str(pid))
+            if not p:
+                continue
+            act = menu.addAction(str(p.get("name") or pid))
+            act.triggered.connect(lambda _=False, x=str(pid): self._open_project_from_manager(x))
+            shown += 1
+            if shown >= 8:
+                break
+        if not shown:
+            a = menu.addAction("（暂无最近工程）")
+            a.setEnabled(False)
+
+    def _remember_recent(self, pid: str) -> None:
+        self._recent_ids = [str(pid)] + [x for x in self._recent_ids if str(x) != str(pid)]
+        self._recent_ids = self._recent_ids[:8]
+        self.settings.setValue("recent_projects", json.dumps(self._recent_ids))
+
     def _open_project_from_manager(self, pid: str) -> None:
         try:
             self.ws.open_project(pid)
+            self._remember_recent(pid)
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "打开工程失败", str(e))
             return

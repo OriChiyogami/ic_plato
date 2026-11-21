@@ -364,6 +364,60 @@ class SaveProject(BaseModel):
     name: str | None = None
 
 
+class CheckSaveBody(BaseModel):
+    project_id: str | None = None
+    save: bool = False
+
+
+def _run_check(proj, save: bool) -> dict[str, Any]:
+    errors = _deck_errors(proj.doc)
+    view = build_view(proj.doc)
+    errors += [d.message for d in view.diagnostics if d.level == "error"]
+    errors = list(dict.fromkeys(errors))
+    ok = not errors
+    if save and ok:
+        proj.checked_version = proj.version
+        proj.checked_hash = proj.doc.electrical_hash()
+        proj.checked_at = __import__("datetime").datetime.now().astimezone().isoformat(
+            timespec="seconds")
+        proj.check_errors = []
+        proj.save_doc()
+    elif save and errors:
+        proj.check_errors = errors
+        proj.save_doc()
+    return {"project_id": proj.id, "ok": ok, "save": bool(save),
+            "version": proj.version, "checked_version": proj.checked_version,
+            "checked_hash": proj.checked_hash, "checked_at": proj.checked_at,
+            "dirty": proj.checked_version != proj.version,
+            "errors": errors, "warnings": [d.message for d in view.diagnostics
+                                            if d.level == "warning"]}
+
+
+@app.post("/api/project/check")
+def project_check(body: CheckSaveBody | None = None) -> dict[str, Any]:
+    body = body or CheckSaveBody()
+    proj = _project_scoped(body.project_id)
+    return _run_check(proj, body.save)
+
+
+@app.post("/api/project/check-and-save")
+def project_check_save(body: CheckSaveBody | None = None) -> dict[str, Any]:
+    body = body or CheckSaveBody()
+    body.save = True
+    proj = _project_scoped(body.project_id)
+    return _run_check(proj, True)
+
+
+@app.get("/api/project/status")
+def project_status(project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
+    return {"project_id": proj.id, "version": proj.version,
+            "checked_version": proj.checked_version,
+            "checked_hash": proj.checked_hash, "checked_at": proj.checked_at,
+            "dirty": proj.checked_version != proj.version,
+            "check_errors": proj.check_errors}
+
+
 @app.post("/api/project/save")
 def save_project(body: SaveProject) -> dict[str, Any]:
     proj = store.require()
@@ -1457,6 +1511,10 @@ def modules_package(body: PackageModuleBody) -> dict[str, Any]:
             port_ids.append(net.id)
     try:
         mod = package_module(proj.doc, body.name, device_ids, port_ids)
+        mod["source_project_id"] = proj.id
+        mod["source_version"] = proj.version
+        mod["source_hash"] = proj.doc.electrical_hash()
+        mod["checked_version"] = proj.checked_version
     except ValueError as e:
         raise _bad(str(e), 422, {"code": "package_failed"}) from None
     existing = load_module(mod["id"])

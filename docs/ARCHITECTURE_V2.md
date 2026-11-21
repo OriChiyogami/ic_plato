@@ -1,0 +1,115 @@
+# ic_plato v2：工程、Worktree、封装与检查状态设计
+
+> 状态：方案已确认，分阶段实现中。不要把本文件当作已完成能力清单。
+
+## 1. 三个不同概念
+
+| 概念 | 作用 | 不是 |
+|---|---|---|
+| 工程 Project | 一份可打开的设计文件 | 不是 Worktree |
+| Worktree | 同一工程内完整独立电路副本，用于并行尝试 | 不是父子封装关系 |
+| 封装层次树 | 谁调用了哪个封装工程、调用几次 | 不是版本树 |
+
+## 2. Worktree
+
+- 每个 Project 有 `active_worktree_id`。
+- 每个 Worktree 保存完整 `CircuitDoc`，不是 diff。
+- 只有 active Worktree 参与实际封装。
+- 其他 Worktree 作为草稿保存，不覆盖 active。
+- `switch_worktree`：
+  - 引脚名/数量完全一致：直接替换，无警告；
+  - 不一致：确认后进入“重新封装引脚变迁”流程。
+- Worktree 的 check 状态独立；封装引用记录 `source_project_id + worktree_id + version + hash`。
+
+## 3. 保存与检查
+
+- 每次操作继续自动保存草稿；这是防丢和 version/history 的来源。
+- `保存草稿` 不改变 `checked_*`。
+- `Check and Save`：
+  - ERC + 网表诊断零 error；
+  - 写入 `checked_version` / `checked_hash` / `checked_at`；
+  - 失败不标记 checked，保留错误。
+- 派生状态：
+  - `version != checked_version` → 红色感叹号（本工程未检查）
+  - 自身已检查但子封装未检查 → 蓝色感叹号
+  - 全部检查 → 无标记
+
+## 4. 封装重新发布
+
+`module` 元数据：
+
+```json
+{
+  "source_project_id": "proj_x",
+  "source_worktree_id": "wt_main",
+  "source_version": 12,
+  "source_hash": "...",
+  "checked_version": 12,
+  "pins": [],
+  "shapes": []
+}
+```
+
+- 双击 BLOCK → 打开 source project / worktree。
+- 符号编辑 → 右键或 `Shift+E`。
+- 重新封装：
+  - 同名引脚保留原连接；
+  - 新引脚悬空；
+  - 删除/改名引脚的旧 net 标红并给 warning；
+  - 父工程标为未 check；
+  - 父工程再 check 时，悬空引脚不算 error；只有旧 net 仅剩一个非 pin 端点才报错。
+- 引脚数量/名字变化时，选择保留现有符号或自动生成符号。
+
+## 5. 工程结构树
+
+- 默认显示当前工程子树；
+- 最近打开是独立按钮，最多 8 项；
+- 节点显示：
+  - 工程/封装名
+  - 实例数
+  - active worktree / version
+  - 红/蓝感叹号
+- 默认展开一层；手动展开子层；全部展开/收起；
+- 双击节点打开工程；
+- 复制节点 → 画布粘贴 BLOCK。
+
+## 6. API（规划）
+
+```text
+GET  /api/ai/projects/tree?project_id=...
+GET  /api/ai/projects/{id}/worktrees
+POST /api/ai/projects/{id}/worktrees
+POST /api/ai/projects/{id}/worktrees/{wid}/switch
+POST /api/project/check
+POST /api/project/check-and-save
+GET  /api/project/status
+GET  /api/ai/modules/{mid}/hierarchy
+POST /api/ai/modules/{mid}/repackage-preview
+POST /api/ai/modules/{mid}/repackage-apply
+POST /api/ai/clipboard/block
+```
+
+## 7. 分阶段验收
+
+### A. 画布修复
+- 拖动器件：不出现矩形幻线、断线；线端点/连接性保持。
+- BLOCK 端口灰字与 net 蓝字不重叠。
+- 自动/幻影线束有来源标记，可清理；展开单端口不新增线束。
+
+### B. 保存/检查
+- 自动保存草稿不改变 checked。
+- 有 error 时 check 失败，状态仍红。
+- 无 error 时 check 成功，version/hash 记录正确。
+
+### C. Worktree
+- 两棵 worktree 独立编辑，互不覆盖。
+- 切换时引脚不变直接替换；变化必须确认。
+- 封装引用指向选中 worktree 的 hash。
+
+### D. 封装同步与树
+- 子工程 check 后，同名引脚父实例同步；删除/改名引脚悬空并标记父未 check。
+- 双击 BLOCK 进源工程；Shift+E 进符号编辑。
+- 树展开/收起动画、最近打开、复制节点粘贴 BLOCK。
+
+### E. AI 同步
+- 上述操作全部通过 `/api/...` 有对应 action；每次实际测试后更新 `docs/PAPER_SIM_MATRIX.md`/help。

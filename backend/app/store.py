@@ -63,6 +63,10 @@ class Project:
     undo_stack: list[CircuitDoc] = field(default_factory=list)
     redo_stack: list[CircuitDoc] = field(default_factory=list)
     pending_reviews: dict[str, dict[str, Any]] = field(default_factory=dict)
+    checked_version: int | None = None
+    checked_hash: str = ""
+    checked_at: str = ""
+    check_errors: list[str] = field(default_factory=list)
     policy: dict[str, str] = field(default_factory=lambda: {
         "param": "auto", "topology": "review", "meta": "auto",
     })
@@ -146,6 +150,10 @@ class Project:
         _atomic_write(self.meta_file, json.dumps({
             "id": self.id, "name": self.name, "version": self.version,
             "created": self.created, "modified": self.modified,
+            "checked_version": self.checked_version,
+            "checked_hash": self.checked_hash,
+            "checked_at": self.checked_at,
+            "check_errors": self.check_errors,
             "policy": self.policy,
         }, indent=2, ensure_ascii=False))
         self.save_sim_setup()
@@ -307,6 +315,10 @@ class Store:
             created=meta.get("created", _now()), modified=meta.get("modified", _now()),
         )
         proj.policy.update(meta.get("policy") or {})
+        proj.checked_version = meta.get("checked_version")
+        proj.checked_hash = meta.get("checked_hash", "")
+        proj.checked_at = meta.get("checked_at", "")
+        proj.check_errors = list(meta.get("check_errors") or [])
         try:
             _migrate_mos_pins(doc)
             from .ops import _orthogonalize_wire
@@ -351,6 +363,8 @@ class Store:
                 "name": meta.get("name", p.name),
                 "version": meta.get("version", 0),
                 "modified": meta.get("modified", ""),
+                "checked_version": meta.get("checked_version"),
+                "checked_hash": meta.get("checked_hash", ""),
                 "runs": len(runs),
                 "active": bool(self.active and self.active.id == meta.get("id", p.name)),
             })

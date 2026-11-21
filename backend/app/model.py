@@ -153,6 +153,9 @@ class Device(BaseModel):
     block_subckt: str | None = None                  # 本模块的 .subckt 文本
     block_dependencies: list[str] = Field(default_factory=list)  # 嵌套子模块定义
     block_libs: list[str] = Field(default_factory=list)   # 模块内部用到的模型库
+    block_source_project_id: str | None = None
+    block_source_version: int | None = None
+    block_source_hash: str | None = None
 
     @property
     def symbol(self) -> dict[str, Any]:

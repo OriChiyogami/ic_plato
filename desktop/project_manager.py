@@ -41,7 +41,7 @@ class ProjectManagerDialog(QDialog):
         root.addLayout(top)
 
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["工程", "版本", "修改时间", "ID"])
+        self.tree.setHeaderLabels(["工程", "版本", "状态", "修改时间", "ID"])
         self.tree.setRootIsDecorated(True)
         self.tree.setAlternatingRowColors(True)
         self.tree.itemDoubleClicked.connect(lambda *_: self._open())
@@ -77,14 +77,17 @@ class ProjectManagerDialog(QDialog):
             key = name.split()[0] if name.split() else "其他"
             groups.setdefault(key, []).append(p)
         for key in sorted(groups, key=lambda s: s.lower()):
-            g = QTreeWidgetItem([f"{key}  ({len(groups[key])})", "", "", ""])
+            g = QTreeWidgetItem([f"{key}  ({len(groups[key])})", "", "", "", ""])
             g.setFirstColumnSpanned(True)
             g.setFlags(Qt.ItemIsEnabled)
             self.tree.addTopLevelItem(g)
             for p in sorted(groups[key], key=lambda x: str(x.get("name", "")).lower()):
                 mod = p.get("modified") or ""
+                cv = p.get("checked_version")
+                status = "checked" if cv == p.get("version") else "draft"
                 item = QTreeWidgetItem([str(p.get("name") or ""),
-                                        f"v{p.get('version', '?')}", str(mod), str(p.get("id", ""))])
+                                        f"v{p.get('version', '?')}", status,
+                                        str(mod), str(p.get("id", ""))])
                 item.setData(0, Qt.UserRole, p.get("id"))
                 g.addChild(item)
         self.tree.expandAll()

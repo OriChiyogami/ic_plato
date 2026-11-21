@@ -1387,7 +1387,17 @@ class SchematicCanvas(QWidget):
                     continue
                 text = net.name
                 p.setPen(QColor("#64748b"))
-                p.drawText(QPointF(c.x() + 6, c.y() - 5), text)
+                if dev.type == "BLOCK":
+                    # 灰色端口名在引脚上方；蓝色 net 名放到下方，避免叠字。
+                    side = next((q.get("side", "left") for q in dev.block_pins
+                                 if q.get("name") == pin), "left")
+                    if side == "left":
+                        p.drawText(QPointF(c.x() + 6, c.y() + 12), text)
+                    else:
+                        r = p.fontMetrics().horizontalAdvance(text)
+                        p.drawText(QPointF(c.x() - r - 6, c.y() + 12), text)
+                else:
+                    p.drawText(QPointF(c.x() + 6, c.y() - 5), text)
 
     def _draw_labels(self, p: QPainter) -> None:
         if not labels_visible(self.k, self.label_threshold):
@@ -1981,11 +1991,21 @@ class SchematicCanvas(QWidget):
         if self._drag and self._drag.get("moved"):
             dx, dy = self._drag_delta
             ops: list[dict[str, Any]] = []
-            # 先平移显式选中的导线/线束/自由标签，再移动器件；
-            # 这样 move_device 的自动重布线只会处理没被选中的外部导线。
+            # 先平移“独立”导线；接在选中器件引脚上的导线交给 move_device
+            # 统一 remap，避免先平移、再按引脚重接造成矩形/断线。
+            moved_pins = set()
+            for did, _ox, _oy in self._drag_group:
+                dev = self.doc.device(did)
+                if dev:
+                    moved_pins |= {(round(x, 3), round(y, 3))
+                                   for x, y in dev.pin_positions().values()}
             for wid, old_pts in self._drag_wires:
                 if abs(dx) < 1e-6 and abs(dy) < 1e-6:
                     continue
+                if moved_pins and any(
+                        (round(p[0], 3), round(p[1], 3)) in moved_pins
+                        for p in (old_pts[0], old_pts[-1])):
+                    continue  # 由 move_device 的引脚 remap 处理
                 ops.append({"op": "update_wire", "wire_id": wid,
                             "points": [[p[0] + dx, p[1] + dy] for p in old_pts],
                             "preserve_pins": not bool(self._drag_group)})
