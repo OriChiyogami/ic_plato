@@ -377,9 +377,9 @@ def worktree_create(pid: str, body: WorktreeBody) -> dict[str, Any]:
 
 
 @app.post("/api/projects/{pid}/worktrees/{wid}/switch")
-def worktree_switch(pid: str, wid: str) -> dict[str, Any]:
+def worktree_switch(pid: str, wid: str, force: bool = False) -> dict[str, Any]:
     try:
-        proj = store.switch_worktree(pid, wid)
+        proj = store.switch_worktree(pid, wid, force=force)
     except (ValueError, FileNotFoundError) as e:
         raise _bad(str(e), 422) from None
     return {"project_id": pid, "active_worktree_id": proj.active_worktree_id,
@@ -643,6 +643,69 @@ def _deck_errors(doc: CircuitDoc) -> list[str]:
         return build_deck(doc, registry).errors
     except Exception as e:  # noqa: BLE001
         return [str(e)]
+
+
+def _orphan_bundles(proj) -> list[dict[str, Any]]:
+    from math import hypot
+    pins = [xy for d in proj.doc.devices for xy in d.pin_positions().values()]
+    wires = [w.points for w in proj.doc.wires]
+    labels = [(l.x, l.y) for l in proj.doc.labels]
+    out = []
+    for b in proj.doc.bundles:
+        near = False
+        for x, y in b.points:
+            if any(hypot(x - px, y - py) <= 8 for px, py in pins):
+                near = True; break
+            if any(hypot(x - lx, y - ly) <= 8 for lx, ly in labels):
+                near = True; break
+            for pts in wires:
+                for a, c in zip(pts, pts[1:]):
+                    # 点到线段距离，正交线可直接用包围盒近似
+                    if min(a[0], c[0]) - 8 <= x <= max(a[0], c[0]) + 8 and \
+                       min(a[1], c[1]) - 8 <= y <= max(a[1], c[1]) + 8:
+                        near = True; break
+                if near: break
+            if near: break
+        if b.origin == "auto" or not near:
+            out.append({"bundle_id": b.id, "name": b.name,
+                        "points": b.points, "origin": b.origin,
+                        "reason": "auto" if b.origin == "auto" else "no endpoint contact"})
+    return out
+
+
+@app.get("/api/circuit/bundles/orphans")
+def bundle_orphans(project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
+    return {"project_id": proj.id, "bundles": _orphan_bundles(proj)}
+
+
+class BundleCleanupBody(BaseModel):
+    project_id: str | None = None
+    bundle_ids: list[str] = Field(default_factory=list)
+    base_version: int | None = None
+
+
+@app.post("/api/circuit/bundles/cleanup")
+def bundle_cleanup(body: BundleCleanupBody) -> dict[str, Any]:
+    proj = _project_scoped(body.project_id)
+    if body.base_version is not None and body.base_version != proj.version:
+        raise _bad("版本冲突", 409, {"code": "version_conflict",
+                                    "current_version": proj.version})
+    ids = list(dict.fromkeys(body.bundle_ids))
+    if not ids:
+        raise _bad("bundle_ids 不能为空；先调用 orphans 查看候选", 422)
+    missing = [x for x in ids if not proj.doc.bundle(x)]
+    if missing:
+        raise _bad("bundle 不存在", 404, {"missing": missing})
+    ops = [{"op": "delete_bundle", "bundle_id": x} for x in ids]
+    try:
+        applied = apply_ops(proj.doc, ops, registry)
+    except OpError as e:
+        raise _bad(str(e), 422, {"code": "bundle_cleanup_failed"}) from None
+    store.commit(applied.doc, author="human", summary="清理未连接线束",
+                 ops=ops, project=proj)
+    return {"status": "applied", "project_id": proj.id, "removed": ids,
+            "version": proj.version}
 
 
 @app.get("/api/reviews")

@@ -234,8 +234,8 @@ class Workspace:
         self.invalidate()
         return wt
 
-    def switch_worktree(self, wid: str) -> None:
-        store.switch_worktree(store.require().id, wid)
+    def switch_worktree(self, wid: str, force: bool = False) -> None:
+        store.switch_worktree(store.require().id, wid, force=force)
         self.invalidate()
 
     def history(self) -> list[Any]:

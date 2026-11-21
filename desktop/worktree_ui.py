@@ -74,7 +74,16 @@ class WorktreeDialog(QDialog):
         try:
             self.ws.switch_worktree(wid)
         except Exception as e:  # noqa: BLE001
-            QMessageBox.warning(self, "切换失败", str(e))
-            return
+            ans = QMessageBox.question(
+                self, "Worktree 引脚发生变化",
+                str(e) + "\n\n仍要切换吗？切换后请重新检查/重新封装父工程。",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if ans != QMessageBox.Yes:
+                return
+            try:
+                self.ws.switch_worktree(wid, force=True)
+            except Exception as e2:  # noqa: BLE001
+                QMessageBox.warning(self, "切换失败", str(e2))
+                return
         self.changed = True
         self.accept()

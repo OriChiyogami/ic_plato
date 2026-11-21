@@ -187,6 +187,7 @@ class MainWindow(QMainWindow):
         a.toggled.connect(lambda on: (setattr(self.canvas, "show_pin_nets", bool(on)),
                                       self.canvas.update()))
         m_view.addAction("清除网络高亮", lambda: self.canvas.set_highlight_net(None))
+        m_view.addAction("清理未连接线束…", self._cleanup_bundles)
 
         m_sim = mb.addMenu("仿真(&S)")
         m_sim.addAction("运行 OP", lambda: self._run("op", {}))
@@ -1542,6 +1543,21 @@ class MainWindow(QMainWindow):
                 "signal": dlg.sig.currentData(), "params": params,
                 "visible": dlg.isVisible(), "period": dlg.period.text(),
                 "offset": dlg.offset.text(), "tab": dlg.tabs.currentIndex()}
+
+    def _cleanup_bundles(self) -> None:
+        from app.main import _orphan_bundles
+        cands = _orphan_bundles(self.ws.project)
+        if not cands:
+            QMessageBox.information(self, "清理线束", "没有发现未连接/自动线束。")
+            return
+        names = "\n".join(f"• {x['name']}（{x['reason']}）" for x in cands[:20])
+        if QMessageBox.question(
+                self, "清理未连接线束",
+                f"发现 {len(cands)} 条候选：\n{names}\n\n只删除这些候选，操作可撤销。继续？",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        self.apply_ops([{"op": "delete_bundle", "bundle_id": x["bundle_id"]}
+                        for x in cands], "清理未连接线束")
 
     def _show_ai_console(self) -> None:
         """菜单/快捷键恢复被关闭的全局 AI 控制台。"""

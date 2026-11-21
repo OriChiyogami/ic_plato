@@ -436,13 +436,41 @@ class Store:
         proj.save_doc()
         return wt
 
-    def switch_worktree(self, pid: str, wid: str) -> Project:
+    def worktree_pin_diff(self, pid: str, wid: str) -> dict[str, Any] | None:
+        """如果项目已封装成模块，比较 active/target worktree 对应模块的引脚集。"""
+        from .modules import list_modules
+        proj = self.project_for(pid)
+        wid = _safe_name(wid)
+        mods = [m for m in list_modules() if str(m.get("source_project_id")) == str(pid)]
+        old = next((m for m in mods
+                    if m.get("source_worktree_id") == proj.active_worktree_id), None)
+        new = next((m for m in mods if m.get("source_worktree_id") == wid), None)
+        if not old or not new:
+            return None
+        a = {str(p.get("name")): p for p in old.get("pins") or []}
+        b = {str(p.get("name")): p for p in new.get("pins") or []}
+        added, removed = sorted(set(b) - set(a)), sorted(set(a) - set(b))
+        moved = sorted(n for n in set(a) & set(b)
+                       if (float(a[n].get("x", 0)), float(a[n].get("y", 0)),
+                           a[n].get("side", "left")) !=
+                          (float(b[n].get("x", 0)), float(b[n].get("y", 0)),
+                           b[n].get("side", "left")))
+        if not added and not removed and not moved:
+            return None
+        return {"old_module": old.get("name"), "new_module": new.get("name"),
+                "added": added, "removed": removed, "moved": moved,
+                "before": old.get("pins"), "after": new.get("pins")}
+
+    def switch_worktree(self, pid: str, wid: str, *, force: bool = False) -> Project:
         proj = self.project_for(pid)
         wid = _safe_name(wid)
         if wid not in proj.worktrees:
             raise ValueError(f"Worktree {wid} 不存在")
         if wid == proj.active_worktree_id:
             return proj
+        diff = self.worktree_pin_diff(pid, wid)
+        if diff and not force:
+            raise ValueError("引脚发生变化，需要确认后再切换：" + str(diff))
         proj.save_doc()
         target = proj.worktree_file(wid)
         if not target.exists():
