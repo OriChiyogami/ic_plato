@@ -27,7 +27,7 @@ class ProjectTreeDialog(QDialog):
         self.tree.setHeaderLabels(["工程 / 封装", "实例数", "版本", "状态"])
         self.tree.setAlternatingRowColors(True)
         self.tree.setAnimated(True)
-        self.tree.itemDoubleClicked.connect(lambda *_: self._open())
+        self.tree.itemDoubleClicked.connect(lambda it, _col=0: self._open_item(it))
         root.addWidget(self.tree, 1)
         row = QHBoxLayout()
         b_expand = QPushButton("全部展开")
@@ -85,12 +85,16 @@ class ProjectTreeDialog(QDialog):
             self._add(c, item, level + 1)
         return item
 
-    def _open(self) -> None:
-        it = self.tree.currentItem()
-        pid = it.data(0, Qt.UserRole) if it else None
+    def _open_item(self, it: QTreeWidgetItem | None) -> None:
+        if it is None:
+            return
+        pid = it.data(0, Qt.UserRole)
         if pid:
             self.open_cb(str(pid))
             self.accept()
+
+    def _open(self) -> None:
+        self._open_item(self.tree.currentItem())
 
     def _copy(self) -> None:
         it = self.tree.currentItem()

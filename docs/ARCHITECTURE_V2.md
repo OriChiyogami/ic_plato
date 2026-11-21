@@ -139,3 +139,17 @@ POST /api/circuit/bundles/cleanup
 
 已完成：Worktree 切换引脚差异确认、未连接线束候选/确认清理、repack API 与父工程 checked 清零。
 仍待实测/完善：拖动幻线用具体工程回归、工程树逐节点动画、线束 cleanup UI 不自动删除。
+
+### 8.2 思维导图与线束清理（2026-11-21）
+
+- 工程层次 UI 从列表树改为 `desktop/project_mindmap_ui.py`：
+  - 工程卡片 + 父子曲线；
+  - 默认只展开根工程一层；
+  - 卡片右上角 +/− 单节点展开；
+  - 双击卡片进入源工程（绑定 source_project_id 的节点）；
+  - 旧模块无 source_project_id 时明确提示，不静默失败；
+  - 全部展开/收起、适应窗口、复制节点。
+- 未连接线束：
+  - `GET /api/circuit/bundles/orphans` 候选；
+  - `POST /api/circuit/bundles/cleanup` 确认删除；
+  - 不在加载时静默删除历史 Bundle。

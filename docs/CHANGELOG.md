@@ -150,3 +150,6 @@
 - Bundle 增加 origin 字段（清理策略待接）。
 
 - 2026-11-21：补齐 worktree create/switch、repackage、bundle orphan cleanup 的 action/help/矩阵路径。
+
+- 工程结构树改为思维导图卡片视图；修复双击进入工程只读 currentItem 导致未选节点无反应。
+- 增加未连接线束候选/确认清理。

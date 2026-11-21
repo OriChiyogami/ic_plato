@@ -31,7 +31,7 @@ from .ai_server import AiServer
 from .analysis_ui import AnalysisDialog
 from .module_ui import PackageDialog, SymbolEditor
 from .project_manager import ProjectManagerDialog
-from .project_tree_ui import ProjectTreeDialog
+from .project_mindmap_ui import ProjectMindMap
 from .worktree_ui import WorktreeDialog
 from .review import ReviewDialog
 from .waveform import WaveformPanel
@@ -152,7 +152,7 @@ class MainWindow(QMainWindow):
         m_file.addAction("新建工程…", self._new_project)
         m_file.addAction("工程管理器…", self._open_project_manager)
         m_file.addAction("Worktree 管理器…", self._open_worktree_manager)
-        m_file.addAction("工程结构树…", self._open_project_tree)
+        m_file.addAction("封装工程思维导图…", self._open_project_tree)
         m_file.addAction("删除当前工程…", self._delete_project)
         m_file.addAction("保存草稿", self._save).setShortcut("Ctrl+S")
         m_file.addAction("检查并保存（Check and Save）", self._check_save).setShortcut("Ctrl+Shift+S")
@@ -1070,8 +1070,8 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(120, self.canvas.auto_fit)
 
     def _open_project_tree(self) -> None:
-        dlg = ProjectTreeDialog(self.ws, self._open_project_from_manager,
-                                self._copy_block_node, self)
+        dlg = ProjectMindMap(self.ws, self._open_project_from_manager,
+                             self._copy_block_node, self)
         dlg.exec()
 
     def _copy_block_node(self, pid: str) -> None:
