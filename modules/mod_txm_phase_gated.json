@@ -1,0 +1,250 @@
+{
+  "id": "mod_txm_phase_gated",
+  "name": "txm_phase_gated",
+  "pins": [
+    {
+      "name": "main_predriver_phase_tx_q",
+      "x": -60,
+      "y": -110.0,
+      "side": "left"
+    },
+    {
+      "name": "main_predriver_phase_tx_in",
+      "x": -60,
+      "y": -55.0,
+      "side": "left"
+    },
+    {
+      "name": "main_predriver_phase_tx_qn",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "main_predriver_phase_tx_i",
+      "x": -60,
+      "y": 55.0,
+      "side": "left"
+    },
+    {
+      "name": "main_predriver_phase_vdd",
+      "x": -60,
+      "y": 110.0,
+      "side": "left"
+    },
+    {
+      "name": "main_predriver_phase_vss",
+      "x": 60,
+      "y": -110.0,
+      "side": "right"
+    },
+    {
+      "name": "main_predriver_phase_phi0",
+      "x": 60,
+      "y": -55.0,
+      "side": "right"
+    },
+    {
+      "name": "main_predriver_phase_phi0b",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "en",
+      "x": 60,
+      "y": 55.0,
+      "side": "right"
+    },
+    {
+      "name": "sleep",
+      "x": 60,
+      "y": 110.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_62cbb7adcc:G",
+    "net:pin:dev_32045bcc91:G",
+    "net:pin:dev_14c44d2361:G",
+    "net:pin:dev_c07ff6852e:G",
+    "net:pin:dev_62cbb7adcc:B",
+    "net:pin:dev_e6462617ec:S",
+    "net:pin:dev_32045bcc91:D",
+    "net:pin:dev_14c44d2361:D",
+    "net:pin:dev_af64797838:G",
+    "net:pin:dev_70d99f05a6:G"
+  ],
+  "port_names": [
+    "main_predriver_phase_tx_q",
+    "main_predriver_phase_tx_in",
+    "main_predriver_phase_tx_qn",
+    "main_predriver_phase_tx_i",
+    "main_predriver_phase_vdd",
+    "main_predriver_phase_vss",
+    "main_predriver_phase_phi0",
+    "main_predriver_phase_phi0b",
+    "en",
+    "sleep"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -165.0,
+      "w": 90,
+      "h": 330,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -110.0
+        ],
+        [
+          -45,
+          -110.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -55.0
+        ],
+        [
+          -45,
+          -55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          55.0
+        ],
+        [
+          -45,
+          55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          110.0
+        ],
+        [
+          -45,
+          110.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -110.0
+        ],
+        [
+          60.0,
+          -110.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -55.0
+        ],
+        [
+          60.0,
+          -55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          55.0
+        ],
+        [
+          60.0,
+          55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          110.0
+        ],
+        [
+          60.0,
+          110.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_phase_gated main_predriver_phase_tx_q main_predriver_phase_tx_in main_predriver_phase_tx_qn main_predriver_phase_tx_i main_predriver_phase_vdd main_predriver_phase_vss main_predriver_phase_phi0 main_predriver_phase_phi0b en sleep\nmpph0a_main_predriver_phase main_predriver_phase_ph0_p main_predriver_phase_tx_q mpmid main_predriver_phase_vdd pch28 W=6u L=30n\nmpph0b_main_predriver_phase main_predriver_phase_phi0 main_predriver_phase_tx_in main_predriver_phase_ph0_p main_predriver_phase_vdd pch28 W=6u L=30n\nmnph0a_main_predriver_phase main_predriver_phase_phi0 main_predriver_phase_tx_q main_predriver_phase_vss main_predriver_phase_vss nch28 W=1.2u L=30n\nmnph0b_main_predriver_phase main_predriver_phase_phi0 main_predriver_phase_tx_in main_predriver_phase_vss main_predriver_phase_vss nch28 W=1.2u L=30n\nmpphb0a_main_predriver_phase main_predriver_phase_phi0b main_predriver_phase_tx_qn main_predriver_phase_vdd main_predriver_phase_vdd pch28 W=2u L=30n\nmpphb0b_main_predriver_phase main_predriver_phase_phi0b main_predriver_phase_tx_i main_predriver_phase_vdd main_predriver_phase_vdd pch28 W=2u L=30n\nmnphb0a_main_predriver_phase main_predriver_phase_phi0b main_predriver_phase_tx_qn main_predriver_phase_ph0_n main_predriver_phase_vss nch28 W=3.6u L=30n\nmnphb0b_main_predriver_phase main_predriver_phase_ph0_n main_predriver_phase_tx_i mnmid main_predriver_phase_vss nch28 W=3.6u L=30n\nmdis_p mpmid sleep main_predriver_phase_vdd main_predriver_phase_vdd pch28 W=6u L=30n\nmdis_n main_predriver_phase_phi0 sleep main_predriver_phase_vss main_predriver_phase_vss nch28 W=1.2u L=30n\nmen_n mnmid en main_predriver_phase_vss main_predriver_phase_vss nch28 W=3.6u L=30n\nmen_p main_predriver_phase_phi0b en main_predriver_phase_vdd main_predriver_phase_vdd pch28 W=2u L=30n\n.ends txm_phase_gated",
+  "dependencies": [],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 05c Phase decode with output mute",
+    "devices": 12
+  }
+}

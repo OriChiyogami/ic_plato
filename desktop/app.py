@@ -21,19 +21,21 @@ from concurrent.futures import Future
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QPointF, Qt, QTimer
-from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPalette, QPixmap
+from PySide6.QtCore import QPointF, QSize, Qt, QTimer
+from PySide6.QtGui import QAction, QActionGroup, QColor, QFont, QIcon, QPalette, QPixmap
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QFrame, QGridLayout, QHBoxLayout,
-    QLabel, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QPushButton,
-    QSizePolicy, QStatusBar, QTabWidget, QToolBar, QToolButton, QVBoxLayout,
+    QApplication, QDialog, QDialogButtonBox, QDockWidget, QFrame, QGridLayout, QHBoxLayout,
+    QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
+    QScrollArea, QSizePolicy, QStatusBar, QStyle, QTabWidget, QToolBar, QToolButton, QVBoxLayout,
     QWidget,
 )
 
 from .canvas import SchematicCanvas
+from .editor_tools import TOOLS
 from .style import QSS
 from .core import Workspace, nature_label
-from .panels import GlobalAiPanel, HistoryPanel, NetPanel, PropertiesPanel, SimPanel
+from .ai_console import GlobalAiPanel
+from .panels import HistoryPanel, NetPanel, PropertiesPanel, SimPanel
 from .ai_server import AiServer
 from .analysis_ui import AnalysisDialog
 from .module_ui import PackageDialog, SymbolEditor
@@ -78,9 +80,11 @@ class MainWindow(QMainWindow):
             self._recent_ids = json.loads(self.settings.value("recent_projects", "[]") or "[]")
         except Exception:  # noqa: BLE001
             self._recent_ids = []
+        self._hierarchy_back: list[tuple[str, str]] = []
 
         self.setWindowTitle(APP_TITLE)
-        self.resize(1520, 940)
+        screen = self.screen().availableGeometry()
+        self.resize(min(1520, screen.width()), min(940, screen.height() - 48))
 
         self.canvas = SchematicCanvas(self.ws)
         # API -> Qt 主线程的结果显示队列。HTTP 线程只投递 Future，绝不在后台线程碰 QWidget。
@@ -95,7 +99,7 @@ class MainWindow(QMainWindow):
         except Exception:  # noqa: BLE001
             pass
         self.canvas.label_threshold = float(self.settings.value("label_threshold", 0.62))
-        self.setCentralWidget(self.canvas)
+        self._build_editor()
 
         self.ws.probe_ngspice()
         self._build_menu()
@@ -104,7 +108,10 @@ class MainWindow(QMainWindow):
         self._build_right()
         self._build_ai_dock()
         self._build_wave_dock()
+        self.resizeDocks([self.left_dock, self.right_dock], [226, 310], Qt.Horizontal)
+        self.resizeDocks([self.ai_global_dock], [164], Qt.Vertical)
         self.setStatusBar(QStatusBar())
+        self._set_tool_kind("select")
         self._wire()
 
         self.timer = QTimer(self)
@@ -118,7 +125,8 @@ class MainWindow(QMainWindow):
         self.watch.start()
 
         self.canvas.requestApply.connect(self.apply_ops)
-        self.canvas.editBlock.connect(self._edit_block)
+        self.canvas.openBlock.connect(self._open_block)
+        self.canvas.editBlockSymbol.connect(self._edit_block_symbol)
         self.canvas.bundleRequested.connect(self._create_bundle)
         self.canvas.modeRequested.connect(self._set_tool_kind)
         self.canvas.arrayDetachRequested.connect(self._detach_array_by_id)
@@ -147,47 +155,95 @@ class MainWindow(QMainWindow):
         self.http_timer.setInterval(1200)
         self.http_timer.timeout.connect(self._refresh_http_status)
         self.http_timer.start()
-        self.presence_timer = QTimer(self)
-        self.presence_timer.setInterval(2000)
-        self.presence_timer.timeout.connect(self.ai_global.poll_presence)
-        self.presence_timer.start()
 
     # ---------------- 构建 ----------------
+    def _build_editor(self) -> None:
+        center = QWidget()
+        layout = QVBoxLayout(center)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        strip = QToolBar("原理图工具", center)
+        strip.setObjectName("editorTools")
+        strip.setIconSize(QSize(17, 17))
+        strip.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        title = QLabel("原理图")
+        title.setObjectName("sheetTitle")
+        strip.addWidget(title)
+        strip.addSeparator()
+        self.tool_actions = {}
+        group = QActionGroup(self)
+        for kind, tool in TOOLS.items():
+            action = QAction(QIcon(str(asset_path(f"editor/{kind}.svg"))), tool.name, self)
+            action.setCheckable(True)
+            action.setToolTip(f"{tool.name} ({tool.key}) · {tool.hint}")
+            action.triggered.connect(lambda checked=False, k=kind: self._set_tool_kind(k))
+            group.addAction(action)
+            strip.addAction(action)
+            self.tool_actions[kind] = action
+        self.act_connect_bus = QAction(QIcon(str(asset_path("editor/bundle.svg"))), "批量连线…", self)
+        self.act_connect_bus.setShortcut("B")
+        self.act_connect_bus.setToolTip("批量连线 (B)")
+        self.act_connect_bus.triggered.connect(self._connect_bus)
+        strip.addAction(self.act_connect_bus)
+        layout.addWidget(strip)
+        layout.addWidget(self.canvas, 1)
+        self.setCentralWidget(center)
+
     def _build_menu(self) -> None:
         mb = self.menuBar()
         m_file = mb.addMenu("文件(&F)")
         m_file.addAction("新建工程…", self._new_project)
-        m_file.addAction("工程管理器…", self._open_project_manager)
-        m_file.addAction("Worktree 管理器…", self._open_worktree_manager)
-        m_file.addAction("封装工程思维导图…", self._open_project_tree)
-        m_file.addAction("删除当前工程…", self._delete_project)
-        m_file.addAction("保存草稿", self._save).setShortcut("Ctrl+S")
-        m_file.addAction("检查并保存（Check and Save）", self._check_save).setShortcut("Ctrl+Shift+S")
+        m_file.addAction("打开工程…", self._open_project_manager).setShortcut("Ctrl+O")
+        m_file.addAction("工作树…", self._open_worktree_manager)
+        m_file.addAction("封装层级…", self._open_project_tree)
+        self.act_parent = m_file.addAction("返回上级原理图", self._return_to_parent)
+        self.act_parent.setIcon(self.style().standardIcon(QStyle.SP_ArrowBack))
+        self.act_parent.setEnabled(False)
+        self.act_save = m_file.addAction("保存草稿", self._save)
+        self.act_save.setShortcut("Ctrl+S")
+        self.act_check = m_file.addAction("检查并保存", self._check_save)
+        self.act_check.setShortcut("Ctrl+Shift+S")
         m_file.addSeparator()
         m_file.addAction("退出", self.close).setShortcut("Ctrl+Q")
 
         m_edit = mb.addMenu("编辑(&E)")
-        a = m_edit.addAction("撤销", self._undo); a.setShortcut("Ctrl+Z")
-        a = m_edit.addAction("重做", self._redo); a.setShortcut("Ctrl+Shift+Z")
+        self.act_undo = m_edit.addAction("撤销", self._undo)
+        self.act_undo.setShortcut("Ctrl+Z")
+        self.act_redo = m_edit.addAction("重做", self._redo)
+        self.act_redo.setShortcut("Ctrl+Shift+Z")
         m_edit.addSeparator()
         a = m_edit.addAction("删除选中", self._delete_selection); a.setShortcut("Del")
         a = m_edit.addAction("旋转 90°", self._rotate_selection); a.setShortcut("Ctrl+R")
-        a = m_edit.addAction("适应窗口", self.canvas.fit); a.setShortcut("F")
+        self.act_arrange = m_edit.addAction("全局智能重排…", self._arrange_sheet)
+        self.act_arrange.setIcon(self.style().standardIcon(QStyle.SP_FileDialogDetailedView))
+        self.act_arrange.setToolTip("比较整图重排方案，确认后应用")
+        self.act_arrange_selection = m_edit.addAction("局部智能重排…", self._arrange_selection)
+        self.act_lock_layout = m_edit.addAction("锁定相对布局", lambda: self.canvas.set_layout_lock(True))
+        self.act_unlock_layout = m_edit.addAction("解除相对布局锁定", lambda: self.canvas.set_layout_lock(False))
+        m_edit.aboutToShow.connect(self._refresh_layout_actions)
+        m_edit.addAction("清理导线", lambda: self.apply_ops([{"op": "clean_wires"}], "清理导线"))
         m_edit.addAction("设置标签显示阈值…", self._set_label_threshold)
         m_edit.addSeparator()
-        m_edit.addAction("选择工具 (S)", lambda: self._set_tool_kind("select"))
-        m_edit.addAction("走线工具 (R)", lambda: self._set_tool_kind("wire"))
-        m_edit.addAction("网名工具 (N)", lambda: self._set_tool_kind("label"))
-        m_edit.addAction("线束工具 (B)", lambda: self._set_tool_kind("bundle"))
-        m_edit.addAction("探针工具 (P)", lambda: self._set_tool_kind("probe"))
+        m_edit.addActions(list(self.tool_actions.values()))
+        m_edit.addAction(self.act_connect_bus)
         m_edit.addSeparator()
         m_edit.addAction("封装为模块…", self._package_module)
-        a = m_edit.addAction("修改当前器件符号…", self._edit_symbol_current)
-        a.setShortcut("Shift+E")
+        m_edit.addAction("打开器件电路", self._open_selected_block).setShortcut("Shift+E")
+        m_edit.addAction("编辑器件符号…", self._edit_symbol_current)
         m_edit.addAction("以选中器件批量生成阵列…", self._create_array)
+        legacy = m_edit.addMenu("旧线束工具")
+        legacy.addAction("绘制线束标注", lambda: self._set_tool_kind("bundle"))
+        legacy.addAction("放置旧分线器…", lambda: self._pick_tool("BUSTAP"))
 
         m_view = mb.addMenu("显示(&V)")
         self.m_view = m_view
+        m_view.addAction("适应窗口", lambda: self.canvas.fit(animate=True)).setShortcut("F")
+        motion = m_view.addAction("界面动效")
+        motion.setCheckable(True)
+        motion.setChecked(self.settings.value("editor_motion", True, type=bool))
+        self._set_motion(motion.isChecked())
+        motion.toggled.connect(self._set_motion)
+        motion.toggled.connect(lambda on: self.settings.setValue("editor_motion", on))
         a = m_view.addAction("显示引脚网络名")
         a.setCheckable(True)
         a.setChecked(True)
@@ -197,6 +253,7 @@ class MainWindow(QMainWindow):
         m_view.addAction("清理未连接线束…", self._cleanup_bundles)
 
         m_sim = mb.addMenu("仿真(&S)")
+        m_sim.addAction("运行当前设置", self._run_current).setShortcut("F5")
         m_sim.addAction("运行 OP", lambda: self._run("op", {}))
         m_sim.addAction("运行瞬态", lambda: self._run("tran", {}))
         m_sim.addAction("运行 AC", lambda: self._run("ac", {}))
@@ -206,6 +263,11 @@ class MainWindow(QMainWindow):
         m_sim.addAction("终止", self._cancel)
         m_sim.addSeparator()
         m_sim.addAction("打开仿真结果…", self._choose_run)
+        self.act_op = m_sim.addAction("显示 OP 标注")
+        self.act_op.setCheckable(True)
+        self.act_op.setChecked(True)
+        self.act_op.setEnabled(False)
+        m_sim.addAction("分析 / 眼图…", self._open_analysis)
         m_sim.addAction("从 CSV 加载结果…", self._load_csv_result)
         m_sim.addAction("运行自定义仿真脚本…", self._open_script_dialog)
         m_sim.addAction("导入 .subckt…", self._import_subckt)
@@ -216,12 +278,13 @@ class MainWindow(QMainWindow):
     def _build_toolbar(self) -> None:
         tb = QToolBar("主工具栏")
         tb.setMovable(False)
-        tb.setIconSize(tb.iconSize())
+        self.main_toolbar = tb
         self.addToolBar(tb)
 
-        self.proj_combo = QComboBox()
-        self.proj_combo.setMinimumWidth(200)
-        self.proj_combo.currentIndexChanged.connect(self._switch_project)
+        self.project_button = QPushButton()
+        self.project_button.setFixedWidth(222)
+        self.project_button.setIcon(self.style().standardIcon(QStyle.SP_DirOpenIcon))
+        self.project_button.clicked.connect(self._open_project_manager)
         logo = QPixmap(str(asset_path("ic_plato_64.png")))
         if not logo.isNull():
             lb = QLabel()
@@ -232,20 +295,9 @@ class MainWindow(QMainWindow):
         brand = QLabel("ic_plato")
         brand.setStyleSheet("font-size:13px;font-weight:700;letter-spacing:.3px;padding:0 8px 0 2px;")
         tb.addWidget(brand)
-        tb.addWidget(QLabel(" 工程 "))
-        tb.addWidget(self.proj_combo)
-        self.btn_projects = QToolButton()
-        self.btn_projects.setText("工程…")
-        self.btn_projects.setToolTip("打开工程文件管理器（搜索、分组、删除）")
-        self.btn_projects.clicked.connect(self._open_project_manager)
-        tb.addWidget(self.btn_projects)
-        self.btn_recent = QToolButton()
-        self.btn_recent.setText("近期 ▾")
-        self.btn_recent.setToolTip("只显示最近打开的几个工程")
-        self.btn_recent.setPopupMode(QToolButton.InstantPopup)
-        self.btn_recent.setMenu(QMenu(self.btn_recent))
-        self.btn_recent.menu().aboutToShow.connect(self._fill_recent_menu)
-        tb.addWidget(self.btn_recent)
+        tb.addAction(self.act_parent)
+        tb.addWidget(self.project_button)
+        tb.addAction(self.style().standardIcon(QStyle.SP_DirIcon), "封装层级…", self._open_project_tree)
 
         self.ver_label = QLabel(" v0 ")
         self.ver_label.setStyleSheet(
@@ -258,30 +310,17 @@ class MainWindow(QMainWindow):
         tb.addWidget(self.check_label)
 
         tb.addSeparator()
-        self.act_undo = QAction("↶ 撤销", self)
-        self.act_redo = QAction("↷ 重做", self)
-        self.act_save = QAction("保存草稿", self)
-        self.act_check = QAction("检查并保存", self)
-        self.act_check.setToolTip("ERC/网表零错误后标记 checked；草稿自动保存不变")
-        self.act_check.triggered.connect(self._check_save)
         tb.addAction(self.act_undo)
         tb.addAction(self.act_redo)
         tb.addAction(self.act_save)
         tb.addAction(self.act_check)
+        tb.addAction(self.act_arrange)
 
         tb.addSeparator()
-        self.act_op = QAction("OP 标注", self)
-        self.act_op.setCheckable(True)
-        self.act_op.setChecked(True)
-        self.act_op.setEnabled(False)
-        tb.addAction(self.act_op)
-
-        self.act_fit = QAction("适应窗口", self)
-        tb.addAction(self.act_fit)
-        self.act_ana = QAction("分析 / 眼图", self)
-        self.act_ana.setToolTip("没有仿真结果时会提示先运行瞬态/AC；有结果时打开眼图/频谱/统计")
-        self.act_ana.triggered.connect(self._open_analysis)
-        tb.addAction(self.act_ana)
+        self.run_btn = QPushButton("运行仿真")
+        self.run_btn.setProperty("kind", "primary")
+        self.run_btn.setToolTip("运行当前仿真设置 (F5)")
+        tb.addWidget(self.run_btn)
 
         self.act_review = QAction("AI 审阅", self)
         self.act_review.setVisible(False)
@@ -292,14 +331,10 @@ class MainWindow(QMainWindow):
         spacer.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         tb.addWidget(spacer)
 
-        self.run_btn = QPushButton("运行仿真")
-        self.run_btn.setProperty("kind", "primary")
-        self.run_btn.setMinimumWidth(96)
-        tb.addWidget(self.run_btn)
-
     def _build_left(self) -> None:
         dock = QDockWidget("器件与工艺库", self)
-        dock.setFeatures(QDockWidget.DockWidgetMovable)
+        dock.setFeatures(QDockWidget.DockWidgetMovable | QDockWidget.DockWidgetClosable)
+        self.m_view.addAction(dock.toggleViewAction())
         dock.setMinimumWidth(170)
         dock.setMaximumWidth(520)
         body = QWidget()
@@ -307,15 +342,18 @@ class MainWindow(QMainWindow):
         lay.setContentsMargins(8, 8, 8, 8)
         lay.setSpacing(6)
 
-        lay.addWidget(self._section("器件"))
+        self.library_search = QLineEdit()
+        self.library_search.setPlaceholderText("搜索器件、模型或模块…")
+        self.library_search.setClearButtonEnabled(True)
+        lay.addWidget(self.library_search)
+        lay.addWidget(self._section("基础器件"))
         grid = QGridLayout()
         grid.setSpacing(4)
         items = [
             ("R", "电阻"), ("C", "电容"), ("L", "电感"), ("V", "电压源"),
             ("I", "电流源"), ("NMOS", "NMOS"), ("PMOS", "PMOS"), ("GND", "地"),
-            ("BUSTAP", "线束分线器"),
         ]
-        self.palette_btns: list[QToolButton] = []
+        self.palette_btns: dict[str, QToolButton] = {}
         for i, (t, label) in enumerate(items):
             b = QToolButton()
             b.setText(label)
@@ -326,41 +364,25 @@ class MainWindow(QMainWindow):
             b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             b.clicked.connect(lambda _=False, tt=t: self._pick_tool(tt))
             grid.addWidget(b, i // 2, i % 2)
-            self.palette_btns.append(b)
+            self.palette_btns[t] = b
         lay.addLayout(grid)
 
-        lay.addWidget(self._section("工具"))
-        h = QHBoxLayout()
-        self.btn_select = QPushButton("选择")
-        self.btn_wire = QPushButton("走线 R")
-        self.btn_label = QPushButton("网名 N")
-        self.btn_bundle = QPushButton("线束 B")
-        self.btn_probe = QPushButton("探针 P")
-        for b, kind in ((self.btn_select, "select"), (self.btn_wire, "wire"),
-                        (self.btn_label, "label"), (self.btn_bundle, "bundle"),
-                        (self.btn_probe, "probe")):
-            b.setCheckable(True)
-            b.setStyleSheet("font-size:11px;padding:4px 2px;")
-            b.clicked.connect(lambda _=False, k=kind: self._set_tool_kind(k))
-            h.addWidget(b)
-        lay.addLayout(h)
-        hint = QLabel("S 选择 · R 走线 · N 网名 · B 线束 · P 探针")
-        hint.setStyleSheet("color:#94a3b8;font-size:10px;")
-        lay.addWidget(hint)
-
-        lay.addWidget(self._section("工艺库"))
+        library_tabs = QTabWidget()
+        lay.addWidget(library_tabs, 1)
         self.lib_list = QListWidget()
         self.lib_list.setStyleSheet("QListWidget{font-size:11px;}")
         self.lib_list.itemClicked.connect(self._pick_library_entry)
-        lay.addWidget(self.lib_list, 1)
+        library_tabs.addTab(self.lib_list, "工艺模型")
 
-        lay.addWidget(self._section("模块（封装后可直接放置）"))
+        modules = QWidget()
+        module_layout = QVBoxLayout(modules)
+        module_layout.setContentsMargins(0, 4, 0, 0)
+        library_tabs.addTab(modules, "封装模块")
         self.module_list = QListWidget()
         self.module_list.setStyleSheet("QListWidget{font-size:11px;}")
-        self.module_list.setMaximumHeight(150)
         self.module_list.itemClicked.connect(self._pick_module)
         self.module_list.itemDoubleClicked.connect(self._place_module)
-        lay.addWidget(self.module_list)
+        module_layout.addWidget(self.module_list, 1)
         h2 = QHBoxLayout()
         b_pack = QPushButton("封装当前电路")
         b_pack.clicked.connect(self._package_module)
@@ -373,21 +395,31 @@ class MainWindow(QMainWindow):
         h2.addWidget(b_pack, 2)
         h2.addWidget(b_ref, 1)
         h2.addWidget(b_del, 1)
-        lay.addLayout(h2)
-
-        lay.addWidget(self._section("工程"))
-        self.btn_new = QPushButton("＋ 新建工程")
-        self.btn_new.clicked.connect(self._new_project)
-        lay.addWidget(self.btn_new)
+        module_layout.addLayout(h2)
+        self.library_search.textChanged.connect(self._filter_library)
 
         dock.setWidget(body)
         self.addDockWidget(Qt.LeftDockWidgetArea, dock)
         self.left_dock = dock
 
+    def _filter_library(self) -> None:
+        query = self.library_search.text().strip().casefold()
+        for dtype, button in self.palette_btns.items():
+            button.setVisible(query in f"{dtype} {button.text()}".casefold())
+        for listing in (self.lib_list, self.module_list):
+            for row in range(listing.count()):
+                item = listing.item(row)
+                item.setHidden(query not in item.text().casefold())
+
+    def _set_motion(self, enabled):
+        self.canvas.motion_enabled = enabled
+        self.setAnimated(enabled)
+
     def _build_right(self) -> None:
         dock = QDockWidget("检查器", self)
-        dock.setFeatures(QDockWidget.DockWidgetMovable | QDockWidget.DockWidgetFloatable)
-        dock.setMinimumWidth(300)
+        dock.setFeatures(QDockWidget.DockWidgetMovable | QDockWidget.DockWidgetFloatable | QDockWidget.DockWidgetClosable)
+        self.m_view.addAction(dock.toggleViewAction())
+        dock.setMinimumWidth(260)
         self.tabs = QTabWidget()
         self.props = PropertiesPanel(
             self.ws, self.apply_ops, self._add_wave, self.canvas.set_selection,
@@ -398,7 +430,10 @@ class MainWindow(QMainWindow):
         self.nets = NetPanel(self.ws, self.canvas)
         self.tabs.addTab(self.props, "属性")
         self.tabs.addTab(self.nets, "网络")
-        self.tabs.addTab(self.sim, "仿真")
+        self.sim_scroll = QScrollArea()
+        self.sim_scroll.setWidgetResizable(True)
+        self.sim_scroll.setWidget(self.sim)
+        self.tabs.addTab(self.sim_scroll, "仿真")
         self.tabs.addTab(self.history, "历史")
         dock.setWidget(self.tabs)
         self.addDockWidget(Qt.RightDockWidgetArea, dock)
@@ -413,17 +448,17 @@ class MainWindow(QMainWindow):
                          | QDockWidget.DockWidgetClosable)
         panel = GlobalAiPanel(
             self._toggle_http, self._selfcheck_http, self._show_help,
-            lambda: self.open_review(), get_ai_trust, set_ai_trust,
-            self._ai_log_tail, self)
+            lambda: self.open_review(), get_ai_trust, set_ai_trust, self)
         dock.setWidget(panel)
-        dock.setMinimumHeight(230)
+        dock.setMinimumHeight(140)
         self.addDockWidget(Qt.BottomDockWidgetArea, dock)
         self.ai_global = panel
         self.ai_global_dock = dock
         act = dock.toggleViewAction()
-        act.setText("AI 控制台（全局）")
+        act.setText("AI 控制台")
         act.setShortcut("Ctrl+Alt+A")
         self.m_view.addAction(act)
+        self.main_toolbar.addAction(act)
 
     def _build_wave_dock(self) -> None:
         self.setCorner(Qt.BottomLeftCorner, Qt.LeftDockWidgetArea)
@@ -444,13 +479,10 @@ class MainWindow(QMainWindow):
         return lb
 
     def _wire(self) -> None:
-        self.act_undo.triggered.connect(self._undo)
-        self.act_redo.triggered.connect(self._redo)
-        self.act_save.triggered.connect(self._save)
-        self.act_fit.triggered.connect(self.canvas.fit)
         self.act_op.toggled.connect(self._toggle_op)
         self.run_btn.clicked.connect(self._run_current)
         self.canvas.selectionChanged.connect(self._on_select)
+        self.canvas.arrangeSelectionRequested.connect(self._arrange_selection)
         self.canvas.message.connect(lambda m: self.statusBar().showMessage(m, 6000))
 
     # ---------------- 刷新 ----------------
@@ -469,7 +501,7 @@ class MainWindow(QMainWindow):
         else:
             self.check_label.setText("!")
             self.check_label.setStyleSheet("color:#b91c1c;font-size:12px;padding:0 4px;")
-        self._fill_projects()
+        self._update_project_button(proj)
         if initial:
             self._fill_libraries()
             self._reload_modules()
@@ -481,18 +513,14 @@ class MainWindow(QMainWindow):
         self.sim.refresh_netlist()
         self.nets.refresh()
         self._update_title()
-        self._displayed_project = (proj.id, proj.version)
+        self._displayed_project = (proj.id, proj.active_worktree_id, proj.version)
 
-    def _fill_projects(self) -> None:
-        cur = self.ws.project.id
-        self.proj_combo.blockSignals(True)
-        self.proj_combo.clear()
-        for p in self.ws.projects():
-            self.proj_combo.addItem(p["name"], p["id"])
-        for i in range(self.proj_combo.count()):
-            if self.proj_combo.itemData(i) == cur:
-                self.proj_combo.setCurrentIndex(i)
-        self.proj_combo.blockSignals(False)
+    def _update_project_button(self, proj) -> None:
+        worktree = proj.active_worktree().get("name", proj.active_worktree_id)
+        button = self.project_button
+        button.setText(button.fontMetrics().elidedText(proj.name, Qt.ElideRight, 176))
+        button.setToolTip(f"{proj.name}\n工作树：{worktree}\n打开工程 (Ctrl+O)")
+        self.act_parent.setEnabled(bool(self._hierarchy_back))
 
     def _fill_libraries(self) -> None:
         self.lib_list.clear()
@@ -521,8 +549,7 @@ class MainWindow(QMainWindow):
 
     def _update_title(self) -> None:
         proj = self.ws.project
-        dirty = "*" if self.canvas.selection else ""
-        self.setWindowTitle(f"{APP_TITLE} — {proj.name}{dirty}")
+        self.setWindowTitle(f"{proj.name} — {APP_TITLE}")
 
     def _on_select(self, sel: dict | None) -> None:
         self.props.rebuild(sel, self.result, self.wave_sel)
@@ -538,8 +565,6 @@ class MainWindow(QMainWindow):
         except Exception as e:  # noqa: BLE001
             QMessageBox.critical(self, "内部错误", f"{type(e).__name__}: {e}")
             return
-        self.canvas.refresh()
-        self.ver_label.setText(f" v{self.ws.version} ")
         created = r.get("created") or {}
         if note.startswith("粘贴") and created:
             self.canvas.select_many(set(created))
@@ -547,12 +572,8 @@ class MainWindow(QMainWindow):
             cid = next(iter(created))
             if cid.startswith("dev_"):
                 self.canvas.set_selection({"kind": "device", "id": cid})
-        QTimer.singleShot(0, lambda: self.props.rebuild(
-            self.canvas.selection, self.result, self.wave_sel))
-        self.history.refresh()
-        self.sim.refresh_netlist()
-        self.nets.refresh()
-        self._update_title()
+        # Property editors may still be emitting editingFinished in this stack.
+        QTimer.singleShot(0, self.reload_all)
         if r["diff"].get("summary"):
             self.statusBar().showMessage(r["diff"]["summary"], 4000)
 
@@ -585,6 +606,39 @@ class MainWindow(QMainWindow):
             self.canvas.label_threshold = value
             self.settings.setValue("label_threshold", value)
             self.canvas.update()
+
+    def _refresh_layout_actions(self) -> None:
+        for action, enabled in zip((self.act_arrange_selection, self.act_lock_layout, self.act_unlock_layout),
+                                   self.canvas.layout_selection()):
+            action.setEnabled(enabled)
+
+    def _arrange_selection(self) -> None:
+        if self.canvas.layout_selection()[0]:
+            self._show_arrangement(self.canvas.selected_by_kind("device"))
+
+    def _arrange_sheet(self) -> None:
+        self._show_arrangement()
+
+    def _show_arrangement(self, device_ids=None) -> None:
+        from .arrange_ui import ArrangeDialog
+
+        source, version = self.ws.doc, self.ws.version
+        if not source.devices:
+            self.statusBar().showMessage("当前原理图没有器件", 3500)
+            return
+        dialog = ArrangeDialog(self, self.ws, source, device_ids)
+        if dialog.exec() != QDialog.Accepted:
+            return
+        try:
+            self.ws.apply_arrangement(source, version, dialog.planned, dialog.operation)
+        except ValueError as exc:
+            self.statusBar().showMessage(str(exc), 6500)
+            return
+        self.canvas.set_highlight_net(None)
+        self.reload_all()
+        self.canvas.select_many(device_ids or set())
+        self.canvas.fit(animate=True, device_ids=device_ids)
+        self.statusBar().showMessage("已应用重排，可以撤销", 4500)
 
     def _create_array(self) -> None:
         from .array_ui import ArrayDialog
@@ -620,6 +674,29 @@ class MainWindow(QMainWindow):
         self.tabs.setCurrentWidget(self.props)
         self.props.detach_array_dialog(dev, array)
 
+    def _connect_bus(self) -> None:
+        from .bus_ui import BusDialog
+
+        project, doc = self.ws.project, self.ws.doc
+        if doc.raw_spice or not (doc.arrays or any(d.type == "BLOCK" and d.block_pins for d in doc.devices)):
+            self.statusBar().showMessage("当前原理图没有可编辑的阵列或模块引脚", 5000)
+            return
+        wid, version = project.active_worktree_id, project.version
+        selected = self.canvas.selection or {}
+        dev = doc.device(selected.get("id"))
+        array = doc.array_of(dev.id) if dev else None
+        selection = (("array_id", array.id) if array else
+                     ("array_id", selected["id"]) if selected.get("kind") == "array" else
+                     ("device_id", dev.id) if dev else None)
+        dlg = BusDialog(doc, selection, self)
+        if not dlg.exec():
+            return
+        current = self.ws.project
+        if (current.id, current.active_worktree_id, current.version) != (project.id, wid, version):
+            self.statusBar().showMessage("工程已变更，请重新预览批量连线", 5000)
+            return
+        self.apply_ops([dlg.payload()], "批量连线")
+
     def _place_tap(self, x: float, y: float) -> None:
         from .array_ui import TapDialog
         dlg = TapDialog(self)
@@ -652,17 +729,7 @@ class MainWindow(QMainWindow):
         self.canvas.bundle_default = None
 
     def _rotate_selection(self) -> None:
-        ids = self.canvas.selected_by_kind("device")
-        if not ids and self.canvas.selection and self.canvas.selection.get("kind") == "device":
-            ids = {self.canvas.selection["id"]}
-        ops = []
-        for did in ids:
-            dev = self.ws.doc.device(did)
-            if dev and not dev.locked:
-                ops.append({"op": "move_device", "device_id": did,
-                            "rot": (dev.layout.rot + 90) % 360})
-        if ops:
-            self.apply_ops(ops, f"旋转 {len(ops)} 个器件")
+        self.canvas.rotate_selection()
 
     def _about(self) -> None:
         from PySide6.QtWidgets import QMessageBox
@@ -781,9 +848,10 @@ class MainWindow(QMainWindow):
     def _watch_reviews(self) -> None:
         proj = self.ws.project
         displayed = self._displayed_project
-        if (proj.id, proj.version) != displayed:
+        if (proj.id, proj.active_worktree_id, proj.version) != displayed:
             self.ws.invalidate()
-            if proj.id != displayed[0]:
+            if (proj.id, proj.active_worktree_id) != displayed[:2]:
+                self._hierarchy_back.clear()
                 self._show_current_project()
             else:
                 self.reload_all()
@@ -803,6 +871,7 @@ class MainWindow(QMainWindow):
             it.setData(Qt.UserRole, m)
             it.setToolTip("双击放置到画布中央")
             self.module_list.addItem(it)
+        self._filter_library()
 
     def _delete_module(self) -> None:
         item = self.module_list.currentItem()
@@ -867,14 +936,7 @@ class MainWindow(QMainWindow):
         mod = item.data(Qt.UserRole)
         if not mod:
             return
-        for b in self.palette_btns:
-            b.setChecked(False)
-        self.btn_select.setChecked(False)
-        self.btn_wire.setChecked(False)
-        self.btn_label.setChecked(False)
-        self.btn_bundle.setChecked(False)
-        self.btn_probe.setChecked(False)
-        self.canvas.set_tool({"kind": "place_module", "module": mod})
+        self._activate_tool({"kind": "place_module", "module": mod})
         self.statusBar().showMessage(
             f"单击画布放置模块 {mod.get('name')}；双击模块列表可自动放到中央", 8000)
 
@@ -905,40 +967,100 @@ class MainWindow(QMainWindow):
         self.apply_ops([{"op": "relink_block", "device_id": dev_id, "module": mod}],
                        f"重新链接模块 {mod.get('name')}")
 
-    def _edit_block(self, dev_id: str) -> None:
-        """双击 BLOCK：优先进入封装源工程；没有源信息才退回符号编辑。"""
-        dev = next((d for d in self.ws.doc.devices if d.id == dev_id), None)
+    def _open_block(self, dev_id: str) -> None:
+        from app.main import store
+        from app.modules import list_modules
+        from app.project_tree import block_module, resolve_block
+
+        dev = self.ws.doc.device(dev_id)
         if not dev or dev.type != "BLOCK":
             return
-        from app.modules import load_module
-        mod = load_module(dev.block_module or "") if dev.block_module else None
-        source = dev.block_source_project_id or (mod or {}).get("source_project_id")
-        if not source:
-            # 旧模块迁移：按模块名/工程名匹配一次，不修改历史电路。
-            want = str((mod or {}).get("name") or dev.block_name or "").strip().lower()
-            if want:
-                for p in self.ws.projects():
-                    if str(p.get("name", "")).strip().lower() == want:
-                        source = str(p.get("id"))
-                        break
-        if source:
-            try:
-                self.ws.open_project(str(source))
-                self._show_current_project()
-                self.statusBar().showMessage(f"已进入封装工程 {source}", 5000)
-                return
-            except Exception as e:  # noqa: BLE001
-                QMessageBox.warning(self, "进入封装工程失败", str(e))
-        self._edit_symbol(dev)
+        modules = list_modules()
+        link = resolve_block(dev, store.list(), modules)
+        if link["project_id"] and self._open_source(link["project_id"], link["worktree_id"], dev.id):
+            return
+        self._show_embedded(dev, block_module(dev, modules))
+
+    def _open_source(self, pid: str, wid: str | None, device_id: str = "") -> bool:
+        from app.connectivity import build_view
+        from app.main import store
+        from app.project_tree import worktree_document
+
+        try:
+            project = store.project_for(pid)
+            doc, worktree = worktree_document(project, wid)
+        except (OSError, KeyError, ValueError):
+            return False
+        if wid and wid != project.active_worktree_id:
+            title = f"{project.name} / {worktree.get('name', wid)} · v{worktree['version']} · 只读"
+            dialog = QDialog(self)
+            dialog.setWindowTitle(title)
+            dialog.resize(1050, 680)
+            outer = QVBoxLayout(dialog)
+            canvas = SchematicCanvas(self.ws, dialog)
+            canvas.read_only = True
+            canvas.set_override(doc, build_view(doc))
+            outer.addWidget(canvas, 1)
+            buttons = QDialogButtonBox(QDialogButtonBox.Close)
+            buttons.rejected.connect(dialog.reject)
+            outer.addWidget(buttons)
+            QTimer.singleShot(0, canvas.fit)
+            dialog.exec()
+        elif pid != self.ws.project.id:
+            self._hierarchy_back.append((self.ws.project.id, device_id))
+            if not self._open_project_from_manager(pid, via_hierarchy=True):
+                self._hierarchy_back.pop()
+                return False
+        return True
+
+    def _show_embedded(self, dev, module) -> None:
+        definition = dev.block_subckt or module.get("subckt")
+        if not definition:
+            QMessageBox.information(self, "没有可打开的电路", f"{dev.name} 没有可用的源工程或封装网表。")
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"{dev.name} · 封装网表（只读）")
+        dialog.resize(800, 540)
+        outer = QVBoxLayout(dialog)
+        outer.addWidget(QLabel("未找到可用的源原理图 · 当前实例的封装定义"))
+        dependencies = dev.block_dependencies if dev.block_subckt else module.get("dependencies") or []
+        deck = QPlainTextEdit("\n\n".join([*dependencies, definition]))
+        deck.setReadOnly(True)
+        outer.addWidget(deck, 1)
+        buttons = QDialogButtonBox(QDialogButtonBox.Close)
+        buttons.rejected.connect(dialog.reject)
+        outer.addWidget(buttons)
+        dialog.exec()
+
+    def _return_to_parent(self) -> None:
+        if self._hierarchy_back:
+            pid, dev_id = self._hierarchy_back.pop()
+            self.act_parent.setEnabled(bool(self._hierarchy_back))
+            if self._open_project_from_manager(pid, via_hierarchy=True) and self.ws.doc.device(dev_id):
+                self.canvas.set_selection({"kind": "device", "id": dev_id})
+
+    def _selected_block(self):
+        ids = self.canvas.selected_by_kind("device")
+        if len(ids) == 1:
+            dev = self.ws.doc.device(next(iter(ids)))
+            if dev and dev.type == "BLOCK":
+                return dev
+        return None
+
+    def _open_selected_block(self) -> None:
+        dev = self._selected_block()
+        if dev:
+            self._open_block(dev.id)
+        else:
+            self.statusBar().showMessage("请先选中一个封装器件", 4000)
+
+    def _edit_block_symbol(self, dev_id: str) -> None:
+        dev = self.ws.doc.device(dev_id)
+        if dev and dev.type == "BLOCK":
+            self._edit_symbol(dev)
 
     def _edit_symbol_current(self) -> None:
-        dev = next((d for d in self.ws.doc.devices
-                    if self.canvas.selection and d.id == self.canvas.selection.get("id")
-                    and d.type == "BLOCK"), None)
-        if not dev:
-            ids = self.canvas.selected_by_kind("device")
-            dev = next((self.ws.doc.device(x) for x in ids
-                        if self.ws.doc.device(x) and self.ws.doc.device(x).type == "BLOCK"), None)
+        dev = self._selected_block()
         if dev:
             self._edit_symbol(dev)
         else:
@@ -1036,33 +1158,6 @@ class MainWindow(QMainWindow):
 
         QTimer.singleShot(150, poll)
 
-    def _ai_log_tail(self, n: int = 6) -> str:
-        from app.main import AI_LOG
-
-        try:
-            if not AI_LOG.exists():
-                return "（还没有 AI 访问记录）"
-            lines = AI_LOG.read_text(encoding="utf-8", errors="ignore").splitlines()
-            return "\n".join(lines[-n:]) or "（还没有 AI 访问记录）"
-        except OSError:
-            return "（日志读取失败）"
-
-    def _policy(self, key: str, value: str) -> None:
-        self.ws.set_policy({key: value})
-
-    def _review(self, rid: str, ok: bool) -> None:
-        msg = self.ws.approve(rid, ok)
-        self.statusBar().showMessage(msg, 5000)
-        self.reload_all()
-
-    def _switch_project(self, idx: int) -> None:
-        pid = self.proj_combo.itemData(idx)
-        if not pid or pid == self.ws.project.id:
-            return
-        self.ws.open_project(pid)
-        self._remember_recent(pid)
-        self._show_current_project()
-
     def _show_current_project(self) -> None:
         self.result = None
         self.run_id = None
@@ -1072,24 +1167,36 @@ class MainWindow(QMainWindow):
         self.canvas.set_op(None, False)
         self.act_op.setEnabled(False)
         self.wave_dock.hide()
+        self._set_tool_kind("select")
         self.canvas.set_selection(None)
         self.reload_all(initial=True)
         QTimer.singleShot(120, self.canvas.auto_fit)
 
     def _open_project_tree(self) -> None:
-        dlg = ProjectMindMap(self.ws, self._open_project_from_manager,
-                             self._copy_block_node, self)
-        dlg.exec()
-
-    def _copy_block_node(self, pid: str) -> None:
+        from app.main import _deck_errors, store
         from app.modules import list_modules
-        mod = next((m for m in list_modules()
-                    if str(m.get("source_project_id")) == str(pid)), None)
+        from app.project_tree import block_module, build_tree, worktree_document
+
+        root = build_tree(store, self.ws.project.id, check=_deck_errors)["root"]
+        dlg = ProjectMindMap(root, self._copy_block_node, self)
+        if not dlg.exec():
+            return
+        node = dlg.chosen
+        if node["project_id"] and self._open_source(node["project_id"], node.get("worktree_id")):
+            return
+        if node.get("parent_project_id"):
+            proj = store.project_for(node["parent_project_id"])
+            doc, _ = worktree_document(proj, node.get("parent_worktree_id"))
+            dev = doc.device(node["device_id"])
+            if dev:
+                self._show_embedded(dev, block_module(dev, list_modules()))
+
+    def _copy_block_node(self, module_id: str) -> None:
+        from app.modules import load_module
+
+        mod = load_module(module_id)
         if mod:
             self.canvas.set_block_clipboard(mod)
-            self.statusBar().showMessage(f"已复制封装节点 {mod.get('name')}", 4000)
-        else:
-            self.statusBar().showMessage("该节点没有可放置的封装模块", 4000)
 
     def _open_worktree_manager(self) -> None:
         dlg = WorktreeDialog(self.ws, self)
@@ -1100,41 +1207,29 @@ class MainWindow(QMainWindow):
 
     def _open_project_manager(self) -> None:
         dlg = ProjectManagerDialog(
-            self.ws, self._open_project_from_manager,
-            self._new_project, self._delete_project_id, self)
-        dlg.exec()
-
-    def _fill_recent_menu(self) -> None:
-        menu = self.btn_recent.menu()
-        menu.clear()
-        projects = {str(p.get("id")): p for p in self.ws.projects()}
-        shown = 0
-        for pid in self._recent_ids:
-            p = projects.get(str(pid))
-            if not p:
-                continue
-            act = menu.addAction(str(p.get("name") or pid))
-            act.triggered.connect(lambda _=False, x=str(pid): self._open_project_from_manager(x))
-            shown += 1
-            if shown >= 8:
-                break
-        if not shown:
-            a = menu.addAction("（暂无最近工程）")
-            a.setEnabled(False)
+            self.ws, self._recent_ids, self._new_project, self._delete_project_id, self)
+        if dlg.exec() and dlg.chosen:
+            self._open_project_from_manager(dlg.chosen)
 
     def _remember_recent(self, pid: str) -> None:
         self._recent_ids = [str(pid)] + [x for x in self._recent_ids if str(x) != str(pid)]
         self._recent_ids = self._recent_ids[:8]
         self.settings.setValue("recent_projects", json.dumps(self._recent_ids))
 
-    def _open_project_from_manager(self, pid: str) -> None:
+    def _open_project_from_manager(self, pid: str, *, via_hierarchy: bool = False) -> bool:
+        if pid == self.ws.project.id:
+            self._remember_recent(pid)
+            return True
         try:
-            self.ws.open_project(pid)
+            self.ws.open_project(pid, export=not via_hierarchy)
             self._remember_recent(pid)
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "打开工程失败", str(e))
-            return
+            return False
+        if not via_hierarchy:
+            self._hierarchy_back.clear()
         self._show_current_project()
+        return True
 
     def _delete_project_id(self, pid: str) -> None:
         proj = next((p for p in self.ws.projects() if p.get("id") == pid), None)
@@ -1144,85 +1239,53 @@ class MainWindow(QMainWindow):
                 self, "删除工程",
                 f"删除工程「{proj.get('name')}」及其 runs/revisions/history？\n此操作不可撤销。") != QMessageBox.Yes:
             return
+        previous = self.ws.project.id
         try:
             self.ws.delete_project(pid)
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "删除失败", str(e))
             return
-        self.result = None
-        self.wave_sel = set()
-        self.reload_all(initial=True)
+        self._hierarchy_back = [(p, d) for p, d in self._hierarchy_back if p != pid]
+        self.act_parent.setEnabled(bool(self._hierarchy_back))
+        if self.ws.project.id != previous:
+            self._show_current_project()
 
-    def _delete_project(self) -> None:
-        proj = self.ws.project
-        if not proj:
-            return
-        if QMessageBox.question(
-                self, "删除工程",
-                f"删除工程「{proj.name}」及其 runs/revisions/history？\n此操作不可撤销。") != QMessageBox.Yes:
-            return
-        try:
-            self.ws.delete_project(proj.id)
-        except Exception as e:  # noqa: BLE001
-            QMessageBox.warning(self, "删除失败", str(e))
-            return
-        self.result = None
-        self.wave_sel = set()
-        self.reload_all(initial=True)
-
-    def _new_project(self) -> None:
+    def _new_project(self) -> bool:
         from PySide6.QtWidgets import QInputDialog
         name, ok = QInputDialog.getText(self, "新建工程", "工程名称：", text="new_circuit")
         if not ok or not name.strip():
-            return
+            return False
         try:
             self.ws.new_project(name.strip())
         except Exception as e:  # noqa: BLE001
             QMessageBox.warning(self, "无法新建工程", str(e))
-            return
-        self.result = None
-        self.wave_sel = set()
-        self.canvas.set_op(None, False)
-        self.act_op.setEnabled(False)
-        self.wave_dock.hide()
-        self.reload_all(initial=True)
+            return False
+        self._hierarchy_back.clear()
+        self._remember_recent(self.ws.project.id)
+        self._show_current_project()
+        return True
 
     # ---------------- 工具 ----------------
+    def _activate_tool(self, tool: dict) -> None:
+        for kind, action in self.tool_actions.items():
+            action.setChecked(kind == tool["kind"])
+        for dtype, button in self.palette_btns.items():
+            button.setChecked(tool.get("type") == dtype)
+        self.canvas.set_tool(tool)
+        self.canvas.setFocus()
+
     def _set_tool_kind(self, kind: str) -> None:
-        for b in self.palette_btns:
-            b.setChecked(False)
-        self.btn_select.setChecked(kind == "select")
-        self.btn_wire.setChecked(kind == "wire")
-        self.btn_label.setChecked(kind == "label")
-        self.btn_bundle.setChecked(kind == "bundle")
-        self.btn_probe.setChecked(kind == "probe")
-        self.canvas.set_tool({"kind": kind})
-        self.statusBar().showMessage({
-            "select": "选择：拖动空白框选（完全框住才选中），Ctrl 加选，Ctrl+R 旋转",
-            "wire": "走线：单击起点，移动鼠标，单击转向；点引脚/导线或 Enter 结束",
-            "label": "网名：点引脚或导线，输入名称；点引脚会钉住",
-            "bundle": "线束：单击起点、终点；成员仍是彼此独立的线",
-            "probe": "探针：点导线测电压，点器件引脚测电流",
-        }.get(kind, kind), 8000)
+        self._activate_tool({"kind": kind})
 
     def _pick_tool(self, dtype: str) -> None:
-        self.btn_select.setChecked(False)
-        self.btn_wire.setChecked(False)
-        self.btn_label.setChecked(False)
-        self.btn_bundle.setChecked(False)
-        self.btn_probe.setChecked(False)
-        for b, t in zip(self.palette_btns,
-                        ["R", "C", "L", "V", "I", "NMOS", "PMOS", "GND", "BUSTAP"]):
-            b.setChecked(t == dtype)
-        self.canvas.set_tool({"kind": "place", "type": dtype})
+        self._activate_tool({"kind": "place", "type": dtype})
 
     def _pick_library_entry(self, item: QListWidgetItem) -> None:
         data = item.data(Qt.UserRole)
         if not data:
             return
         dtype = "NMOS" if data["kind"] == "nmos" else "PMOS"
-        self._pick_tool(dtype)
-        self.canvas.set_tool({"kind": "place", "type": dtype,
+        self._activate_tool({"kind": "place", "type": dtype,
                               "model": {"library_id": data["lib"], "model": data["model"],
                                         "entry_id": data["entry"]}})
 
@@ -1302,7 +1365,7 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(
                 f"仿真 {st}：{job.error or info.get('error', '')}", 12000)
             if st == "failed":
-                self.tabs.setCurrentWidget(self.sim)
+                self.tabs.setCurrentWidget(self.sim_scroll)
                 self.sim.tabs.setCurrentIndex(1)
             return
         result = job.result
@@ -1342,7 +1405,6 @@ class MainWindow(QMainWindow):
             self.wave.set_result(result)
             self.wave_dock.show()
             self.wave_dock.raise_()
-            self.act_ana.setEnabled(True)
             if script:
                 self.statusBar().showMessage(
                     f"自定义仿真完成：{script.get('title') or script.get('name') or ''}", 8000)
@@ -1469,7 +1531,7 @@ class MainWindow(QMainWindow):
             c.update()
         elif cmd == "tool":
             kind = str(args.get("kind") or "select")
-            if kind not in ("select", "wire", "label", "bundle", "probe"):
+            if kind not in TOOLS and kind != "bundle":
                 raise ValueError(f"未知工具 {kind}")
             self._set_tool_kind(kind)
         elif cmd == "select":
@@ -1622,16 +1684,14 @@ class MainWindow(QMainWindow):
     # ---------------- HTTP ----------------
     def start_http(self) -> dict:
         st = self.ai_server.start()
-        if getattr(self, "ai", None):
-            self.ai_global.set_http_status(st)
+        self.ai_global.set_http_status(st)
         if getattr(self, "http_timer", None):
             self.http_timer.start()
         return st
 
     def stop_http(self) -> dict:
         st = self.ai_server.stop()
-        if getattr(self, "ai", None):
-            self.ai_global.set_http_status(st)
+        self.ai_global.set_http_status(st)
         return st
 
     def showEvent(self, ev) -> None:  # noqa: N802

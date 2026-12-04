@@ -64,10 +64,7 @@ def main() -> None:
     check("可以再次开启", wait_until(lambda: _port_open(), 10), st["state"])
 
     # 切到反相器
-    for i in range(w.proj_combo.count()):
-        if str(w.proj_combo.itemText(i)).startswith("02_"):
-            w.proj_combo.setCurrentIndex(i)
-            break
+    w._open_project_from_manager(next(p["id"] for p in w.ws.projects() if p["name"].startswith("02_")))
     pump(900)
     check("切换到反相器工程", w.ws.project.name == "02_cmos_inverter", w.ws.project.name)
 
@@ -148,10 +145,7 @@ def main() -> None:
     check("历史列表有记录", w.history.list.count() > 0, f"{w.history.list.count()} 条")
 
     print("== 7. 放置器件与画导线（画布真实点击）==")
-    for i in range(w.proj_combo.count()):
-        if str(w.proj_combo.itemText(i)).startswith("untitled"):
-            w.proj_combo.setCurrentIndex(i)
-            break
+    w._open_project_from_manager(next(p["id"] for p in w.ws.projects() if p["name"].startswith("untitled")))
     pump(700)
     n_dev = len(w.ws.doc.devices)
     w._pick_tool("R")
@@ -164,7 +158,7 @@ def main() -> None:
     check("放置后自动选中", bool(w.canvas.selection) and w.canvas.selection["id"] == newdev.id)
 
     n_wire = len(w.ws.doc.wires)
-    w.btn_wire.click()
+    w.tool_actions["wire"].trigger()
     p1 = w.canvas.to_screen(newdev.layout.x, newdev.layout.y - 30)
     p2 = w.canvas.to_screen(newdev.layout.x, newdev.layout.y + 30)
     QTest.mouseClick(w.canvas, Qt.LeftButton, Qt.NoModifier, QPoint(int(p1.x()), int(p1.y())))
@@ -178,10 +172,7 @@ def main() -> None:
     pump(300)
 
     print("== 8. 器件标签跟随（负坐标不能钉死）==")
-    for i in range(w.proj_combo.count()):
-        if str(w.proj_combo.itemText(i)).startswith("02_"):
-            w.proj_combo.setCurrentIndex(i)
-            break
+    w._open_project_from_manager(next(p["id"] for p in w.ws.projects() if p["name"].startswith("02_")))
     pump(700)
     dev = next(d for d in w.ws.doc.devices if d.name == "MN")
     ox, oy = dev.layout.x, dev.layout.y

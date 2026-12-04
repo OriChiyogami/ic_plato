@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { api } from "./api";
 import type {
   Library,
   ProjectPayload,
@@ -568,20 +569,16 @@ export function AiPanel({ ctx }: { ctx: PanelCtx }) {
   const [examples, setExamples] = useState<{ endpoints: string[]; markdown: string } | null>(null);
 
   useEffect(() => {
-    fetch("/api/ai/examples").then((r) => r.json()).then(setExamples).catch(() => {});
+    api.aiExamples().then(setExamples).catch(() => {});
   }, []);
 
   const approve = async (id: string, ok: boolean) => {
-    const r = await fetch(`/api/reviews/${id}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ approve: ok }),
-    });
-    if (!r.ok) {
-      toast("审阅失败：" + (await r.text()).slice(0, 200), "error");
-    } else {
+    try {
+      await api.review(id, ok, payload.project.id);
       toast(ok ? "已通过并应用" : "已拒绝");
       await reload();
+    } catch (e) {
+      toast(`审阅失败：${(e as Error).message}`, "error");
     }
   };
 
@@ -630,7 +627,7 @@ export function AiPanel({ ctx }: { ctx: PanelCtx }) {
         </div>
         <pre className="code small">{`curl -X POST http://127.0.0.1:8017/api/ai/apply \\
   -H "Content-Type: application/json" \\
-  -d '{"base_version": ${payload.project.version},
+  -d '{"project_id":"${payload.project.id}","base_version": ${payload.project.version},
        "ops": [{"op":"update_device","device_id":"${payload.doc.devices[0]?.id ?? "dev_x"}",
                 "params":{"w":"2u"}}]}'`}</pre>
         <div className="hint">完整示例见 docs/ai_api_examples.md 与 examples/ai_client.py</div>

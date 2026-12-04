@@ -55,30 +55,17 @@ ICPLATO_HOME=D:/ic_plato/.build/tmp_proj
 
 ### 3.1 选择、框选、拖拽
 
-- 鼠标按下：`desktop/canvas.py::mousePressEvent`
-- 开始整体拖拽：`SchematicCanvas._begin_drag`
-  - 收集 `_drag_group`（器件）、`_drag_wires`、`_drag_bundles`、`_drag_labels`
-- 拖动中：`mouseMoveEvent` 更新 `_drag_delta`
-- 松手：`_finish_drag`
-  - 先对选中的导线/线束/自由标签发 `update_wire` / `update_bundle` / `update_label`
-  - 再对器件发 `move_device`，让未选中的外部导线走自动重布
-- 框选：`items_inside` + `mouseReleaseEvent` 的 `_box` 分支
-- 复制：`copy_selection`（器件/导线/线束/标签/探针）
-- 粘贴：`paste_clipboard` → `backend/app/ops.py::_paste_selection`
+- `desktop/editor_tools.py` 定义工具名、快捷键、提示；菜单和画布使用同一组工具。
+- `SchematicCanvas._begin_drag` 从选择集创建 `desktop/drag.py::DragGesture`。它保存按下时的电路，不修改 Store。
+- 移到另一个网格点才重新求解；绘图读取派生的 `CircuitView`。松手以实际释放位置提交一个 `move_selection`，不把每个对象拆成独立操作。
+- 浏览器在 `Canvas.tsx` 合并连续指针事件，用只读 `preview-move` 显示预测；取消、卸载或过期的响应不提交。
 
-> 选择集是 `multi_selection`；框选后直接在任意选中器件/导线上拖动，会整体移动。
+### 3.2 移动的电气不变量
 
-### 3.2 移动后拓扑修复 / 自动重布
-
-- 单独拖导线：`_update_wire` 会保留原本贴在引脚/导线上的端点，并把路径避障、补直角；成组拖动时 `preserve_pins=False`，端点和器件一起走。
-
-- 后端入口：`backend/app/ops.py::_move_device`
-- 旧/新引脚对照、端点跟随：`_remap_wires`
-- 局部吸附悬空端点：`_repair_moved_topology`
-- 斜线补直角：`_orthogonalize_wire`
-- 移动时器件排斥区检查：`_move_device` 里的 `keepout_rect` / `_rect_overlap` / `_seg_hits`
-
-调试：移动后如果线脱开，先看 `_remap_wires` 是否匹配到旧引脚；再看 `_repair_moved_topology` 的 24 单位半径是否覆盖端点。
+- `backend/app/editor_move.py::MoveScene` 用 `connectivity.py` 的坐标键和线段索引辨认接点，不用屏幕点击容差判定电气连接。
+- 先变换所有器件，再拉伸导线；按原有接点分段，尽量保留人工折点并维持 T 分支。比较前后各网络的器件引脚、原始线、网名和地；不能保持则拒绝整个操作。
+- `ops.apply_ops` 的 `move_device`、`move_selection` 和属性布局更新走同一规划器。显式改线仍是不同的拓扑操作。
+- 最小反例放到 `backend/tests/test_editor_moves.py`；按下/预览/松手/撤销与外部并发问题放到 `desktop/tests/test_sync.py`。
 
 ### 3.3 排斥区 / 走线
 
@@ -137,9 +124,9 @@ ICPLATO_HOME=D:/ic_plato/.build/tmp_proj
 
 ### 3.8 工程重名与迁移
 
-- `backend/app/store.py::_dedupe_project_names`：启动时把历史重名改成 `name_1`、`name_2`
+- 历史重名按工程 ID 区分；列表和打开操作不再自动改名。
 - `Store.create` / `Store.commit` 都用磁盘工程列表判重
-- `_migrate_mos_pins`：MOS 旧引脚 `(0,±40)` → 新折脚 `(20,±40)`，保持旧线不脱开
+- 未标记的旧工作树仍在内存兼容旧 MOS 引脚；显式保存写入工作树几何格式标记，已保存的新图重开时不再猜测哪些端点要迁移。
 
 ### 3.9 诊断列表
 
@@ -152,19 +139,17 @@ ICPLATO_HOME=D:/ic_plato/.build/tmp_proj
 
 ### 4.1 复现移动/断线问题
 
-1. 用临时工程复现，避免动用户数据：
-   ```bash
-   ICPLATO_HOME=D:/ic_plato/.build/repro python run_desktop.pyw
-   ```
-2. 打开工程后执行移动，检查：
-   - `projects/<id>/circuit.json` 的 `wires[].points`
-   - 网络/引脚是否仍同 net（检查器或 `/api/ai/circuit`）
-3. 如果怀疑路由：单独调用
-   ```python
-   from app.keepout import route_points, obstacles, path_clear
-   from app.connectivity import build_view
-   ```
-4. 更新 `backend/tests/test_spice_deck.py`，把复现缩成 1 个测试。
+复制最小反例到临时 `ICPLATO_HOME`，只在副本上操作。先比引脚与导线所属网络，再比预览/提交的 `wires[].points`；撤销后原图应完全还原。
+
+```powershell
+# 从仓库根目录运行；浏览器验收需要本机 Chrome 和 Python playwright。
+Push-Location backend; python -m unittest discover -s tests; Pop-Location
+python -m unittest discover -s desktop/tests
+npm --prefix frontend run build
+python tools/check_editor_browser.py
+```
+
+示例仿真的验收条件是移动前后电气网表语句、时间轴及每条曲线逐样本一致，不是原始文件字节相同：旧的 electrical_hash 包括线的几何，网表头注释可能变化。
 
 ### 4.2 诊断不出现 / 重复
 
@@ -174,7 +159,7 @@ ICPLATO_HOME=D:/ic_plato/.build/tmp_proj
 
 ### 4.3 UI 卡顿
 
-- 移动后修复只处理“端点接近旧/新引脚”的导线（`_repair_moved_topology`）；
+- 先测 `MoveScene` 初始化与单帧 `plan` 耗时，区分接点索引、路径搜索和整图连通性校验；
 - A* 只对小范围网格（`route_segment` 的 120 边界）展开；
 - 若大工程卡，先确认没有对每条线反复 `build_view`；`view` 有缓存，`_obs_cache` 也缓存器件排斥区。
 

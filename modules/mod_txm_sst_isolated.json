@@ -1,0 +1,561 @@
+{
+  "id": "mod_txm_sst_isolated",
+  "name": "txm_sst_isolated",
+  "pins": [
+    {
+      "name": "u0out",
+      "x": -60,
+      "y": -317.3,
+      "side": "left"
+    },
+    {
+      "name": "d0out",
+      "x": -60,
+      "y": -259.6,
+      "side": "left"
+    },
+    {
+      "name": "u0outb",
+      "x": -60,
+      "y": -201.9,
+      "side": "left"
+    },
+    {
+      "name": "d0outb",
+      "x": -60,
+      "y": -144.2,
+      "side": "left"
+    },
+    {
+      "name": "u1out",
+      "x": -60,
+      "y": -86.5,
+      "side": "left"
+    },
+    {
+      "name": "d1out",
+      "x": -60,
+      "y": -28.8,
+      "side": "left"
+    },
+    {
+      "name": "u1outb",
+      "x": -60,
+      "y": 28.8,
+      "side": "left"
+    },
+    {
+      "name": "d1outb",
+      "x": -60,
+      "y": 86.5,
+      "side": "left"
+    },
+    {
+      "name": "u2out",
+      "x": -60,
+      "y": 144.2,
+      "side": "left"
+    },
+    {
+      "name": "d2out",
+      "x": -60,
+      "y": 201.9,
+      "side": "left"
+    },
+    {
+      "name": "u2outb",
+      "x": -60,
+      "y": 259.6,
+      "side": "left"
+    },
+    {
+      "name": "d2outb",
+      "x": -60,
+      "y": 317.3,
+      "side": "left"
+    },
+    {
+      "name": "u3out",
+      "x": 60,
+      "y": -317.3,
+      "side": "right"
+    },
+    {
+      "name": "d3out",
+      "x": 60,
+      "y": -259.6,
+      "side": "right"
+    },
+    {
+      "name": "u3outb",
+      "x": 60,
+      "y": -201.9,
+      "side": "right"
+    },
+    {
+      "name": "d3outb",
+      "x": 60,
+      "y": -144.2,
+      "side": "right"
+    },
+    {
+      "name": "nrz",
+      "x": 60,
+      "y": -86.5,
+      "side": "right"
+    },
+    {
+      "name": "pam4",
+      "x": 60,
+      "y": -28.8,
+      "side": "right"
+    },
+    {
+      "name": "pgp",
+      "x": 60,
+      "y": 28.8,
+      "side": "right"
+    },
+    {
+      "name": "ngn",
+      "x": 60,
+      "y": 86.5,
+      "side": "right"
+    },
+    {
+      "name": "vdd",
+      "x": 60,
+      "y": 144.2,
+      "side": "right"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": 201.9,
+      "side": "right"
+    },
+    {
+      "name": "outp",
+      "x": 60,
+      "y": 259.6,
+      "side": "right"
+    },
+    {
+      "name": "outn",
+      "x": 60,
+      "y": 317.3,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_84c123117b:G",
+    "net:pin:dev_f68754ff66:G",
+    "net:pin:dev_66224dcbb6:G",
+    "net:pin:dev_8bf43b6453:G",
+    "net:pin:dev_53fb2a66a9:G",
+    "net:pin:dev_f1d8e25e16:G",
+    "net:pin:dev_43e4271a1f:G",
+    "net:pin:dev_6556e67dab:G",
+    "net:pin:dev_f0d8161a4b:G",
+    "net:pin:dev_e18bc707d2:G",
+    "net:pin:dev_734b36c07b:G",
+    "net:pin:dev_f0ffc4f4d0:G",
+    "net:pin:dev_ddcb54132d:G",
+    "net:pin:dev_5ac2fcbef0:G",
+    "net:pin:dev_7afff3f278:G",
+    "net:pin:dev_5cbada7abf:G",
+    "net:pin:dev_f6b7fb5135:nrz",
+    "net:pin:dev_f6b7fb5135:pam4",
+    "net:pin:dev_f6b7fb5135:gp",
+    "net:pin:dev_f6b7fb5135:gn",
+    "net:pin:dev_84c123117b:S",
+    "net:pin:dev_f68754ff66:S",
+    "net:pin:dev_f6b7fb5135:out",
+    "net:pin:dev_0f54111f8a:out"
+  ],
+  "port_names": [
+    "u0out",
+    "d0out",
+    "u0outb",
+    "d0outb",
+    "u1out",
+    "d1out",
+    "u1outb",
+    "d1outb",
+    "u2out",
+    "d2out",
+    "u2outb",
+    "d2outb",
+    "u3out",
+    "d3out",
+    "u3outb",
+    "d3outb",
+    "nrz",
+    "pam4",
+    "pgp",
+    "ngn",
+    "vdd",
+    "vss",
+    "outp",
+    "outn"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -375.0,
+      "w": 90,
+      "h": 750,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -317.3
+        ],
+        [
+          -45,
+          -317.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -259.6
+        ],
+        [
+          -45,
+          -259.6
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -201.9
+        ],
+        [
+          -45,
+          -201.9
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -144.2
+        ],
+        [
+          -45,
+          -144.2
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -86.5
+        ],
+        [
+          -45,
+          -86.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -28.8
+        ],
+        [
+          -45,
+          -28.8
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          28.8
+        ],
+        [
+          -45,
+          28.8
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          86.5
+        ],
+        [
+          -45,
+          86.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          144.2
+        ],
+        [
+          -45,
+          144.2
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          201.9
+        ],
+        [
+          -45,
+          201.9
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          259.6
+        ],
+        [
+          -45,
+          259.6
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          317.3
+        ],
+        [
+          -45,
+          317.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -317.3
+        ],
+        [
+          60.0,
+          -317.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -259.6
+        ],
+        [
+          60.0,
+          -259.6
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -201.9
+        ],
+        [
+          60.0,
+          -201.9
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -144.2
+        ],
+        [
+          60.0,
+          -144.2
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -86.5
+        ],
+        [
+          60.0,
+          -86.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -28.8
+        ],
+        [
+          60.0,
+          -28.8
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          28.8
+        ],
+        [
+          60.0,
+          28.8
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          86.5
+        ],
+        [
+          60.0,
+          86.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          144.2
+        ],
+        [
+          60.0,
+          144.2
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          201.9
+        ],
+        [
+          60.0,
+          201.9
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          259.6
+        ],
+        [
+          60.0,
+          259.6
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          317.3
+        ],
+        [
+          60.0,
+          317.3
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_sst_isolated u0out d0out u0outb d0outb u1out d1out u1outb d1outb u2out d2out u2outb d2outb u3out d3out u3outb d3outb nrz pam4 pgp ngn vdd vss outp outn\nmupp0 drvp u0out vdd vdd pch28 W=30.1u L=30n\nmdnp0 drvp d0out vss vss nch28 W=17.5u L=30n\nmupp1 drvp u1out vdd vdd pch28 W=30.1u L=30n\nmdnp1 drvp d1out vss vss nch28 W=17.5u L=30n\nmupp2 drvp u2out vdd vdd pch28 W=30.1u L=30n\nmdnp2 drvp d2out vss vss nch28 W=17.5u L=30n\nmupp3 drvp u3out vdd vdd pch28 W=30.1u L=30n\nmdnp3 drvp d3out vss vss nch28 W=17.5u L=30n\nmupn0 drvn d0outb vdd vdd pch28 W=30.1u L=30n\nmdnn0 drvn u0outb vss vss nch28 W=17.5u L=30n\nmupn1 drvn d1outb vdd vdd pch28 W=30.1u L=30n\nmdnn1 drvn u1outb vss vss nch28 W=17.5u L=30n\nmupn2 drvn d2outb vdd vdd pch28 W=30.1u L=30n\nmdnn2 drvn u2outb vss vss nch28 W=17.5u L=30n\nmupn3 drvn d3outb vdd vdd pch28 W=30.1u L=30n\nmdnn3 drvn u3outb vss vss nch28 W=17.5u L=30n\nxzp drvp outp ngn pgp nrz pam4 vdd vss txm_z_isolated\nxzn drvn outn ngn pgp nrz pam4 vdd vss txm_z_isolated\n.ends txm_sst_isolated",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b",
+    ".subckt txm_z_isolated a out gn gp nrz pam4 vdd vss\nrmain a out 209\nrnrzi a nrz_in 46.0\nxnrz nrzb nrz vdd vss txh_inv_b\nmnrzn nrz_in nrz nrz_r vss nch28 W=10u L=30n\nmnrzp nrz_in nrzb nrz_r vdd pch28 W=16u L=30n\nrnrz nrz_r out 46.0\nrpam4i a pam4_in 220.0\nxpam4 pam4b pam4 vdd vss txh_inv_b\nmpam4n pam4_in pam4 pam4_r vss nch28 W=10u L=30n\nmpam4p pam4_in pam4b pam4_r vdd pch28 W=16u L=30n\nrpam4 pam4_r out 220.0\nrfi a fa 100\nmfinen fa gn fb vss nch28 W=4u L=30n\nmfinep fa gp fb vdd pch28 W=6.4u L=30n\nrfo fb out 120\n.ends txm_z_isolated"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 08f SST with ballasted mode switches",
+    "devices": 18
+  }
+}

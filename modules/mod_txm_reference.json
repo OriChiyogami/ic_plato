@@ -1,0 +1,186 @@
+{
+  "id": "mod_txm_reference",
+  "name": "txm_reference",
+  "pins": [
+    {
+      "name": "nrz",
+      "x": -60,
+      "y": -72.0,
+      "side": "left"
+    },
+    {
+      "name": "pam3",
+      "x": -60,
+      "y": -24.0,
+      "side": "left"
+    },
+    {
+      "name": "pam4",
+      "x": -60,
+      "y": 24.0,
+      "side": "left"
+    },
+    {
+      "name": "vdd",
+      "x": -60,
+      "y": 72.0,
+      "side": "left"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": -60.0,
+      "side": "right"
+    },
+    {
+      "name": "refn",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "refp",
+      "x": 60,
+      "y": 60.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_f66d692743:inv_b_a",
+    "net:pin:dev_db296662e6:inv_b_a",
+    "net:pin:dev_7342792f5b:inv_b_a",
+    "net:pin:dev_f66d692743:inv_b_vdd",
+    "net:pin:dev_f66d692743:inv_b_vss",
+    "net:pin:dev_6f188fdbb4:S",
+    "net:pin:dev_71d4dac7d7:S"
+  ],
+  "port_names": [
+    "nrz",
+    "pam3",
+    "pam4",
+    "vdd",
+    "vss",
+    "refn",
+    "refp"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -120.0,
+      "w": 90,
+      "h": 240,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -72.0
+        ],
+        [
+          -45,
+          -72.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -24.0
+        ],
+        [
+          -45,
+          -24.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          24.0
+        ],
+        [
+          -45,
+          24.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          72.0
+        ],
+        [
+          -45,
+          72.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -60.0
+        ],
+        [
+          60.0,
+          -60.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          60.0
+        ],
+        [
+          60.0,
+          60.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_reference nrz pam3 pam4 vdd vss refn refp\nxnrz nrzb nrz vdd vss txh_inv_b\nrnrzna vdd nrzn 1000\nrnrznb nrzn vss 2000\nmnrznn nrzn nrz refn vss nch28 W=1.2u L=30n\nmnrznp nrzn nrzb refn vdd pch28 W=2u L=30n\nrnrzpa vdd nrzp 2000\nrnrzpb nrzp vss 1000\nmnrzpn nrzp nrz refp vss nch28 W=1.2u L=30n\nmnrzpp nrzp nrzb refp vdd pch28 W=2u L=30n\nxpam3 pam3b pam3 vdd vss txh_inv_b\nrpam3na vdd pam3n 1000\nrpam3nb pam3n vss 4000\nmpam3nn pam3n pam3 refn vss nch28 W=1.2u L=30n\nmpam3np pam3n pam3b refn vdd pch28 W=2u L=30n\nrpam3pa vdd pam3p 4000\nrpam3pb pam3p vss 1000\nmpam3pn pam3p pam3 refp vss nch28 W=1.2u L=30n\nmpam3pp pam3p pam3b refp vdd pch28 W=2u L=30n\nxpam4 pam4b pam4 vdd vss txh_inv_b\nrpam4na vdd pam4n 1000\nrpam4nb pam4n vss 3000\nmpam4nn pam4n pam4 refn vss nch28 W=1.2u L=30n\nmpam4np pam4n pam4b refn vdd pch28 W=2u L=30n\nrpam4pa vdd pam4p 3000\nrpam4pb pam4p vss 1000\nmpam4pn pam4p pam4 refp vss nch28 W=1.2u L=30n\nmpam4pp pam4p pam4b refp vdd pch28 W=2u L=30n\nrbiasn refn vss 100meg\nrbiasp refp vss 100meg\n.ends txm_reference",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 10 Replica reference dividers",
+    "devices": 29
+  }
+}

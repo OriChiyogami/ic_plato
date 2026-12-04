@@ -1,0 +1,120 @@
+{
+  "id": "mod_txh_buf_b",
+  "name": "txh_buf_b",
+  "pins": [
+    {
+      "name": "buf_b_y",
+      "x": -60,
+      "y": -25.0,
+      "side": "left"
+    },
+    {
+      "name": "buf_b_a",
+      "x": -60,
+      "y": 25.0,
+      "side": "left"
+    },
+    {
+      "name": "buf_b_vdd",
+      "x": 60,
+      "y": -25.0,
+      "side": "right"
+    },
+    {
+      "name": "buf_b_vss",
+      "x": 60,
+      "y": 25.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_ce11fa6f97:inv_b_y",
+    "net:pin:dev_fe4c25a9b9:inv_b_a",
+    "net:pin:dev_fe4c25a9b9:inv_b_vdd",
+    "net:pin:dev_fe4c25a9b9:inv_b_vss"
+  ],
+  "port_names": [
+    "buf_b_y",
+    "buf_b_a",
+    "buf_b_vdd",
+    "buf_b_vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -75.0,
+      "w": 90,
+      "h": 150,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -25.0
+        ],
+        [
+          -45,
+          -25.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          25.0
+        ],
+        [
+          -45,
+          25.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -25.0
+        ],
+        [
+          60.0,
+          -25.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          25.0
+        ],
+        [
+          60.0,
+          25.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_buf_b buf_b_y buf_b_a buf_b_vdd buf_b_vss\nx1_buf_b buf_b_n1 buf_b_a buf_b_vdd buf_b_vss txh_inv_b\nx2_buf_b buf_b_y buf_b_n1 buf_b_vdd buf_b_vss txh_inv_b\n.ends txh_buf_b",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 10 Standard cells",
+    "devices": 2
+  }
+}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "./api";
-import { Canvas, type Selection, type Tool } from "./Canvas";
+import { Canvas, tools, type Selection, type Tool } from "./Canvas";
 import { AiPanel, HistoryPanel, Inspector, SimPanel, type PanelCtx } from "./Panels";
 import { Waveform } from "./Waveform";
 import type {
@@ -15,10 +15,44 @@ import type { Transform } from "./geometry";
 
 type Tab = "props" | "sim" | "history" | "ai";
 
+function editScope(payload: ProjectPayload) {
+  return { project_id: payload.project.id, base_version: payload.project.version };
+}
+
 export default function App() {
   const [symbols, setSymbols] = useState<Record<string, SymbolDef>>({});
   const [libraries, setLibraries] = useState<Library[]>([]);
-  const [payload, setPayload] = useState<ProjectPayload | null>(null);
+  const [projects, setProjects] = useState<any[]>([]);
+  const [initial, open] = useState<ProjectPayload | null>(null);
+  const [bootErr, setBootErr] = useState<string | null>(null);
+  useEffect(() => {
+    Promise.all([api.symbols(), api.libraries(), api.project(), api.projects()])
+      .then(([sym, libs, project, list]) => {
+        setSymbols(sym); setLibraries(libs.libraries); setProjects(list.projects); open(project);
+      }).catch((e) => setBootErr(e.message));
+  }, []);
+  if (bootErr) {
+    return (
+      <div className="boot-error">
+        <h2>无法连接后端</h2>
+        <p>{bootErr}</p>
+        <p className="mono">请确认已运行：cd backend &amp;&amp; python -m uvicorn app.main:app --port 8017</p>
+      </div>
+    );
+  }
+  if (!initial) return <div className="boot-loading">正在载入工程…</div>;
+
+  return <ProjectWorkspace key={initial.project.id} initial={initial} symbols={symbols} libraries={libraries}
+    projects={projects} setProjects={setProjects} open={open} />;
+}
+
+// A tab owns its displayed project. Switching it discards gestures, results and late UI responses together.
+function ProjectWorkspace({ initial, symbols, libraries, projects, setProjects, open }: {
+  initial: ProjectPayload; symbols: Record<string, SymbolDef>; libraries: Library[];
+  projects: any[]; setProjects: (p: any[]) => void; open: (p: ProjectPayload) => void;
+}) {
+  const [payload, setPayload] = useState(initial);
+  const id = initial.project.id;
   const [tool, setTool] = useState<Tool>({ kind: "select" });
   const [sel, setSelState] = useState<Selection>(null);
   // 选中器件/导线/标签时自动切到属性页，符合"点一下就想看参数"的直觉
@@ -41,8 +75,6 @@ export default function App() {
   const [waveSel, setWaveSel] = useState<Set<string>>(new Set());
   const [history, setHistory] = useState<any[]>([]);
   const [diff, setDiff] = useState<any>(null);
-  const [projects, setProjects] = useState<any[]>([]);
-  const [bootErr, setBootErr] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
 
   const notify = useCallback((text: string, kind: "info" | "error" = "info") => {
@@ -51,46 +83,28 @@ export default function App() {
     toastTimer.current = window.setTimeout(() => setToast(null), kind === "error" ? 9000 : 3500);
   }, []);
 
-  const refreshHistory = useCallback(async () => {
+  const refreshHistory = useCallback(async (id: string) => {
     try {
-      const h = await api.history();
+      const h = await api.history(id);
       setHistory(h.history);
     } catch { /* ignore */ }
   }, []);
 
-  const boot = useCallback(async () => {
-    try {
-      const [sym, libs, proj, plist] = await Promise.all([
-        api.symbols(), api.libraries(), api.project(), api.projects(),
-      ]);
-      setSymbols(sym);
-      setLibraries(libs.libraries);
-      setPayload(proj);
-      setProjects(plist.projects);
-      await refreshHistory();
-    } catch (e: any) {
-      setBootErr(e?.message ?? String(e));
-    }
-  }, [refreshHistory]);
-
-  useEffect(() => { void boot(); }, [boot]);
-
+  useEffect(() => { void refreshHistory(id); }, [id, refreshHistory]);
   const reload = useCallback(async () => {
-    const p = await api.project();
-    setPayload(p);
+    setPayload(await api.project(id));
     setProjects((await api.projects()).projects);
-    await refreshHistory();
-  }, [refreshHistory]);
+    await refreshHistory(id);
+  }, [id, refreshHistory, setProjects]);
 
   const apply = useCallback(
     async (ops: Record<string, unknown>[], note = "") => {
-      if (!payload) return null;
       try {
-        const r = await api.apply(ops, payload.project.version, { note });
+        const r = await api.apply(ops, payload.project.version, { note, project_id: payload.project.id });
         if (r.status === "applied") {
           setPayload(r.payload);
           if (r.diff?.summary) notify(r.diff.summary);
-          void refreshHistory();
+          void refreshHistory(payload.project.id);
         } else if (r.status === "pending_review") {
           notify("修改包含拓扑变更，已提交审阅（AI 面板确认后才生效）");
           await reload();
@@ -117,53 +131,53 @@ export default function App() {
 
   const undo = useCallback(async () => {
     try {
-      setPayload(await api.undo());
-      void refreshHistory();
+      setPayload(await api.undo(editScope(payload)));
+      void refreshHistory(payload.project.id);
       notify("已撤销");
     } catch (e: any) {
       notify(e.message ?? "无法撤销", "error");
     }
-  }, [notify, refreshHistory]);
+  }, [notify, refreshHistory, payload]);
 
   const redo = useCallback(async () => {
     try {
-      setPayload(await api.redo());
-      void refreshHistory();
+      setPayload(await api.redo(editScope(payload)));
+      void refreshHistory(payload.project.id);
       notify("已重做");
     } catch (e: any) {
       notify(e.message ?? "无法重做", "error");
     }
-  }, [notify, refreshHistory]);
+  }, [notify, refreshHistory, payload]);
 
   const restore = useCallback(async (v: number) => {
     try {
-      setPayload(await api.restore(v));
-      void refreshHistory();
+      setPayload(await api.restore(v, editScope(payload)));
+      void refreshHistory(payload.project.id);
       notify(`已恢复到 v${v}（生成新版本）`);
     } catch (e: any) {
       notify(e.message ?? "恢复失败", "error");
     }
-  }, [notify, refreshHistory]);
+  }, [notify, refreshHistory, payload]);
 
   const loadDiff = useCallback(async (v: number) => {
     try {
-      setDiff(await api.diff(Math.max(0, v - 1), v));
+      setDiff(await api.diff(id, Math.max(0, v - 1), v));
     } catch (e: any) {
       notify(e.message ?? "无法读取差异", "error");
     }
-  }, [notify]);
+  }, [id, notify]);
 
   const refreshNetlist = useCallback(async (corner?: string, analysis?: string) => {
     try {
-      const n = await api.netlist(corner, analysis);
+      const n = await api.netlist(id, corner, analysis);
       setNetlist({ text: n.text, errors: n.errors, warnings: n.warnings });
     } catch { /* ignore */ }
-  }, []);
+  }, [id]);
 
   const startRun = useCallback(
     async (analysis: string, settings: Record<string, unknown>) => {
       try {
-        const r = await api.run(analysis, settings);
+        const r = await api.run(editScope(payload), analysis, settings);
         setRunId(r.run_id);
         setRunInfo({ run_id: r.run_id, status: "queued", created: "", elapsed: 0, error: "", warnings: [], exit_code: null, snapshot: r.snapshot });
         setLog("");
@@ -172,7 +186,7 @@ export default function App() {
         notify(e?.message ?? "启动仿真失败", "error");
       }
     },
-    [notify],
+    [notify, payload],
   );
 
   const cancelRun = useCallback(async () => {
@@ -189,11 +203,11 @@ export default function App() {
 
     const tick = async () => {
       try {
-        const info = await api.runStatus(runId);
+        const info = await api.runStatus(runId, id);
         if (stopped) return;
         setRunInfo(info);
         if (info.status === "done") {
-          const res = await api.result(runId);
+          const res = await api.result(runId, id);
           if (stopped) return;
           setResult(res);
           if (res.analysis !== "op") {
@@ -211,13 +225,13 @@ export default function App() {
             setOpHash(null);
           }
           setWaveOpen(true);
-          const lg = await api.log(runId);
+          const lg = await api.log(runId, id);
           setLog(lg.log);
           notify(`${res.analysis.toUpperCase()} 完成：${res.scale.length} 点`);
           return;
         }
         if (info.status === "failed" || info.status === "cancelled") {
-          const lg = await api.log(runId);
+          const lg = await api.log(runId, id);
           setLog(lg.log);
           notify(info.error || "仿真失败", "error");
           return;
@@ -232,7 +246,7 @@ export default function App() {
       stopped = true;
       window.clearTimeout(timer);
     };
-  }, [runId, notify]);
+  }, [id, runId, notify]);
 
   // 快捷键
   useEffect(() => {
@@ -244,27 +258,29 @@ export default function App() {
         e.shiftKey ? void redo() : void undo();
         return;
       }
-      if (!sel || !payload) return;
+      if (e.key === "Escape") { setSelState(null); setTool({ kind: "select" }); return; }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        const t = tools.find((item) => item.key === e.key.toUpperCase());
+        if (t) { setTool({ kind: t.kind }); return; }
+      }
+      if (!sel || tool.kind !== "select") return;
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         if (sel.kind === "device") void apply([{ op: "delete_device", device_id: sel.id }]);
         else if (sel.kind === "wire") void apply([{ op: "delete_wire", wire_id: sel.id }]);
         else if (sel.kind === "label") void apply([{ op: "delete_label", label_id: sel.id }]);
         setSelState(null);
-      } else if (e.key.toLowerCase() === "r" && sel.kind === "device") {
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r" && sel.kind === "device") {
+        e.preventDefault();
         const d = payload.doc.devices.find((x) => x.id === sel.id);
         if (d) void apply([{ op: "move_device", device_id: d.id, rot: (d.layout.rot + 90) % 360 }]);
-      } else if (e.key === "Escape") {
-        setSelState(null);
-        setTool({ kind: "select" });
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sel, payload, apply, undo, redo]);
+  }, [sel, payload, apply, undo, redo, tool.kind]);
 
-  const ctx: PanelCtx | null = useMemo(() => {
-    if (!payload) return null;
+  const ctx: PanelCtx = useMemo(() => {
     return {
       payload, symbols, libraries, selection: sel, setSelection: setSel,
       apply, reload, toast: notify,
@@ -279,23 +295,12 @@ export default function App() {
       restore: (v) => void restore(v),
       policy: payload.project.policy,
       setPolicy: (p) => {
-        api.policy(p).then(() => reload()).catch((e) => notify(e.message, "error"));
+        api.policy(id, p).then(() => reload()).catch((e) => notify(e.message, "error"));
       },
     };
   }, [payload, symbols, libraries, sel, apply, reload, notify, runId, runInfo, result, log,
       netlist, startRun, cancelRun, refreshNetlist, history, diff, loadDiff, undo, redo, restore,
       waveSel]);
-
-  if (bootErr) {
-    return (
-      <div className="boot-error">
-        <h2>无法连接后端</h2>
-        <p>{bootErr}</p>
-        <p className="mono">请确认已运行：cd backend &amp;&amp; python -m uvicorn app.main:app --port 8017</p>
-      </div>
-    );
-  }
-  if (!payload || !ctx) return <div className="boot-loading">正在载入工程…</div>;
 
   // 结果是否过期，以"当前电路的电气哈希"实时判断，不依赖服务端上次返回的标记
   const stale = result ? result.electrical_hash !== payload.electrical_hash : false;
@@ -313,9 +318,7 @@ export default function App() {
           className="proj-select"
           value={payload.project.id}
           onChange={async (e) => {
-            setPayload(await api.openProject(e.target.value));
-            setResult(null); setOp(null); setRunId(null); setSelState(null);
-            await refreshHistory();
+            open(await api.openProject(e.target.value));
           }}
         >
           {projects.map((p) => (
@@ -326,7 +329,7 @@ export default function App() {
         <div className="ver">v{payload.project.version}</div>
         <button onClick={() => void undo()} title="撤销 Ctrl+Z">↶</button>
         <button onClick={() => void redo()} title="重做 Ctrl+Shift+Z">↷</button>
-        <button onClick={async () => { await api.save(); notify("已保存到工程目录"); }}>保存</button>
+        <button onClick={async () => { try { await api.save(editScope(payload)); notify("已保存到工程目录"); } catch (e) { notify((e as Error).message, "error"); } }}>保存</button>
 
         <div className="spacer" />
         <button
@@ -356,13 +359,6 @@ export default function App() {
                 <span>{symbols[t]?.label ?? t}</span>
               </button>
             ))}
-          </div>
-
-          <div className="panel-title">工具</div>
-          <div className="row wrap">
-            <button className={tool.kind === "select" ? "on" : ""} onClick={() => setTool({ kind: "select" })}>选择</button>
-            <button className={tool.kind === "wire" ? "on" : ""} onClick={() => setTool({ kind: "wire" })}>导线</button>
-            <button className={tool.kind === "label" ? "on" : ""} onClick={() => setTool({ kind: "label" })}>网名</button>
           </div>
 
           <div className="panel-title">工艺库</div>
@@ -407,10 +403,9 @@ export default function App() {
             onClick={async () => {
               const name = window.prompt("新工程名称", "circuit_" + (payload.project.version + 1));
               if (name) {
-                setPayload(await api.newProject(name));
-                setResult(null); setOp(null); setRunId(null); setSelState(null);
-                await refreshHistory();
-                notify("已新建工程");
+                const opened = await api.newProject(name);
+                setProjects((await api.projects()).projects);
+                open(opened);
               }
             }}
           >
@@ -419,7 +414,15 @@ export default function App() {
         </aside>
 
         <main className="center">
+          <nav className="sheet-tools" aria-label="原理图工具">
+            <strong>原理图</strong>
+            {tools.map((t) => <button key={t.kind} className={tool.kind === t.kind ? "on" : ""}
+              title={`${t.label} (${t.key})`} aria-pressed={tool.kind === t.kind} onClick={() => setTool({ kind: t.kind })}>
+              <span className={`tool-icon ${t.kind}`} aria-hidden="true" />{t.label}
+            </button>)}
+          </nav>
           <Canvas
+            project={payload.project}
             doc={payload.doc}
             view={payload.view}
             symbols={symbols}
@@ -467,7 +470,7 @@ export default function App() {
               </button>
             ))}
           </div>
-          <div className="tab-body">
+          <div key={tab} className="tab-body">
             {tab === "props" && <Inspector ctx={ctx} />}
             {tab === "sim" && <SimPanel ctx={ctx} />}
             {tab === "history" && <HistoryPanel ctx={ctx} />}

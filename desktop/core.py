@@ -21,8 +21,8 @@ if getattr(sys, "frozen", False):
     ROOT = resolve_data_root(Path(sys.executable).resolve().parent)
     os.environ["ICPLATO_HOME"] = str(ROOT)
 else:
-    ROOT = Path(__file__).resolve().parents[1]
-    BACKEND = ROOT / "backend"
+    ROOT = resolve_data_root()
+    BACKEND = Path(__file__).resolve().parents[1] / "backend"
     if str(BACKEND) not in sys.path:
         sys.path.insert(0, str(BACKEND))
 
@@ -170,7 +170,7 @@ class BatchJob:
 class Workspace:
     def __init__(self) -> None:
         self.data_root = ROOT
-        self._view_cache: tuple[tuple[str, int], Any] | None = None
+        self._view_cache: tuple[tuple[str, str, int], Any] | None = None
 
     # ---------------- 工程 ----------------
     @property
@@ -187,7 +187,7 @@ class Workspace:
 
     def view(self):
         proj = store.require()
-        key = (proj.id, proj.version)
+        key = (proj.id, proj.active_worktree_id, proj.version)
         if self._view_cache and self._view_cache[0] == key:
             return self._view_cache[1]
         v = build_view(proj.doc)
@@ -207,10 +207,11 @@ class Workspace:
         except Exception:  # noqa: BLE001
             pass
 
-    def open_project(self, pid: str) -> None:
+    def open_project(self, pid: str, *, export: bool = True) -> None:
         store.open(pid)
         self.invalidate()
-        self.export_artifacts()
+        if export:
+            self.export_artifacts()
 
     def new_project(self, name: str) -> None:
         store.create(name)
@@ -262,12 +263,21 @@ class Workspace:
             applied = apply_ops(proj.doc, ops, registry)
         except OpError as e:
             raise ValueError(str(e)) from None
+        return self._commit_applied(proj, base, applied, ops, note)
+
+    def apply_arrangement(self, source, version, planned, operation) -> None:
+        proj = store.require()
+        if proj.doc is not source or proj.version != version:
+            raise ValueError("工程已更新，不能应用旧的重排预览")
+        self._commit_applied(proj, version, planned, [operation], planned.summary[0])
+
+    def _commit_applied(self, proj, base, applied, ops, note):
         diff = diff_docs(proj.doc, applied.doc)
         store.commit(applied.doc, author="human",
-                     summary=note or diff["summary"] or "修改电路", ops=ops)
+                     summary=note or diff["summary"] or "修改电路", ops=ops, project=proj, expected_version=base)
         self.invalidate()
         self.export_artifacts()
-        return {"status": "applied", "version": store.require().version, "base": base,
+        return {"status": "applied", "version": proj.version, "base": base,
                 "diff": diff, "created": applied.created,
                 "warnings": []}
 
@@ -509,28 +519,14 @@ class Workspace:
         proj = store.require()
         return [{"id": k, **v} for k, v in proj.pending_reviews.items()]
 
-    def approve(self, rid: str, ok: bool) -> str:
-        proj = store.require()
-        r = proj.pending_reviews.get(rid)
-        if not r:
-            return "审阅请求不存在"
-        if not ok:
-            proj.pending_reviews.pop(rid, None)
-            return "已拒绝"
-        if r["base_version"] != proj.version:
-            proj.pending_reviews.pop(rid, None)
-            return "电路已变动，该修改已过期"
+    def approve(self, rid: str, ok: bool, project_id: str) -> None:
+        from fastapi import HTTPException
+        from app.main import ReviewAction, review
         try:
-            applied = apply_ops(proj.doc, r["ops"], registry)
-        except OpError as e:
-            proj.pending_reviews.pop(rid, None)
-            return f"应用失败：{e}"
-        diff = diff_docs(proj.doc, applied.doc)
-        store.commit(applied.doc, author="human",
-                     summary=f"审阅通过：{diff['summary']}", ops=r["ops"])
-        proj.pending_reviews.pop(rid, None)
+            review(rid, ReviewAction(approve=ok, project_id=project_id))
+        except HTTPException as exc:
+            raise ValueError(exc.detail["message"]) from None
         self.invalidate()
-        return "已通过并应用"
 
 
 def nature_label(lib) -> str:

@@ -24,26 +24,19 @@
 - 失败时没有整批事务回滚；需要先备份 + dry-run + 逐工程事务。
 - 旧父工程的 BLOCK 可能是 `block_module=None`，只按名称匹配，存在误更新风险。
 
-### 4. Store 版本/历史与 Worktree 不是同粒度
+### 4. 旧历史没有工作树归属
 
-- `version/history/revisions` 仍是工程级；Worktree 只是完整文档副本。
-- 切 Worktree 后版本可能重复/跳跃；history 没有 worktree_id 字段。
-- 需要新增 `worktree_id` 到 Revision，并按 Worktree 分历史或明确全局历史语义。
+新编辑和切换工作树使用工程内递增的版本号；切换会清空本地撤销栈，但不会覆盖较早的修订。已有历史中重号或缺失的快照不能靠新算法恢复，历史列表也不是按工作树过滤的。
 
-### 5. Project.save_doc 副作用
+### 5. 保存不是跨文件事务
 
-- 保存工程会同时写 `circuit.json`、active worktree、worktree metadata、project.json、sim.json。
-- 在 `project_for` 迁移时会触发写盘；只读查询不应产生副作用。
-- 应拆成 `load_*`, `save_*`, `migrate_*`，读操作不写。
+读取旧工程不再自动重命名或写迁移文件；旧 MOS 符号在未标记工作树中仍做内存兼容。保存会同时写电路、工作树、元数据与仿真设置，各文件独立替换；多进程同时写同一数据目录或保存途中掉电不在保证范围内。
 
 ## P1：功能不完整
 
-### 6. 拖动幻线/断线
+### 6. 拖动：已验收与边界
 
-- `desktop/canvas.py::_finish_drag` 已跳过“选中且接在选中器件上的线”的独立 update，
-  但预览阶段仍可能画出偏移线。
-- 尚未用用户截图的具体工程做鼠标级回归。
-- 需要画布交互测试：预览、drop、ops、连接性、撤销。
+桌面、浏览器预览和提交共用 `MoveScene`。鼠标回归覆盖框选移动、取消、单步撤销、保存重开和并发修改；RC 与反相器副本通过真实仿真对照。没有覆盖每一个历史工程。密集区域找不到保持连接的路径时会拒绝落点，不是全局自动布线器。若复现异常，保留移动前副本、选中对象及位移，不要扩大连接半径。
 
 ### 7. 幻影线束
 
@@ -82,7 +75,7 @@
 
 ### 12. `backend/app/main.py` 过大
 
-2270 行，混合：
+仍混合：
 - Pydantic body
 - 项目路由
 - 电路 ops
@@ -104,7 +97,7 @@ routers/paper.py
 
 ### 13. `desktop/canvas.py` 过大
 
-2232 行，混合：
+移动规划和手势已拆出，其余仍混合：
 - 绘制
 - hit test
 - 拖拽
@@ -139,7 +132,7 @@ help 示例用 contract 生成。
 
 ## P3：工程/构建
 
-- 打包脚本把 `projects/modules/libraries` 与源码目录耦合。
+- 打包只发布运行时；独立部署仍需指定自己的工程/模型数据目录。
 - 测试数据与真实项目混在 `projects/`；需要分离 fixtures。
-- 没有 CI；本地测试 54 backend + 9 desktop。
+- 没有 CI；编辑器回归入口与独立浏览器验收见 `DEV_GUIDE.md` §4.1。
 - `ai_global.json` 是运行时全局状态，不应提交。

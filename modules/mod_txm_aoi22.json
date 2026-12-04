@@ -1,0 +1,184 @@
+{
+  "id": "mod_txm_aoi22",
+  "name": "txm_aoi22",
+  "pins": [
+    {
+      "name": "y",
+      "x": -60,
+      "y": -72.0,
+      "side": "left"
+    },
+    {
+      "name": "a",
+      "x": -60,
+      "y": -24.0,
+      "side": "left"
+    },
+    {
+      "name": "en_a",
+      "x": -60,
+      "y": 24.0,
+      "side": "left"
+    },
+    {
+      "name": "b",
+      "x": -60,
+      "y": 72.0,
+      "side": "left"
+    },
+    {
+      "name": "en_b",
+      "x": 60,
+      "y": -60.0,
+      "side": "right"
+    },
+    {
+      "name": "vdd",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": 60.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_2eb5952569:D",
+    "net:pin:dev_2eb5952569:G",
+    "net:pin:dev_df28ea1d27:G",
+    "net:pin:dev_c9d4a9816c:G",
+    "net:pin:dev_a4391fb2ae:G",
+    "net:pin:dev_51643ce8ec:S",
+    "net:pin:dev_2eb5952569:B"
+  ],
+  "port_names": [
+    "y",
+    "a",
+    "en_a",
+    "b",
+    "en_b",
+    "vdd",
+    "vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -120.0,
+      "w": 90,
+      "h": 240,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -72.0
+        ],
+        [
+          -45,
+          -72.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -24.0
+        ],
+        [
+          -45,
+          -24.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          24.0
+        ],
+        [
+          -45,
+          24.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          72.0
+        ],
+        [
+          -45,
+          72.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -60.0
+        ],
+        [
+          60.0,
+          -60.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          60.0
+        ],
+        [
+          60.0,
+          60.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_aoi22 y a en_a b en_b vdd vss\nmn0a y a n0 vss nch28 W=3.6u L=30n\nmn0b n0 en_a vss vss nch28 W=3.6u L=30n\nmp00 p a vdd vdd pch28 W=6u L=30n\nmp01 p en_a vdd vdd pch28 W=6u L=30n\nmn1a y b n1 vss nch28 W=3.6u L=30n\nmn1b n1 en_b vss vss nch28 W=3.6u L=30n\nmp10 y b p vdd pch28 W=6u L=30n\nmp11 y en_b p vdd pch28 W=6u L=30n\n.ends txm_aoi22",
+  "dependencies": [],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 06c AOI22 selector and inverter",
+    "devices": 8
+  }
+}

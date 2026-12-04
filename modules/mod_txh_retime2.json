@@ -1,0 +1,256 @@
+{
+  "id": "mod_txh_retime2",
+  "name": "txh_retime2",
+  "pins": [
+    {
+      "name": "retime2_laneb2",
+      "x": -60,
+      "y": -110.0,
+      "side": "left"
+    },
+    {
+      "name": "retime2_vdd",
+      "x": -60,
+      "y": -55.0,
+      "side": "left"
+    },
+    {
+      "name": "retime2_vss",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "retime2_d2",
+      "x": -60,
+      "y": 55.0,
+      "side": "left"
+    },
+    {
+      "name": "retime2_rt2_1",
+      "x": -60,
+      "y": 110.0,
+      "side": "left"
+    },
+    {
+      "name": "retime2_rt2_3",
+      "x": 60,
+      "y": -110.0,
+      "side": "right"
+    },
+    {
+      "name": "retime2_rttrunk2_4",
+      "x": 60,
+      "y": -55.0,
+      "side": "right"
+    },
+    {
+      "name": "retime2_rttrunk3_4",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "retime2_rttrunk0_4",
+      "x": 60,
+      "y": 55.0,
+      "side": "right"
+    },
+    {
+      "name": "retime2_rttrunk1_4",
+      "x": 60,
+      "y": 110.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_2ac1e601a0:tx_dff_d",
+    "net:pin:dev_745d4521b0:buf_h_vdd",
+    "net:pin:dev_745d4521b0:buf_h_vss",
+    "net:pin:dev_1d90181a4a:p",
+    "net:pin:dev_920ab6904b:tx_dff_q",
+    "net:pin:dev_37929c4dc9:tx_dff_q",
+    "net:pin:dev_745d4521b0:buf_h_a",
+    "net:pin:dev_e22e82c80d:buf_h_a",
+    "net:pin:dev_2b5c6d7272:buf_h_a",
+    "net:pin:dev_3134705404:buf_h_a"
+  ],
+  "port_names": [
+    "retime2_laneb2",
+    "retime2_vdd",
+    "retime2_vss",
+    "retime2_d2",
+    "retime2_rt2_1",
+    "retime2_rt2_3",
+    "retime2_rttrunk2_4",
+    "retime2_rttrunk3_4",
+    "retime2_rttrunk0_4",
+    "retime2_rttrunk1_4"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -165.0,
+      "w": 90,
+      "h": 330,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -110.0
+        ],
+        [
+          -45,
+          -110.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -55.0
+        ],
+        [
+          -45,
+          -55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          55.0
+        ],
+        [
+          -45,
+          55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          110.0
+        ],
+        [
+          -45,
+          110.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -110.0
+        ],
+        [
+          60.0,
+          -110.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -55.0
+        ],
+        [
+          60.0,
+          -55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          55.0
+        ],
+        [
+          60.0,
+          55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          110.0
+        ],
+        [
+          60.0,
+          110.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_retime2 retime2_laneb2 retime2_vdd retime2_vss retime2_d2 retime2_rt2_1 retime2_rt2_3 retime2_rttrunk2_4 retime2_rttrunk3_4 retime2_rttrunk0_4 retime2_rttrunk1_4\nxck2_0_retime2 retime2_rtck2_0 retime2_rttrunk2_4 retime2_vdd retime2_vss txh_buf_h\nxrt2_0_retime2 retime2_rt2_0 retime2_laneb2 retime2_rtck2_0 retime2_vdd retime2_vss txh_tx_dff\nxck2_1_retime2 retime2_rtck2_1 retime2_rttrunk3_4 retime2_vdd retime2_vss txh_buf_h\nxrt2_1_retime2 retime2_rt2_1 retime2_rt2_0 retime2_rtck2_1 retime2_vdd retime2_vss txh_tx_dff\nxck2_2_retime2 retime2_rtck2_2 retime2_rttrunk0_4 retime2_vdd retime2_vss txh_buf_h\nxrt2_2_retime2 retime2_rt2_2 retime2_rt2_1 retime2_rtck2_2 retime2_vdd retime2_vss txh_tx_dff\nxck2_3_retime2 retime2_rtck2_3 retime2_rttrunk1_4 retime2_vdd retime2_vss txh_buf_h\nxrt2_3_retime2 retime2_rt2_3 retime2_rt2_2 retime2_rtck2_3 retime2_vdd retime2_vss txh_tx_dff\nvdport2_retime2 retime2_d2 retime2_rt2_2 DC 0\n.ends txh_retime2",
+  "dependencies": [
+    ".subckt txh_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vss\nmp_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vdd pch28 W=12u L=30n\nmn_inv_h inv_h_y inv_h_a inv_h_vss inv_h_vss nch28 W=7.2u L=30n\n.ends txh_inv_h",
+    ".subckt txh_buf_h buf_h_y buf_h_a buf_h_vdd buf_h_vss\nx1_buf_h buf_h_n1 buf_h_a buf_h_vdd buf_h_vss txh_inv_h\nx2_buf_h buf_h_y buf_h_n1 buf_h_vdd buf_h_vss txh_inv_h\n.ends txh_buf_h",
+    ".subckt txh_tx_master tx_master_q tx_master_d tx_master_ck tx_master_ckb tx_master_vdd tx_master_vss\nmnin_tx_master tx_master_x tx_master_ck tx_master_d tx_master_vss nch28 W=2.4u L=30n\nmpin_tx_master tx_master_x tx_master_ckb tx_master_d tx_master_vdd pch28 W=4u L=30n\nmpo_tx_master tx_master_q tx_master_x tx_master_vdd tx_master_vdd pch28 W=8u L=30n\nmno_tx_master tx_master_q tx_master_x tx_master_vss tx_master_vss nch28 W=4.8u L=30n\nmpfb_inv_tx_master tx_master_sense_post_n tx_master_q tx_master_vdd tx_master_vdd pch28 W=1u L=30n\nmnfb_inv_tx_master tx_master_fb tx_master_q tx_master_vss tx_master_vss nch28 W=0.6u L=30n\nmnfb_tx_master tx_master_x tx_master_ckb tx_master_fb tx_master_vss nch28 W=1.2u L=30n\nmpfb_tx_master tx_master_sense_post_n tx_master_ck tx_master_fb tx_master_vdd pch28 W=2u L=30n\n.ends txh_tx_master",
+    ".subckt txh_tx_slave tx_slave_q tx_slave_d tx_slave_ck tx_slave_ckb tx_slave_vdd tx_slave_vss\nmnin_tx_slave tx_slave_x tx_slave_ck tx_slave_d tx_slave_vss nch28 W=2.4u L=30n\nmpin_tx_slave tx_slave_x tx_slave_ckb tx_slave_d tx_slave_vdd pch28 W=4u L=30n\nmpo_tx_slave tx_slave_q tx_slave_x tx_slave_vdd tx_slave_vdd pch28 W=10u L=30n\nmno_tx_slave tx_slave_q tx_slave_x tx_slave_vss tx_slave_vss nch28 W=6u L=30n\nmpfb_inv_tx_slave tx_slave_sense_post_n tx_slave_q tx_slave_vdd tx_slave_vdd pch28 W=1u L=30n\nmnfb_inv_tx_slave tx_slave_fb tx_slave_q tx_slave_vss tx_slave_vss nch28 W=0.6u L=30n\nmnfb_tx_slave tx_slave_x tx_slave_ckb tx_slave_fb tx_slave_vss nch28 W=1.2u L=30n\nmpfb_tx_slave tx_slave_sense_post_n tx_slave_ck tx_slave_fb tx_slave_vdd pch28 W=2u L=30n\n.ends txh_tx_slave",
+    ".subckt txh_tx_dff tx_dff_q tx_dff_d tx_dff_ck tx_dff_vdd tx_dff_vss\nmpci_tx_dff tx_dff_ckb tx_dff_ck tx_dff_vdd tx_dff_vdd pch28 W=8u L=30n\nmnci_tx_dff tx_dff_ckb tx_dff_ck tx_dff_vss tx_dff_vss nch28 W=4.8u L=30n\nxm_tx_dff tx_dff_m tx_dff_d tx_dff_ckb tx_dff_ck tx_dff_vdd tx_dff_vss txh_tx_master\nxs_tx_dff tx_dff_q tx_dff_m tx_dff_ck tx_dff_ckb tx_dff_vdd tx_dff_vss txh_tx_slave\n.ends txh_tx_dff"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 14 Retiming lanes",
+    "devices": 9
+  }
+}

@@ -1,0 +1,165 @@
+{
+  "id": "mod_txh_div_d175",
+  "name": "txh_div_d175",
+  "pins": [
+    {
+      "name": "div_d175_vdd",
+      "x": -60,
+      "y": -52.5,
+      "side": "left"
+    },
+    {
+      "name": "div_d175_vss",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "div_d175_ck2",
+      "x": -60,
+      "y": 52.5,
+      "side": "left"
+    },
+    {
+      "name": "div_d175_ck2n",
+      "x": 60,
+      "y": -52.5,
+      "side": "right"
+    },
+    {
+      "name": "div_d175_ck4",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "div_d175_ck4n",
+      "x": 60,
+      "y": 52.5,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_a6f2f97457:S",
+    "net:pin:dev_7f3e74d203:B",
+    "net:pin:dev_555a190643:G",
+    "net:pin:dev_45db08b177:G",
+    "net:pin:dev_6e2cd535c1:buf_h_y",
+    "net:pin:dev_ab7f6f1d6f:buf_h_y"
+  ],
+  "port_names": [
+    "div_d175_vdd",
+    "div_d175_vss",
+    "div_d175_ck2",
+    "div_d175_ck2n",
+    "div_d175_ck4",
+    "div_d175_ck4n"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -105.0,
+      "w": 90,
+      "h": 210,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -52.5
+        ],
+        [
+          -45,
+          -52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          52.5
+        ],
+        [
+          -45,
+          52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -52.5
+        ],
+        [
+          60.0,
+          -52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          52.5
+        ],
+        [
+          60.0,
+          52.5
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_div_d175 div_d175_vdd div_d175_vss div_d175_ck2 div_d175_ck2n div_d175_ck4 div_d175_ck4n\nmpd175m0_div_d175 div_d175_d175_mi div_d175_d175_min div_d175_vdd div_d175_vdd pch28 W=4u L=30n\nmpd175m1_div_d175 div_d175_d175_min div_d175_d175_mi div_d175_vdd div_d175_vdd pch28 W=4u L=30n\nmnd175m0_div_d175 div_d175_d175_mi div_d175_d175_qn div_d175_d175m_tail div_d175_vss nch28 W=8u L=30n\nmnd175m1_div_d175 div_d175_d175_min div_d175_d175_q div_d175_d175m_tail div_d175_vss nch28 W=8u L=30n\nmnd175mt_div_d175 div_d175_d175m_tail div_d175_ck2 div_d175_vss div_d175_vss nch28 W=14u L=30n\nmpd175s0_div_d175 div_d175_d175_q div_d175_d175_qn div_d175_vdd div_d175_vdd pch28 W=4u L=30n\nmpd175s1_div_d175 div_d175_d175_qn div_d175_d175_q div_d175_vdd div_d175_vdd pch28 W=4u L=30n\nmnd175s0_div_d175 div_d175_d175_q div_d175_d175_mi div_d175_d175s_tail div_d175_vss nch28 W=8u L=30n\nmnd175s1_div_d175 div_d175_d175_qn div_d175_d175_min div_d175_d175s_tail div_d175_vss nch28 W=8u L=30n\nmnd175st_div_d175 div_d175_d175s_tail div_d175_ck2n div_d175_vss div_d175_vss nch28 W=14u L=30n\nxd175bp_div_d175 div_d175_ck4 div_d175_d175_q div_d175_vdd div_d175_vss txh_buf_h\nxd175bn_div_d175 div_d175_ck4n div_d175_d175_qn div_d175_vdd div_d175_vss txh_buf_h\n.ends txh_div_d175",
+  "dependencies": [
+    ".subckt txh_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vss\nmp_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vdd pch28 W=12u L=30n\nmn_inv_h inv_h_y inv_h_a inv_h_vss inv_h_vss nch28 W=7.2u L=30n\n.ends txh_inv_h",
+    ".subckt txh_buf_h buf_h_y buf_h_a buf_h_vdd buf_h_vss\nx1_buf_h buf_h_n1 buf_h_a buf_h_vdd buf_h_vss txh_inv_h\nx2_buf_h buf_h_y buf_h_n1 buf_h_vdd buf_h_vss txh_inv_h\n.ends txh_buf_h"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 13 Clock cells",
+    "devices": 12
+  }
+}

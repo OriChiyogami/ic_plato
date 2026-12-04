@@ -1,0 +1,230 @@
+{
+  "id": "mod_txm_zbranch",
+  "name": "txm_zbranch",
+  "pins": [
+    {
+      "name": "a",
+      "x": -60,
+      "y": -100.0,
+      "side": "left"
+    },
+    {
+      "name": "out",
+      "x": -60,
+      "y": -50.0,
+      "side": "left"
+    },
+    {
+      "name": "gn",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "gp",
+      "x": -60,
+      "y": 50.0,
+      "side": "left"
+    },
+    {
+      "name": "nrz",
+      "x": -60,
+      "y": 100.0,
+      "side": "left"
+    },
+    {
+      "name": "pam3",
+      "x": 60,
+      "y": -90.0,
+      "side": "right"
+    },
+    {
+      "name": "pam4",
+      "x": 60,
+      "y": -30.0,
+      "side": "right"
+    },
+    {
+      "name": "vdd",
+      "x": 60,
+      "y": 30.0,
+      "side": "right"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": 90.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_b62d54a3c3:1",
+    "net:pin:dev_dc599d3327:2",
+    "net:pin:dev_f3777fa02c:G",
+    "net:pin:dev_ac5d84a85e:G",
+    "net:pin:dev_df68f44d6e:inv_b_a",
+    "net:pin:dev_ffa9ac71e1:inv_b_a",
+    "net:pin:dev_ca01712d01:inv_b_a",
+    "net:pin:dev_ac5d84a85e:B",
+    "net:pin:dev_f3777fa02c:B"
+  ],
+  "port_names": [
+    "a",
+    "out",
+    "gn",
+    "gp",
+    "nrz",
+    "pam3",
+    "pam4",
+    "vdd",
+    "vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -150.0,
+      "w": 90,
+      "h": 300,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -100.0
+        ],
+        [
+          -45,
+          -100.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -50.0
+        ],
+        [
+          -45,
+          -50.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          50.0
+        ],
+        [
+          -45,
+          50.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          100.0
+        ],
+        [
+          -45,
+          100.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -90.0
+        ],
+        [
+          60.0,
+          -90.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -30.0
+        ],
+        [
+          60.0,
+          -30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          30.0
+        ],
+        [
+          60.0,
+          30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          90.0
+        ],
+        [
+          60.0,
+          90.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_zbranch a out gn gp nrz pam3 pam4 vdd vss\nrfine a coarse 40\nrtrim fine coarse 12\nmtrimn fine gn a vss nch28 W=16u L=30n\nmtrimp fine gp a vdd pch28 W=26u L=30n\nxnrz nrzb nrz vdd vss txh_inv_b\nmnrzn coarse nrz nrz_r vss nch28 W=20u L=30n\nmnrzp coarse nrzb nrz_r vdd pch28 W=32u L=30n\nrnrz nrz_r out 25\nxpam3 pam3b pam3 vdd vss txh_inv_b\nmpam3n coarse pam3 pam3_r vss nch28 W=20u L=30n\nmpam3p coarse pam3b pam3_r vdd pch28 W=32u L=30n\nrpam3 pam3_r out 127\nxpam4 pam4b pam4 vdd vss txh_inv_b\nmpam4n coarse pam4 pam4_r vss nch28 W=20u L=30n\nmpam4p coarse pam4b pam4_r vdd pch28 W=32u L=30n\nrpam4 pam4_r out 76\n.ends txm_zbranch",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 07 Coarse TG bank and analog trim",
+    "devices": 16
+  }
+}

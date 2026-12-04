@@ -1,0 +1,472 @@
+{
+  "id": "mod_txh_sst",
+  "name": "txh_sst",
+  "pins": [
+    {
+      "name": "u0out",
+      "x": -60,
+      "y": -257.7,
+      "side": "left"
+    },
+    {
+      "name": "d0out",
+      "x": -60,
+      "y": -200.5,
+      "side": "left"
+    },
+    {
+      "name": "u0outb",
+      "x": -60,
+      "y": -143.2,
+      "side": "left"
+    },
+    {
+      "name": "d0outb",
+      "x": -60,
+      "y": -85.9,
+      "side": "left"
+    },
+    {
+      "name": "u1out",
+      "x": -60,
+      "y": -28.6,
+      "side": "left"
+    },
+    {
+      "name": "d1out",
+      "x": -60,
+      "y": 28.6,
+      "side": "left"
+    },
+    {
+      "name": "u1outb",
+      "x": -60,
+      "y": 85.9,
+      "side": "left"
+    },
+    {
+      "name": "d1outb",
+      "x": -60,
+      "y": 143.2,
+      "side": "left"
+    },
+    {
+      "name": "u2out",
+      "x": -60,
+      "y": 200.5,
+      "side": "left"
+    },
+    {
+      "name": "d2out",
+      "x": -60,
+      "y": 257.7,
+      "side": "left"
+    },
+    {
+      "name": "u2outb",
+      "x": 60,
+      "y": -257.7,
+      "side": "right"
+    },
+    {
+      "name": "d2outb",
+      "x": 60,
+      "y": -200.5,
+      "side": "right"
+    },
+    {
+      "name": "u3out",
+      "x": 60,
+      "y": -143.2,
+      "side": "right"
+    },
+    {
+      "name": "d3out",
+      "x": 60,
+      "y": -85.9,
+      "side": "right"
+    },
+    {
+      "name": "u3outb",
+      "x": 60,
+      "y": -28.6,
+      "side": "right"
+    },
+    {
+      "name": "d3outb",
+      "x": 60,
+      "y": 28.6,
+      "side": "right"
+    },
+    {
+      "name": "vdd",
+      "x": 60,
+      "y": 85.9,
+      "side": "right"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": 143.2,
+      "side": "right"
+    },
+    {
+      "name": "outp",
+      "x": 60,
+      "y": 200.5,
+      "side": "right"
+    },
+    {
+      "name": "outn",
+      "x": 60,
+      "y": 257.7,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_40d4561772:sst_slice_u0out",
+    "net:pin:dev_40d4561772:sst_slice_d0out",
+    "net:pin:dev_f36988742a:sst_slice_d0out",
+    "net:pin:dev_f36988742a:sst_slice_u0out",
+    "net:pin:dev_c24ec104f6:sst_slice_u0out",
+    "net:pin:dev_c24ec104f6:sst_slice_d0out",
+    "net:pin:dev_d5bec6bc04:sst_slice_d0out",
+    "net:pin:dev_d5bec6bc04:sst_slice_u0out",
+    "net:pin:dev_68754d2baa:sst_slice_u0out",
+    "net:pin:dev_68754d2baa:sst_slice_d0out",
+    "net:pin:dev_e1b9c04ebf:sst_slice_d0out",
+    "net:pin:dev_e1b9c04ebf:sst_slice_u0out",
+    "net:pin:dev_ea2100d190:sst_slice_u0out",
+    "net:pin:dev_ea2100d190:sst_slice_d0out",
+    "net:pin:dev_2580e44a4d:sst_slice_d0out",
+    "net:pin:dev_2580e44a4d:sst_slice_u0out",
+    "net:pin:dev_40d4561772:sst_slice_vdd",
+    "net:pin:dev_40d4561772:sst_slice_vss",
+    "net:pin:dev_41a158778b:2",
+    "net:pin:dev_1571d77120:2"
+  ],
+  "port_names": [
+    "u0out",
+    "d0out",
+    "u0outb",
+    "d0outb",
+    "u1out",
+    "d1out",
+    "u1outb",
+    "d1outb",
+    "u2out",
+    "d2out",
+    "u2outb",
+    "d2outb",
+    "u3out",
+    "d3out",
+    "u3outb",
+    "d3outb",
+    "vdd",
+    "vss",
+    "outp",
+    "outn"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -315.0,
+      "w": 90,
+      "h": 630,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -257.7
+        ],
+        [
+          -45,
+          -257.7
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -200.5
+        ],
+        [
+          -45,
+          -200.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -143.2
+        ],
+        [
+          -45,
+          -143.2
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -85.9
+        ],
+        [
+          -45,
+          -85.9
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -28.6
+        ],
+        [
+          -45,
+          -28.6
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          28.6
+        ],
+        [
+          -45,
+          28.6
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          85.9
+        ],
+        [
+          -45,
+          85.9
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          143.2
+        ],
+        [
+          -45,
+          143.2
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          200.5
+        ],
+        [
+          -45,
+          200.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          257.7
+        ],
+        [
+          -45,
+          257.7
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -257.7
+        ],
+        [
+          60.0,
+          -257.7
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -200.5
+        ],
+        [
+          60.0,
+          -200.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -143.2
+        ],
+        [
+          60.0,
+          -143.2
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -85.9
+        ],
+        [
+          60.0,
+          -85.9
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -28.6
+        ],
+        [
+          60.0,
+          -28.6
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          28.6
+        ],
+        [
+          60.0,
+          28.6
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          85.9
+        ],
+        [
+          60.0,
+          85.9
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          143.2
+        ],
+        [
+          60.0,
+          143.2
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          200.5
+        ],
+        [
+          60.0,
+          200.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          257.7
+        ],
+        [
+          60.0,
+          257.7
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_sst u0out d0out u0outb d0outb u1out d1out u1outb d1outb u2out d2out u2outb d2outb u3out d3out u3outb d3outb vdd vss outp outn\nrseries_p drv_p outp 30.000\nrseries_n drv_n outn 30.000\nxsst_slice0 u0out d0out vdd vss drv_p txh_sst_slice\nxsst_slice1 u1out d1out vdd vss drv_p txh_sst_slice\nxsst_slice2 u2out d2out vdd vss drv_p txh_sst_slice\nxsst_slice3 u3out d3out vdd vss drv_p txh_sst_slice\nxsst_slice4 d0outb u0outb vdd vss drv_n txh_sst_slice\nxsst_slice5 d1outb u1outb vdd vss drv_n txh_sst_slice\nxsst_slice6 d2outb u2outb vdd vss drv_n txh_sst_slice\nxsst_slice7 d3outb u3outb vdd vss drv_n txh_sst_slice\n.ends txh_sst",
+  "dependencies": [
+    ".subckt txh_sst_slice sst_slice_u0out sst_slice_d0out sst_slice_vdd sst_slice_vss sst_slice_drv_p\nvpg_p0_sst_slice sst_slice_pg_p0 sst_slice_u0out DC 0\nvng_p0_sst_slice sst_slice_ng_p0 sst_slice_d0out DC 0\nmpmain_p0_sst_slice sst_slice_drv_p sst_slice_pg_p0 sst_slice_vdd sst_slice_vdd pch28 W=30.100u L=30n\nmnmain_p0_sst_slice sst_slice_drv_p sst_slice_ng_p0 sst_slice_vss sst_slice_vss nch28 W=17.500u L=30n\n.ends txh_sst_slice"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 06 SST main tap",
+    "devices": 10
+  }
+}

@@ -1,0 +1,165 @@
+{
+  "id": "mod_txh_mux2s_b",
+  "name": "txh_mux2s_b",
+  "pins": [
+    {
+      "name": "mux2s_b_y",
+      "x": -60,
+      "y": -52.5,
+      "side": "left"
+    },
+    {
+      "name": "mux2s_b_a",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "mux2s_b_b",
+      "x": -60,
+      "y": 52.5,
+      "side": "left"
+    },
+    {
+      "name": "mux2s_b_sel",
+      "x": 60,
+      "y": -52.5,
+      "side": "right"
+    },
+    {
+      "name": "mux2s_b_vdd",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "mux2s_b_vss",
+      "x": 60,
+      "y": 52.5,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_7c926f32b0:nand2_b_y",
+    "net:pin:dev_0a3e4e500e:nand2_b_a",
+    "net:pin:dev_7dc4427f25:nand2_b_a",
+    "net:pin:dev_4c3b1c14d9:inv_b_a",
+    "net:pin:dev_4c3b1c14d9:inv_b_vdd",
+    "net:pin:dev_4c3b1c14d9:inv_b_vss"
+  ],
+  "port_names": [
+    "mux2s_b_y",
+    "mux2s_b_a",
+    "mux2s_b_b",
+    "mux2s_b_sel",
+    "mux2s_b_vdd",
+    "mux2s_b_vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -105.0,
+      "w": 90,
+      "h": 210,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -52.5
+        ],
+        [
+          -45,
+          -52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          52.5
+        ],
+        [
+          -45,
+          52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -52.5
+        ],
+        [
+          60.0,
+          -52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          52.5
+        ],
+        [
+          60.0,
+          52.5
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_mux2s_b mux2s_b_y mux2s_b_a mux2s_b_b mux2s_b_sel mux2s_b_vdd mux2s_b_vss\nx0_mux2s_b mux2s_b_selb mux2s_b_sel mux2s_b_vdd mux2s_b_vss txh_inv_b\nx1_mux2s_b mux2s_b_n1 mux2s_b_a mux2s_b_sel mux2s_b_vdd mux2s_b_vss txh_nand2_b\nx2_mux2s_b mux2s_b_n2 mux2s_b_b mux2s_b_selb mux2s_b_vdd mux2s_b_vss txh_nand2_b\nx3_mux2s_b mux2s_b_y mux2s_b_n1 mux2s_b_n2 mux2s_b_vdd mux2s_b_vss txh_nand2_b\n.ends txh_mux2s_b",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b",
+    ".subckt txh_nand2_b nand2_b_y nand2_b_a nand2_b_b nand2_b_vdd nand2_b_vss\nmp1_nand2_b nand2_b_y nand2_b_a nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmp2_nand2_b nand2_b_y nand2_b_b nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmn1_nand2_b nand2_b_y nand2_b_a nand2_b_n1 nand2_b_vss nch28 W=2.4u L=30n\nmn2_nand2_b nand2_b_n1 nand2_b_b nand2_b_vss nand2_b_vss nch28 W=2.4u L=30n\n.ends txh_nand2_b"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 10 Standard cells",
+    "devices": 4
+  }
+}

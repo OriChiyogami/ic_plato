@@ -1,0 +1,168 @@
+{
+  "id": "mod_txh_thesis_ser21",
+  "name": "txh_thesis_ser21",
+  "pins": [
+    {
+      "name": "y",
+      "x": -60,
+      "y": -52.5,
+      "side": "left"
+    },
+    {
+      "name": "de",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "do",
+      "x": -60,
+      "y": 52.5,
+      "side": "left"
+    },
+    {
+      "name": "ck",
+      "x": 60,
+      "y": -52.5,
+      "side": "right"
+    },
+    {
+      "name": "vdd",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": 52.5,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_14e752bf8d:thesis_mux2_y",
+    "net:pin:dev_35391ac403:dff_b_d",
+    "net:pin:dev_e999b3151d:dff_b_d",
+    "net:pin:dev_83b5e2a4fb:inv_b_a",
+    "net:pin:dev_83b5e2a4fb:inv_b_vdd",
+    "net:pin:dev_83b5e2a4fb:inv_b_vss"
+  ],
+  "port_names": [
+    "y",
+    "de",
+    "do",
+    "ck",
+    "vdd",
+    "vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -105.0,
+      "w": 90,
+      "h": 210,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -52.5
+        ],
+        [
+          -45,
+          -52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          52.5
+        ],
+        [
+          -45,
+          52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -52.5
+        ],
+        [
+          60.0,
+          -52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          52.5
+        ],
+        [
+          60.0,
+          52.5
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_thesis_ser21 y de do ck vdd vss\nx0 ckb ck vdd vss txh_inv_b\nx1 qe de ck vdd vss txh_dff_b\nx2 qo do ck vdd vss txh_dff_b\nx3 qol qo ckb vdd vss txh_latch_b\nx4 y qol qe ck vdd vss txh_thesis_mux2\n.ends txh_thesis_ser21",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b",
+    ".subckt txh_latch_b latch_b_q latch_b_d latch_b_clk latch_b_vdd latch_b_vss\nx0_latch_b latch_b_clkb latch_b_clk latch_b_vdd latch_b_vss txh_inv_b\nmn1_latch_b latch_b_q latch_b_clk latch_b_d latch_b_vss nch28 W=2.4u L=30n\nmp1_latch_b latch_b_q latch_b_clkb latch_b_d latch_b_vdd pch28 W=4.0u L=30n\nx1_latch_b latch_b_qb latch_b_q latch_b_vdd latch_b_vss txh_inv_b\nx2_latch_b latch_b_q2 latch_b_qb latch_b_vdd latch_b_vss txh_inv_b\nmn2_latch_b latch_b_q latch_b_clkb latch_b_q2 latch_b_vss nch28 W=2.4u L=30n\nmp2_latch_b latch_b_q latch_b_clk latch_b_q2 latch_b_vdd pch28 W=4.0u L=30n\n.ends txh_latch_b",
+    ".subckt txh_dff_b dff_b_q dff_b_d dff_b_clk dff_b_vdd dff_b_vss\nx0_dff_b dff_b_clkb dff_b_clk dff_b_vdd dff_b_vss txh_inv_b\nx1_dff_b dff_b_m dff_b_d dff_b_clkb dff_b_vdd dff_b_vss txh_latch_b\nx2_dff_b dff_b_q dff_b_m dff_b_clk dff_b_vdd dff_b_vss txh_latch_b\n.ends txh_dff_b",
+    ".subckt txh_nand2_b nand2_b_y nand2_b_a nand2_b_b nand2_b_vdd nand2_b_vss\nmp1_nand2_b nand2_b_y nand2_b_a nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmp2_nand2_b nand2_b_y nand2_b_b nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmn1_nand2_b nand2_b_y nand2_b_a nand2_b_n1 nand2_b_vss nch28 W=2.4u L=30n\nmn2_nand2_b nand2_b_n1 nand2_b_b nand2_b_vss nand2_b_vss nch28 W=2.4u L=30n\n.ends txh_nand2_b",
+    ".subckt txh_thesis_mux2 thesis_mux2_y thesis_mux2_a thesis_mux2_b thesis_mux2_sel thesis_mux2_vdd thesis_mux2_vss\nx0_thesis_mux2 thesis_mux2_selb thesis_mux2_sel thesis_mux2_vdd thesis_mux2_vss txh_inv_b\nx1_thesis_mux2 thesis_mux2_n1 thesis_mux2_a thesis_mux2_sel thesis_mux2_vdd thesis_mux2_vss txh_nand2_b\nx2_thesis_mux2 thesis_mux2_n2 thesis_mux2_b thesis_mux2_selb thesis_mux2_vdd thesis_mux2_vss txh_nand2_b\nxhold_thesis_mux2 thesis_mux2_n3 thesis_mux2_a thesis_mux2_b thesis_mux2_vdd thesis_mux2_vss txh_nand2_b\nmp1_thesis_mux2 thesis_mux2_y thesis_mux2_n1 thesis_mux2_vdd thesis_mux2_vdd pch28 W=4u L=30n\nmp2_thesis_mux2 thesis_mux2_y thesis_mux2_n2 thesis_mux2_vdd thesis_mux2_vdd pch28 W=4u L=30n\nmp3_thesis_mux2 thesis_mux2_y thesis_mux2_n3 thesis_mux2_vdd thesis_mux2_vdd pch28 W=4u L=30n\nmn1_thesis_mux2 thesis_mux2_y thesis_mux2_n1 thesis_mux2_mid1 thesis_mux2_vss nch28 W=3.6u L=30n\nmn2_thesis_mux2 thesis_mux2_mid1 thesis_mux2_n2 thesis_mux2_mid2 thesis_mux2_vss nch28 W=3.6u L=30n\nmn3_thesis_mux2 thesis_mux2_mid2 thesis_mux2_n3 thesis_mux2_vss thesis_mux2_vss nch28 W=3.6u L=30n\n.ends txh_thesis_mux2"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 11b 2 to 1 serializer",
+    "devices": 5
+  }
+}

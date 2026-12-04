@@ -4,8 +4,8 @@
   --border: #e2e5ee;
   --text: #1f2937;
   --muted: #6b7280;
-  --accent: #2563eb;
-  --accent-soft: #eef2ff;
+  --accent: #0d6e68;
+  --accent-soft: #e5f3ef;
   --err: #dc2626;
   --warn: #b45309;
   --ok: #047857;
@@ -301,3 +301,19 @@ input:focus, select:focus { outline: 2px solid #bfdbfe; border-color: #93c5fd; }
   height: 100%; gap: 8px; color: var(--muted);
 }
 .boot-error h2 { color: var(--err); margin: 0; }
+
+.sheet-tools { display: flex; align-items: center; gap: 4px; padding: 6px 10px; flex-wrap: wrap;
+  background: #f2f7f5; border-bottom: 1px solid #d3e2dc; }
+.sheet-tools strong { color: #294b45; margin-right: 8px; }
+.sheet-tools button { display: inline-flex; align-items: center; gap: 6px; border-color: transparent; background: transparent; }
+.sheet-tools button.on { color: #145a4e; background: #d6eae3; border-color: #aad0c4; }
+.tool-icon { width: 16px; height: 16px; background: center / contain no-repeat; }
+.tool-icon.select { background-image: url('../../assets/editor/select.svg'); }
+.tool-icon.wire { background-image: url('../../assets/editor/wire.svg'); }
+.tool-icon.label { background-image: url('../../assets/editor/label.svg'); }
+.drag-hint { position: absolute; bottom: 12px; left: 12px; max-width: 62%; padding: 5px 10px;
+  color: white; background: #243c42; border-radius: 6px; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .tab-body, .drag-hint { animation: panel-in .14s ease-out; }
+  @keyframes panel-in { from { opacity: .35; transform: translateY(3px); } }
+}

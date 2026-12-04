@@ -4,7 +4,7 @@
 - `self.ox/oy/k` 是 view transform；
 - painter 在 `_draw_*` 中被 translate/scale 后，绘制必须使用**世界坐标**；
 - 屏幕坐标函数 `to_screen` 只能用于未 transform 的 overlay 绘制；
-- 拖拽预览只是视觉，真正落盘由 `_finish_drag` 生成 ops。
+- 拖拽预览读取 MoveScene 的派生视图，松手后提交同一移动命令。
 
 已知重构点：renderer / hit-test / interaction / clipboard 应拆分。
 """
@@ -14,23 +14,29 @@ import math
 import time
 from typing import Any, Callable
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QTimer, QVariantAnimation, Signal
 from PySide6.QtGui import (
     QColor, QCursor, QFont, QPainter, QPen, QPolygonF,
 )
 from PySide6.QtWidgets import QDialog, QInputDialog, QMenu, QWidget
 
-from .core import Workspace, pin_dirs, pin_positions
-from .display import labels_visible, segment_rect_interval
+from .core import Workspace, pin_positions
+from .drag import DragGesture
+from .editor_tools import TOOLS
+from .display import edge_targets, labels_visible, segment_rect_interval
 from .name_ui import LabelNameDialog, format_name_template, is_template
+from .pin_labels import PinText
+from app.connectivity import SegmentIndex, point_key
 from app.keepout import (
-    inside_keepout, keepout_local, keepout_rect, obstacles, path_clear, route_points,
+    device_envelope, inside_keepout, keepout_local, keepout_rect, obstacles, path_clear, route_points, route_segment,
 )
+from app.signal_names import signal_role
+from app.wire_cleanup import trim_tee_tails
 
 GRID = 10.0
-COL_BG = QColor("#fbfbfd")
-COL_GRID = QColor("#e9ecf3")
-COL_GRID2 = QColor("#dfe3ec")
+COL_BG = QColor("#fafcfb")
+COL_GRID = QColor("#d1dcd9")
+COL_GRID2 = QColor("#a9bdb6")
 COL_WIRE = QColor("#1d4ed8")
 COL_SEL = QColor("#f59e0b")
 COL_SYM = QColor("#111827")
@@ -46,6 +52,10 @@ COL_PROBE_V = QColor("#dc2626")
 COL_PROBE_I = QColor("#0891b2")
 COL_KEEPOUT = QColor("#fca5a5")
 COL_BOX = QColor("#2563eb")
+PIN_COLORS = {role: QColor(color) for role, color in (
+    ("power", "#be123c"), ("ground", "#0f766e"), ("clock", "#6d28d9"),
+    ("control", "#a16207"), ("bus", "#0369a1"),
+)}
 BUNDLE_COLORS = [QColor(x) for x in (
     "#7c3aed", "#0891b2", "#c026d3", "#0d9488", "#ea580c",
     "#4f46e5", "#be123c", "#65a30d", "#9333ea", "#0284c7",
@@ -100,13 +110,15 @@ class SchematicCanvas(QWidget):
     selectionChanged = Signal(object)
     message = Signal(str)
     requestApply = Signal(list, str)     # ops, note  -> 主窗口统一提交
-    editBlock = Signal(str)              # 双击模块实例 -> 打开符号编辑器
+    openBlock = Signal(str)              # 下钻到封装电路
+    editBlockSymbol = Signal(str)
     bundleRequested = Signal(object)     # 线束折点 -> 主窗口弹名称/成员对话框
     modeRequested = Signal(str)          # 键盘切换模式 -> 主窗口同步按钮
     arrayDetachRequested = Signal(str)   # 右键“脱离阵列” -> 主窗口询问序号策略
     propertiesRequested = Signal()       # 右键“属性” -> 切换到属性页
     relinkRequested = Signal(str)        # 右键“重新链接模块” -> 选模块文件
     tapRequested = Signal(float, float)  # 放置束线器前配置两端分组
+    arrangeSelectionRequested = Signal()
 
     def __init__(self, ws: Workspace, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -114,6 +126,14 @@ class SchematicCanvas(QWidget):
         self.k = 1.0
         self.ox = 0.0
         self.oy = 0.0
+        self.motion_enabled = True
+        self._camera = QVariantAnimation(self)
+        self._camera.setDuration(145)
+        self._camera.setEasingCurve(QEasingCurve.OutCubic)
+        self._camera.setStartValue(0.0)
+        self._camera.setEndValue(1.0)
+        self._camera.valueChanged.connect(self._camera_frame)
+        self._camera_start = self._camera_end = (self.k, self.ox, self.oy)
         self.tool: dict[str, Any] = {"kind": "select"}
         self.selection: dict[str, str] | None = None
         self.multi_selection: set[str] = set()   # 所有类型选中的 id
@@ -122,14 +142,8 @@ class SchematicCanvas(QWidget):
         self.wire_pts: list[list[float]] = []
         self.cursor_world: QPointF | None = None
         self.hover_pin: tuple[float, float] | None = None
-        self._drag: dict[str, Any] | None = None
+        self._drag: DragGesture | None = None
         self._pan: dict[str, float] | None = None
-        self._drag_pos: tuple[float, float] | None = None
-        self._drag_group: list[tuple[str, float, float]] = []
-        self._drag_wires: list[tuple[str, list[list[float]]]] = []
-        self._drag_bundles: list[tuple[str, list[list[float]]]] = []
-        self._drag_labels: list[tuple[str, float, float]] = []
-        self._drag_delta: tuple[float, float] = (0.0, 0.0)
         self._box: dict[str, Any] | None = None
         self.bundle_pts: list[list[float]] = []
         self.hover_wire_point: tuple[float, float] | None = None
@@ -143,6 +157,9 @@ class SchematicCanvas(QWidget):
         self._label_template: str | None = None
         self._label_index = 0
         self.highlight_net_id: str | None = None
+        self._highlight_origin: QPointF | None = None
+        self._wire_net_id: str | None = None
+        self._net_text = []
         self.show_pin_nets = True
         self._collapsed_blocks: set[str] = set()
         self._bundle_touched: set[str] = set()
@@ -153,12 +170,14 @@ class SchematicCanvas(QWidget):
         self._override: tuple[Any, Any] | None = None   # (doc, view) 用于对比查看
         self.highlight: dict[str, set[str]] = {}        # {"added": {...}, "removed": {...}, "changed": {...}}
         self._auto_fit = True     # 用户手动缩放/平移前，窗口尺寸变化时保持自适应
+        self.fit_device_ids = None  # When comparing a local layout, frame just those devices.
         self._font = QFont("Microsoft YaHei UI", 8)
         self._font_small = QFont("Microsoft YaHei UI", 7)
         self.label_threshold = 0.62
 
     # ---------------- 数据 ----------------
     def refresh(self) -> None:
+        self._drag = None
         self._obs_cache = None
         touched = getattr(self, "_bundle_touched", set())
         for d in self.doc.devices:
@@ -169,29 +188,36 @@ class SchematicCanvas(QWidget):
 
     @property
     def doc(self):
+        if self._drag:
+            return self._drag.preview.doc
         return self._override[0] if self._override else self.ws.doc
 
     @property
     def view(self):
+        if self._drag:
+            return self._drag.preview
         return self._override[1] if self._override else self.ws.view()
 
     def set_override(self, doc=None, view=None,
                      highlight: dict[str, set[str]] | None = None) -> None:
         """让画布显示另一份电路（例如 AI 提案），并给差异上色。"""
+        self._drag = None
         self._override = (doc, view) if doc is not None else None
         self.highlight = highlight or {}
         self._auto_fit = True
         self.fit()
         self.update()
 
-    def set_highlight_net(self, net_id: str | None) -> None:
+    def set_highlight_net(self, net_id: str | None, origin: QPointF | None = None) -> None:
         self.highlight_net_id = net_id
+        self._highlight_origin = origin
         self.update()
 
     def _highlight_net(self):
-        if not self.highlight_net_id:
+        nid = self._wire_net_id or self.highlight_net_id
+        if not nid:
             return None
-        return next((n for n in self.view.nets if n.id == self.highlight_net_id), None)
+        return next((n for n in self.view.nets if n.id == nid), None)
 
     def _hl(self, item_id: str) -> str | None:
         for k in ("added", "removed", "changed"):
@@ -200,8 +226,12 @@ class SchematicCanvas(QWidget):
         return None
 
     def set_tool(self, tool: dict[str, Any]) -> None:
+        self._drag = None
+        self._label_template = None
+        self.bundle_default = None
         self.tool = tool
         self.wire_pts = []
+        self._wire_net_id = None
         self.bundle_pts = []
         self.hover_pin = None
         self.hover_wire_point = None
@@ -223,6 +253,10 @@ class SchematicCanvas(QWidget):
                 self.multi_selection.add(sel["id"])
         else:
             self.multi_selection = {sel["id"]}
+        if not additive and sel and sel["kind"] in ("wire", "label"):
+            attr = sel["kind"] + "_ids"
+            self.highlight_net_id = next((n.id for n in self.view.nets if sel["id"] in getattr(n, attr)), None)
+            self._highlight_origin = self.cursor_world
         self.selectionChanged.emit(self.selection)
         self.update()
 
@@ -264,6 +298,27 @@ class SchematicCanvas(QWidget):
     def is_selected(self, item_id: str) -> bool:
         return item_id in self.multi_selection or bool(
             self.selection and self.selection.get("id") == item_id)
+
+    def layout_selection(self):
+        ids = self.selected_by_kind("device")
+        grouped = {did for group in self.doc.layout_groups for did in group.device_ids}
+        blocked = grouped | {did for array in self.doc.arrays for did in array.device_ids}
+        blocked.update(d.id for d in self.doc.devices if d.type == "BUSTAP" or (d.locked and not self.doc.raw_spice))
+        return bool(ids - blocked), not self.doc.raw_spice and len(ids) >= 2 and ids.isdisjoint(blocked), bool(ids & grouped)
+
+    def set_layout_lock(self, locked: bool) -> None:
+        ids = sorted(self.selected_by_kind("device"))
+        _, can_lock, can_unlock = self.layout_selection()
+        enabled = can_lock if locked else can_unlock
+        if enabled:
+            self.requestApply.emit([{"op": "lock_layout" if locked else "unlock_layout", "device_ids": ids}],
+                                   "锁定相对布局" if locked else "解除相对布局锁定")
+
+    def rotate_selection(self) -> None:
+        ids = sorted(did for did in self.selected_by_kind("device")
+                     if (dev := self.doc.device(did)) and not dev.locked)
+        if ids:
+            self.requestApply.emit([{"op": "move_selection", "device_ids": ids, "rotate": 90}], "旋转 90°")
 
     def array_peers(self) -> set[str]:
         """当前选中的阵列成员对应的其它成员（浅色高亮）。"""
@@ -688,19 +743,41 @@ class SchematicCanvas(QWidget):
         # 不能拿绝对坐标跟常量取 max（器件在负坐标时会被钉死在原点附近）
         right = max([px - cx for px, _py in pos.values()] + [HALF_W.get(d.type, 10)])
         top = min(py - cy for _px, py in pos.values())
+        if d.type in ("PMOS", "NMOS"):
+            # Keep text clear of the bulk return and of horizontal diffusion leads.
+            return (cx + right + 16, cy + (12 if pos["G"][1] > cy else top + 14))
         return (cx + right + 10, cy + top + 14)
 
     # ---------------- 视图 ----------------
-    def zoom_at(self, factor: float, pos: QPointF) -> None:
-        wx, wy = self.to_world(pos)
-        self.k = max(0.15, min(6.0, self.k * factor))
-        self.ox = pos.x() - wx * self.k
-        self.oy = pos.y() - wy * self.k
+    def _camera_frame(self, fraction: float) -> None:
+        self.k, self.ox, self.oy = (a + (b - a) * fraction
+                                    for a, b in zip(self._camera_start, self._camera_end))
         self.update()
 
-    def fit(self) -> None:
+    def _frame_view(self, target, animate):
+        self._camera.stop()
+        self._camera_start = self.k, self.ox, self.oy
+        self._camera_end = target
+        if animate and self.motion_enabled and self.isVisible() and self._camera_start != target:
+            self._camera.start()
+        else:
+            self._camera_frame(1.0)
+
+    def zoom_at(self, factor: float, pos: QPointF, *, animate=False) -> None:
+        wx, wy = self.to_world(pos)
+        base = self._camera_end[0] if animate and self._camera.state() == QVariantAnimation.Running else self.k
+        k = max(0.15, min(6.0, base * factor))
+        self._frame_view((k, pos.x() - wx*k, pos.y() - wy*k), animate)
+
+    def fit(self, *, animate=False, device_ids=None) -> None:
+        ids = self.fit_device_ids if device_ids is None else device_ids
+        if ids:
+            boxes = [device_envelope(d) for d in self.doc.devices if d.id in ids]
+            if boxes:
+                self._fit_bounds([x for l, _, r, _b in boxes for x in (l, r)],
+                                 [y for _, t, _r, b in boxes for y in (t, b)], animate)
+                return
         xs, ys = [], []
-        collapsed_ids = {did for array in self.doc.arrays if array.collapsed for did in array.device_ids}
         for x, y, _, _ in self.all_pins():
             xs.append(x)
             ys.append(y)
@@ -727,16 +804,18 @@ class SchematicCanvas(QWidget):
                 xs.append(pos[0])
                 ys.append(pos[1])
         if not xs:
-            self.k, self.ox, self.oy = 1.0, self.width() / 2, self.height() / 2
-            self.update()
+            self._frame_view((1.0, self.width() / 2, self.height() / 2), animate)
             return
+        self._fit_bounds(xs, ys, animate)
+
+    def _fit_bounds(self, xs, ys, animate) -> None:
         pad = 70
-        minx, maxx = min(xs) - pad, max(xs) + pad
+        hpad = 140 if self.read_only else pad
+        minx, maxx = min(xs) - hpad, max(xs) + hpad
         miny, maxy = min(ys) - pad, max(ys) + pad
         k = min(self.width() / max(1, maxx - minx), self.height() / max(1, maxy - miny), 2.4)
-        self.k = k
-        self.ox = self.width() / 2 - (minx + maxx) / 2 * k
-        self.oy = self.height() / 2 - (miny + maxy) / 2 * k
+        self._frame_view((k, self.width() / 2 - (minx + maxx) / 2 * k,
+                          self.height() / 2 - (miny + maxy) / 2 * k), animate)
 
     def focus_diagnostic(self, diag: dict) -> None:
         """点击检查结果：缩放到问题对象并闪烁标注。"""
@@ -750,7 +829,12 @@ class SchematicCanvas(QWidget):
             bb = self.item_bbox("device", did)
             sel = {"kind": "device", "id": did}
         elif wid and self.doc.wire(wid):
-            bb = self.item_bbox("wire", wid)
+            xy = diag.get("point")
+            if xy:
+                x, y = xy
+                bb = (x - 5, y - 5, x + 5, y + 5)
+            else:
+                bb = self.item_bbox("wire", wid)
             sel = {"kind": "wire", "id": wid}
         elif lid and self.doc.label(lid):
             bb = self.item_bbox("label", lid)
@@ -796,22 +880,23 @@ class SchematicCanvas(QWidget):
         p.setRenderHint(QPainter.Antialiasing, True)
         p.fillRect(self.rect(), COL_BG)
         self._draw_grid(p)
+        text_layout = PinText(QRectF(self.rect()))
 
         p.save()
         p.translate(self.ox, self.oy)
         p.scale(self.k, self.k)
+        self._draw_layout_groups(p)
         self._draw_keepouts(p)
         self._draw_bundles(p)
-        self._draw_wires(p)
+        self._draw_wires(p, text_layout)
         self._draw_devices(p)
-        self._draw_net_highlight(p)
         self._draw_preview(p)
         p.restore()
 
+        self._draw_net_highlight(p, text_layout)
         self._draw_junctions(p)
-        self._draw_device_text(p)
-        self._draw_pin_nets(p)
-        self._draw_labels(p)
+        self._draw_device_text(p, text_layout)
+        self._draw_connection_text(p, text_layout)
         self._draw_probes(p)
         self._draw_selection_box(p)
         self._draw_flash(p)
@@ -819,21 +904,20 @@ class SchematicCanvas(QWidget):
         self._draw_hud(p)
 
     def _draw_grid(self, p: QPainter) -> None:
-        step = 10 if self.k > 1.4 else 50 if self.k > 0.6 else 100
-        x0, y0 = self.to_world(QPointF(0, 0))
-        x1, y1 = self.to_world(QPointF(self.width(), self.height()))
-        pen = _pen(COL_GRID if step == 10 else COL_GRID2, 1)
-        p.setPen(pen)
-        gx = math.floor(x0 / step) * step
-        while gx < x1:
-            sx = self.ox + gx * self.k
-            p.drawLine(QPointF(sx, 0), QPointF(sx, self.height()))
-            gx += step
-        gy = math.floor(y0 / step) * step
-        while gy < y1:
-            sy = self.oy + gy * self.k
-            p.drawLine(QPointF(0, sy), QPointF(self.width(), sy))
-            gy += step
+        step = GRID
+        while step * self.k < 9:
+            step *= 5
+        space = step * self.k
+        points = []
+        majors = []
+        for ix in range(math.ceil(-self.ox / space), math.ceil((self.width() - self.ox) / space)):
+            for iy in range(math.ceil(-self.oy / space), math.ceil((self.height() - self.oy) / space)):
+                group = majors if ix % 5 == 0 and iy % 5 == 0 else points
+                group.append(QPointF(self.ox + ix * space, self.oy + iy * space))
+        p.setPen(_pen(COL_GRID, 1.4))
+        p.drawPoints(QPolygonF(points))
+        p.setPen(_pen(COL_GRID2, 2.1))
+        p.drawPoints(QPolygonF(majors))
 
     def _draw_keepouts(self, p: QPainter) -> None:
         if self.tool["kind"] not in ("wire", "bundle"):
@@ -852,29 +936,17 @@ class SchematicCanvas(QWidget):
             p.restore()
         p.setBrush(Qt.NoBrush)
 
-    def _drag_preview_offset(self, kind: str, item_id: str) -> tuple[float, float]:
-        """拖拽中的视觉偏移；真正落盘仍由 _finish_drag 统一发操作。"""
-        if not self._drag or not self._drag.get("moved"):
-            return 0.0, 0.0
-        ids = {"wire": {x[0] for x in self._drag_wires},
-               "bundle": {x[0] for x in self._drag_bundles},
-               "label": {x[0] for x in self._drag_labels}}.get(kind, set())
-        if item_id in ids:
-            return self._drag_delta
-        return 0.0, 0.0
-
     def _draw_bundles(self, p: QPainter) -> None:
         for bundle in self.doc.bundles:
             selected = self.is_selected(bundle.id)
             base = COL_SEL if selected else bundle_color(bundle.name)
-            bdx, bdy = self._drag_preview_offset("bundle", bundle.id)
             outer = QColor(base)
             outer.setAlpha(110)
             pen = QPen(outer, 7.0)
             pen.setCapStyle(Qt.RoundCap)
             pen.setJoinStyle(Qt.RoundJoin)
             p.setPen(pen)
-            pts = [QPointF(x + bdx, y + bdy) for x, y in bundle.points]
+            pts = [QPointF(x, y) for x, y in bundle.points]
             p.drawPolyline(QPolygonF(pts))
             p.setPen(_pen(base, 1.4))
             p.drawPolyline(QPolygonF(pts))
@@ -975,26 +1047,28 @@ class SchematicCanvas(QWidget):
                     break
         return out
 
-    def _draw_wires(self, p: QPainter) -> None:
+    def _draw_wires(self, p: QPainter, text_layout: PinText) -> None:
         hidden_ids = self._hidden_wire_ids()
         clip_boxes = self._wire_clip_boxes()
         bus_wires = self._bustap_bus_wires()
+        net = self._highlight_net()
+        highlighted = set(net.wire_ids) if net else set()
+        show_text = labels_visible(self.k, self.label_threshold) or (self.show_pin_nets and self.k >= 0.35)
         for w in self.doc.wires:
-            wdx, wdy = self._drag_preview_offset("wire", w.id)
-            preview_wire = w
-            if wdx or wdy:
-                preview_wire = type("_PreviewWire", (), {
-                    "id": w.id,
-                    "points": [[p[0] + wdx, p[1] + wdy] for p in w.points],
-                })()
-            segments = self._visible_wire_segments(preview_wire, hidden_ids, clip_boxes)
+            segments = self._visible_wire_segments(w, hidden_ids, clip_boxes)
             if not segments:
                 continue
+            if show_text:
+                for a, b in segments:
+                    if a.x() == b.x() or a.y() == b.y():
+                        box = QRectF(self.to_screen(a.x(), a.y()), self.to_screen(b.x(), b.y()))
+                        box = box.normalized().adjusted(-1, -1, 1, 1).intersected(text_layout.bounds)
+                        if not box.isEmpty():
+                            text_layout.reserve(box)
             sel = self.is_selected(w.id)
             hl = self._hl(w.id)
-            hnet = self._highlight_net()
-            if hnet and w.id in hnet.wire_ids:
-                p.setPen(QPen(QColor(245, 158, 11, 120), 8.0, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            if w.id in highlighted:
+                p.setPen(_pen(QColor(245, 158, 11, 105), 6.0))
                 for start, end in segments:
                     p.drawLine(start, end)
             if w.id in bus_wires and not hl:
@@ -1046,9 +1120,33 @@ class SchematicCanvas(QWidget):
             return (50, 60)
         return (max(max(abs(v) for v in xs), 24), max(max(abs(v) for v in ys), 24))
 
+    def _draw_layout_groups(self, p: QPainter) -> None:
+        groups = self.doc.layout_groups
+        if not groups:
+            return
+        devices = {d.id: d for d in self.doc.devices}
+        for group in groups:
+            members = [devices[did] for did in group.device_ids]
+            boxes = [device_envelope(d) for d in members]
+            active = any(self.is_selected(d.id) for d in members)
+            color = QColor("#0f766e")
+            color.setAlpha(210 if active else 105)
+            pen = _pen(color, 1.4 if active else 1)
+            pen.setStyle(Qt.DashLine)
+            p.setPen(pen)
+            p.setBrush(Qt.NoBrush)
+            l, t = min(r[0] for r in boxes)-9, min(r[1] for r in boxes)-9
+            r, b = max(r[2] for r in boxes)+9, max(r[3] for r in boxes)+9
+            p.drawRoundedRect(QRectF(l, t, r-l, b-t), 6, 6)
+            if active:
+                lay = members[0].layout
+                p.drawEllipse(QPointF(lay.x, lay.y), 8/self.k, 8/self.k)
+
     def _draw_devices(self, p: QPainter) -> None:
         hidden = self._hidden_device_ids()
         peers = self.array_peers()
+        group_peers = {did for g in self.doc.layout_groups if any(self.is_selected(d) for d in g.device_ids)
+                       for did in g.device_ids}
         lost_ids = {d.device_id for d in self.view.diagnostics
                     if d.code in ("block_lost", "block_module_missing")}
         for d in self.doc.devices:
@@ -1058,9 +1156,6 @@ class SchematicCanvas(QWidget):
             sel = self.is_selected(d.id)
             peer = d.id in peers
             x, y = d.layout.x, d.layout.y
-            off = self._drag_offset(d.id)
-            if off:
-                x, y = off
             hl = self._hl(d.id)
             if hl:
                 color = {"added": COL_OK, "removed": COL_ERR, "changed": COL_WARN}[hl]
@@ -1084,6 +1179,7 @@ class SchematicCanvas(QWidget):
             p.rotate(d.layout.rot)
             p.scale(-1 if d.layout.mirror else 1, 1)
             color = (COL_SEL if sel else
+                     QColor("#0f766e") if d.id in group_peers else
                      QColor("#fbbf24") if peer else
                      {"added": COL_OK, "removed": COL_ERR,
                       "changed": COL_WARN}.get(hl, COL_SYM))
@@ -1177,7 +1273,7 @@ class SchematicCanvas(QWidget):
             p.drawEllipse(c, 2.8, 2.8)
         p.setBrush(Qt.NoBrush)
 
-    def _draw_device_text(self, p: QPainter) -> None:
+    def _draw_device_text(self, p: QPainter, text_layout: PinText) -> None:
         hidden = self._hidden_device_ids()
         show_detail = labels_visible(self.k, self.label_threshold)
         p.setFont(self._font)
@@ -1220,46 +1316,34 @@ class SchematicCanvas(QWidget):
             else:
                 col = COL_TEXT
             x, y = d.layout.x, d.layout.y
-            off = self._drag_offset(d.id)
-            if off:
-                x, y = off
             lx, ly = self._label_pos(d, x, y)
             q = self.to_screen(lx, ly)
             sx, sy = q.x(), q.y()
             p.setPen(col)
             if show_detail:
+                text_layout.reserve(QRectF(sx - 1, sy - p.fontMetrics().ascent(),
+                                           p.fontMetrics().horizontalAdvance(d.name) + 2, 13))
                 p.drawText(QPointF(sx, sy), d.name)
                 p.setFont(self._font_small)
                 p.setPen(COL_MUTED)
-                p.drawText(QPointF(sx, sy + 11), self._primary(d))
+                primary = self._primary(d)
+                text_layout.reserve(QRectF(sx - 1, sy + 11 - p.fontMetrics().ascent(),
+                                           p.fontMetrics().horizontalAdvance(primary) + 2, 12))
+                p.drawText(QPointF(sx, sy + 11), primary)
             if d.type == "BLOCK" and show_detail:
                 p.setFont(self._font_small)
                 p.setPen(QColor("#94a3b8"))
                 p.drawText(QPointF(sx, sy + 22), "模块")
             p.setFont(self._font)
 
-            # 引脚小点
-            p.setPen(_pen(QColor("#6b7280"), 1))
-            p.setBrush(QColor("#ffffff"))
+            # Pin text and color share the net-label placement pass below.
             pins_now = self._pins_of(d, x, y)
-            bundled = {str(q.get("name")) for q in (d.block_pins if d.type == "BLOCK" else [])
-                       if q.get("bundle")}
-            hide_bundled = d.type == "BLOCK" and d.id in self._collapsed_blocks
-            for pin, xy in pins_now.items():
-                if hide_bundled and pin in bundled:
-                    continue
+            for pin, xy in (pins_now.items() if d.type == "BUSTAP" else ()):
                 c = self.to_screen(xy[0], xy[1])
                 if show_detail:
+                    p.setPen(_pen(COL_MUTED, 1))
+                    p.setBrush(QColor("#ffffff"))
                     p.drawEllipse(c, 2.1, 2.1)
-                if d.type == "BLOCK" and show_detail:
-                    side = next((q.get("side", "left") for q in d.block_pins if q["name"] == pin), "left")
-                    p.setPen(QColor("#475569"))
-                    if side == "left":
-                        p.drawText(QPointF(c.x() + 5, c.y() - 4), pin)
-                    else:
-                        r = p.fontMetrics().horizontalAdvance(pin)
-                        p.drawText(QPointF(c.x() - r - 5, c.y() - 4), pin)
-                    p.setPen(_pen(QColor("#6b7280"), 1))
                 if d.type == "BUSTAP" and show_detail and pin.startswith("b"):
                     try:
                         idx = int(pin[1:])
@@ -1351,85 +1435,170 @@ class SchematicCanvas(QWidget):
             return f"{d.bundle_name} ×{d.bundle_count}"
         return ""
 
-    def _draw_net_highlight(self, p: QPainter) -> None:
-        """只给网络上的引脚画圈；器件本体不整体高亮。"""
+    def _draw_net_highlight(self, p: QPainter, text_layout: PinText) -> None:
         net = self._highlight_net()
-        if not net:
+        if not net or not net.pins:
             return
-        by_id = {d.id: d for d in self.doc.devices}
-        p.setBrush(Qt.NoBrush)
-        p.setPen(QPen(QColor("#f59e0b"), 2.4))
+        bounds = text_layout.bounds
+        visible, remote = [], []
         for ref in net.pins:
-            dev = by_id.get(ref.device_id)
-            if not dev:
-                continue
-            pos = dev.pin_positions().get(ref.pin)
-            if not pos:
-                continue
-            # 这里在已 translate/scale 的 painter 里，必须用世界坐标；
-            # 再调 to_screen 会二次变换，圈会飞离引脚且移动速度不一致。
-            p.drawEllipse(QPointF(pos[0], pos[1]), 8 / max(self.k, 1e-6),
-                          8 / max(self.k, 1e-6))
+            pos = self.to_screen(ref.x, ref.y)
+            if bounds.contains(pos):
+                visible.append((ref, pos))
+            else:
+                remote.append((pos.x(), pos.y()))
+        anchor = (QPointF(*self.wire_pts[0]) if self._wire_net_id and self.wire_pts else self._highlight_origin)
+        origin = self.to_screen(anchor.x(), anchor.y()) if anchor is not None else bounds.center()
+        groups = self.view.pin_island
+        if visible:
+            first, start = min(visible, key=lambda item: (item[1] - origin).manhattanLength())
+            occupied = {(int(start.x() // 50), int(start.y() // 50))}
+            seen = {groups.get(f"{first.device_id}:{first.pin}")}
+        else:
+            start = origin if bounds.contains(origin) else bounds.center()
+            occupied, seen = set(), set()
+        guide = _pen(QColor(180, 83, 9, 125), 1.1)
+        guide.setStyle(Qt.DashLine)
+        p.setPen(guide)
+        edges = edge_targets((start.x(), start.y()), remote,
+                             (bounds.left(), bounds.top(), bounds.right(), bounds.bottom()))
+        for ref, end in sorted(visible, key=lambda item: (item[1] - start).manhattanLength()):
+            cell = int(end.x() // 50), int(end.y() // 50)
+            group = groups.get(f"{ref.device_id}:{ref.pin}")
+            if cell not in occupied and group not in seen:
+                p.drawLine(start, end)
+                seen.add(group)
+                occupied.add(cell)
+                if len(occupied) + len(edges) >= 17:
+                    break
+        p.setBrush(Qt.NoBrush)
+        p.setPen(_pen(COL_SEL, 1.9))
+        for _, pos in visible:
+            p.drawEllipse(pos, 6, 6)
 
-    def _draw_pin_nets(self, p: QPainter) -> None:
-        """把引脚所在的网络名直接显示在端口旁；导入网表无导线时尤其重要。"""
-        if not self.show_pin_nets or self.k < 0.35:
-            return
-        view = self.view
-        nets = {n.id: n for n in view.nets}
-        labeled = {(lb.anchor_device_id, lb.anchor_pin)
-                   for lb in self.doc.labels if lb.anchor_device_id}
         p.setFont(self._font_small)
-        for dev in self.doc.devices:
-            for pin, pos in dev.pin_positions().items():
-                if (dev.id, pin) in labeled:
+        for (dx, dy), (x, y), count in edges:
+            if dx:
+                x -= dx*8
+                y = max(bounds.top()+36, min(y, bounds.bottom()-56))
+            else:
+                y -= dy*(36 if dy > 0 and not self.read_only else 8)
+                x = max(bounds.left()+48, min(x, bounds.right()-48))
+            tip, outward = QPointF(x, y), QPointF(dx, dy)
+            side = QPointF(-dy, dx)
+            p.setPen(guide)
+            p.drawLine(start, tip)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor("#b45309"))
+            p.drawPolygon(QPolygonF([tip, tip - outward*8 + side*4, tip - outward*8 - side*4]))
+            text = f"+{count}"
+            width = p.fontMetrics().horizontalAdvance(text) + 8
+            center = tip - outward*(14 + (width/2 if dx else 8))
+            badge = QRectF(center.x()-width/2, center.y()-8, width, 16)
+            text_layout.reserve(badge)
+            p.setBrush(QColor("#fffbeb"))
+            p.drawRoundedRect(badge, 3, 3)
+            p.setPen(QColor("#92400e"))
+            p.drawText(badge, Qt.AlignCenter, text)
+        p.setBrush(Qt.NoBrush)
+
+    def _draw_connection_text(self, p: QPainter, text_layout: PinText) -> None:
+        self._net_text = []
+        show_ports = labels_visible(self.k, self.label_threshold)
+        if not show_ports and (not self.show_pin_nets or self.k < 0.35):
+            return
+        doc, view = self.doc, self.view
+        nets = {n.id: n for n in view.nets}
+        hidden_devices = self._hidden_device_ids()
+        hidden_labels = self._hidden_label_ids()
+        pins, pins_at = {}, {}
+        block_ids = {d.id for d in doc.devices if d.type == "BLOCK"}
+        label_nets = {lid: n.id for n in view.nets for lid in n.label_ids}
+        roles = {n.id: signal_role(n.name) for n in view.nets}
+        islands = {n.id for n in view.nets if len({view.pin_island.get(f"{r.device_id}:{r.pin}")
+                                                 for r in n.pins}) > 1}
+        p.setFont(self._font_small)
+        for dev in doc.devices:
+            if dev.id in hidden_devices or dev.type in ("K", "BUSTAP"):
+                continue
+            dirs = dev.pin_directions()
+            hidden_pins = {q["name"] for q in dev.block_pins if q.get("bundle")
+                           and dev.id in self._collapsed_blocks}
+            for pin, xy in dev.pin_positions().items():
+                pos = self.to_screen(*xy)
+                if pin in hidden_pins or not text_layout.bounds.contains(pos):
                     continue
                 nid = view.pin_net.get(f"{dev.id}:{pin}")
                 net = nets.get(nid)
-                if not net or not net.name:
+                role = roles.get(nid, "signal")
+                color = PIN_COLORS.get(role) or (PIN_COLORS.get(signal_role(pin)) if dev.type == "BLOCK" else None)
+                direction = dirs.get(pin, (1., 0.))
+                pins[dev.id, pin] = (pos, direction, net, color)
+                pins_at[point_key(*xy)] = (dev.id, pin)
+                if show_ports:
+                    p.setPen(_pen(color or COL_MUTED, 1))
+                    p.setBrush(QColor("#ffffff"))
+                    p.drawEllipse(pos, 2.1, 2.1)
+                    text_layout.reserve(QRectF(pos.x() - 3, pos.y() - 3, 6, 6))
+        p.setBrush(Qt.NoBrush)
+        if show_ports:
+            for (did, pin), (pos, direction, _, color) in pins.items():
+                if did not in block_ids:
                     continue
-                c = self.to_screen(*pos)
-                if not (0 <= c.x() <= self.width() and 0 <= c.y() <= self.height()):
-                    continue
-                text = net.name
-                p.setPen(QColor("#64748b"))
-                if dev.type == "BLOCK":
-                    # 灰色端口名在引脚上方；蓝色 net 名放到下方，避免叠字。
-                    side = next((q.get("side", "left") for q in dev.block_pins
-                                 if q.get("name") == pin), "left")
-                    if side == "left":
-                        p.drawText(QPointF(c.x() + 6, c.y() + 12), text)
-                    else:
-                        r = p.fontMetrics().horizontalAdvance(text)
-                        p.drawText(QPointF(c.x() - r - 6, c.y() + 12), text)
-                else:
-                    p.drawText(QPointF(c.x() + 6, c.y() - 5), text)
+                placed = text_layout.place(pos, p.fontMetrics(), pin, direction, port=True)
+                if placed:
+                    p.setPen(color or QColor("#475569"))
+                    p.drawText(placed[0], pin)
 
-    def _draw_labels(self, p: QPainter) -> None:
-        if not labels_visible(self.k, self.label_threshold):
-            return
-        p.setFont(self._font)
-        hidden_labels = self._hidden_label_ids()
-        for lb in self.doc.labels:
-            if lb.id in hidden_labels:
-                continue
-            lx, ly = lb.resolved_xy(self.doc)
-            ldx, ldy = self._drag_preview_offset("label", lb.id)
-            if lb.anchor_device_id and any(lb.anchor_device_id == x[0] for x in self._drag_group):
-                ldx, ldy = self._drag_delta
-            c = self.to_screen(lx + ldx, ly + ldy)
-            sel = self.is_selected(lb.id)
-            col = COL_SEL if sel else COL_WIRE
-            p.setPen(Qt.NoPen)
-            p.setBrush(col)
-            p.save()
-            p.translate(c)
-            p.rotate(45)
-            p.drawRect(QRectF(-2.6, -2.6, 5.2, 5.2))
-            p.restore()
-            p.setBrush(Qt.NoBrush)
-            p.setPen(col)
-            p.drawText(QPointF(c.x() + 7, c.y() - 3), lb.text)
+        def net_text(pos, direction, text, color, nid, label_id=None):
+            placed = text_layout.place(pos, p.fontMetrics(), text, direction)
+            if placed:
+                p.setPen(color)
+                p.drawText(placed[0], text)
+                self._net_text.append((placed[1], nid, label_id))
+            return placed is not None
+
+        explicit = set()
+        shown = set()
+        if show_ports:
+            p.setFont(self._font)
+            for lb in doc.labels:
+                if lb.id in hidden_labels:
+                    continue
+                xy = lb.resolved_xy(doc)
+                pos = self.to_screen(*xy)
+                if not text_layout.bounds.contains(pos):
+                    continue
+                key = (lb.anchor_device_id, lb.anchor_pin) if lb.anchor_device_id else pins_at.get(point_key(*xy))
+                nid = label_nets.get(lb.id)
+                if key in pins:
+                    explicit.add(key)
+                island = view.pin_island.get(f"{key[0]}:{key[1]}") if key else None
+                group = (nid, island, lb.text)
+                if island is not None and group in shown:
+                    continue
+                direction = pins[key][1] if key in pins else (1., 0.)
+                color = COL_SEL if self.is_selected(lb.id) or (nid and nid == self.highlight_net_id) else (
+                    PIN_COLORS.get(signal_role(lb.text)) or COL_WIRE)
+                p.setPen(Qt.NoPen)
+                p.setBrush(color)
+                x, y = pos.x(), pos.y()
+                p.drawPolygon(QPolygonF([QPointF(x - 3.5, y), QPointF(x, y - 3.5),
+                                         QPointF(x + 3.5, y), QPointF(x, y + 3.5)]))
+                p.setBrush(Qt.NoBrush)
+                text_layout.reserve(QRectF(x - 3.5, y - 3.5, 7, 7))
+                if net_text(pos, direction, lb.text, color, nid, lb.id):
+                    shown.add(group)
+
+        p.setFont(self._font_small)
+        if self.show_pin_nets:
+            for key, (pos, direction, net, color) in pins.items():
+                if key in explicit or not net or (len(net.pins) < 2 and not net.label_ids):
+                    continue
+                selected = net.id == self.highlight_net_id
+                if net.wire_ids and not selected and (not doc.raw_spice or net.id not in islands):
+                    continue
+                net_text(pos, direction, net.name, COL_SEL if selected else (color or COL_WIRE), net.id)
 
     def _draw_op(self, p: QPainter) -> None:
         if not labels_visible(self.k, self.label_threshold):
@@ -1482,19 +1651,25 @@ class SchematicCanvas(QWidget):
     def _preview_wire_points(self) -> list[list[float]]:
         if not self.wire_pts or not self.cursor_world:
             return list(self.wire_pts)
-        last = self.wire_pts[-1]
-        cx, cy = self.cursor_world.x(), self.cursor_world.y()
-        if self.hover_pin:
-            cx, cy = self.hover_pin
-        elif self.hover_wire_point:
-            cx, cy = self.hover_wire_point
-        if abs(cx - last[0]) < 1e-6 or abs(cy - last[1]) < 1e-6:
-            raw = self.wire_pts + [[cx, cy]]
-        elif abs(cx - last[0]) >= abs(cy - last[1]):
-            raw = self.wire_pts + [[cx, last[1]], [cx, cy]]
-        else:
-            raw = self.wire_pts + [[last[0], cy], [cx, cy]]
-        return self._route_wire(raw)
+        x, y, _ = self.nearest_connection(self.cursor_world.x(), self.cursor_world.y())
+        return self._wire_to(x, y) or self.wire_pts
+
+    def _wire_to(self, x, y):
+        ax, ay = self.wire_pts[-1]
+        segments, obs = self._wire_segments(), self._obstacle_list()
+        index = SegmentIndex(self.doc.wires)
+        pins = {point_key(*xy) for d in self.doc.devices for xy in d.pin_positions().values()}
+        for path in ([self.wire_pts[-1], [x, ay], [x, y]],
+                     [self.wire_pts[-1], [ax, y], [x, y]],
+                     None):
+            if path is None:
+                path = route_segment((ax, ay), (x, y), obs, clearance=4, wire_obs=segments)
+                if not path:
+                    return None
+            path = trim_tee_tails(self.wire_pts[:-1] + path, index, pins)
+            if len(path) >= 2 and path_clear(path, obs, 4, segments):
+                return path
+        return None
 
     def _draw_preview(self, p: QPainter) -> None:
         if self.tool["kind"] == "wire" and self.wire_pts:
@@ -1556,28 +1731,25 @@ class SchematicCanvas(QWidget):
             p.drawEllipse(QPointF(c.x(), c.y()), 6 / self.k, 6 / self.k)
 
     def _draw_hud(self, p: QPainter) -> None:
-        hints = []
-        if self.tool["kind"] == "wire":
-            hints.append("单击起点 → 移动鼠标 → 单击转向 → 点引脚/导线或 Enter 结束（Esc 取消）")
-        elif self.tool["kind"] == "place":
-            hints.append(f"点击放置 {self.tool['type']} · Esc 退出")
-        elif self.tool["kind"] == "label":
-            hints.append("点击引脚或导线放置网名 · 点引脚会钉住并跟着器件移动 · Esc 退出")
-        elif self.tool["kind"] == "bundle":
-            hints.append("单击起点 → 单击终点绘制线束（成员仍是独立网络）· Esc 取消")
-        elif self.tool["kind"] == "probe":
-            hints.append("点导线测节点电压 · 点器件引脚测支路电流 · Esc 退出")
-        elif self.tool["kind"] == "select":
-            hints.append("拖动空白处框选（完全框住才选中）· Ctrl 加选 · R 走线 · N 网名 · B 线束 · P 探针")
-        if not hints:
+        if self.read_only:
+            return
+        kind = self.tool["kind"]
+        if self._drag and self._drag.delta != (0, 0):
+            dx, dy = self._drag.delta
+            text = self._drag.error or f"移动  Δx {dx:+g}   Δy {dy:+g}    ·    Esc 取消"
+        elif kind in TOOLS:
+            text = TOOLS[kind].hint
+        elif kind in ("place", "place_module"):
+            name = self.tool.get("type") or self.tool.get("module", {}).get("name", "")
+            text = f"单击放置 {name} · Esc 退出"
+        else:
             return
         p.setFont(self._font_small)
-        text = hints[0]
         fm = p.fontMetrics()
         w = fm.horizontalAdvance(text) + 16
         r = QRectF(12, self.height() - 32, w, 22)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(30, 41, 59, 225))
+        p.setBrush(QColor("#9f3639") if self._drag and self._drag.error else QColor(35, 54, 68, 230))
         p.drawRoundedRect(r, 5, 5)
         p.setBrush(Qt.NoBrush)
         p.setPen(QColor("#ffffff"))
@@ -1595,41 +1767,45 @@ class SchematicCanvas(QWidget):
 
     def wheelEvent(self, ev) -> None:  # noqa: N802
         self._auto_fit = False
-        self.zoom_at(1.18 if ev.angleDelta().y() > 0 else 1 / 1.18, ev.position())
+        amount = ev.angleDelta().y() or ev.pixelDelta().y()
+        if amount and not self._drag:
+            self.zoom_at(1.18 ** (amount / 120), ev.position(), animate=True)
         ev.accept()
 
     def contextMenuEvent(self, ev) -> None:  # noqa: N802
+        if self.read_only:
+            return
         w = self.to_world(ev.pos())
         dev = self.hit_device(w[0], w[1])
         if dev and not self.is_selected(dev.id):
             self.set_selection({"kind": "device", "id": dev.id})
         menu = QMenu(self)
-        menu.addAction("选择 (S)", lambda: self.modeRequested.emit("select"))
-        menu.addAction("走线 (R)", lambda: self.modeRequested.emit("wire"))
-        menu.addAction("网名 (N)", lambda: self.modeRequested.emit("label"))
-        menu.addAction("线束 (B)", lambda: self.modeRequested.emit("bundle"))
-        menu.addAction("探针 (P)", lambda: self.modeRequested.emit("probe"))
+        for kind, tool in TOOLS.items():
+            menu.addAction(f"{tool.name} ({tool.key})", lambda checked=False, k=kind: self.modeRequested.emit(k))
         menu.addSeparator()
         ids = self.selected_by_kind("device")
         if dev and not ids:
             ids = {dev.id}
         rot = menu.addAction("旋转 90°")
         rot.setEnabled(bool(ids))
-        rot.triggered.connect(lambda *_: self.requestApply.emit(
-            [{"op": "move_device", "device_id": did,
-              "rot": (self.doc.device(did).layout.rot + 90) % 360}
-             for did in ids if self.doc.device(did) and not self.doc.device(did).locked],
-            f"旋转 {len(ids)} 个器件"))
+        rot.triggered.connect(self.rotate_selection)
         mir = menu.addAction("水平镜像")
-        mir.setEnabled(bool(ids))
+        mir.setEnabled(bool(ids) and not any(self.doc.layout_group_of(did) for did in ids))
         mir.triggered.connect(lambda *_: self.requestApply.emit(
             [{"op": "move_device", "device_id": did,
               "mirror": not self.doc.device(did).layout.mirror}
              for did in ids if self.doc.device(did) and not self.doc.device(did).locked],
             f"镜像 {len(ids)} 个器件"))
+        menu.addSeparator()
+        can_arrange, can_lock, can_unlock = self.layout_selection()
+        menu.addAction("局部智能重排…", self.arrangeSelectionRequested.emit).setEnabled(can_arrange)
+        menu.addAction("锁定相对布局", lambda: self.set_layout_lock(True)).setEnabled(can_lock)
+        menu.addAction("解除相对布局锁定", lambda: self.set_layout_lock(False)).setEnabled(can_unlock)
         if dev:
             if dev.type == "BLOCK":
                 menu.addSeparator()
+                menu.addAction("打开器件电路", lambda: self.openBlock.emit(dev.id))
+                menu.addAction("编辑器件符号…", lambda: self.editBlockSymbol.emit(dev.id))
                 label = ("展开模块引脚" if dev.id in self._collapsed_blocks
                          else "收束模块引脚")
                 menu.addAction(label, lambda *_, did=dev.id: self._toggle_block_bundles(did))
@@ -1693,16 +1869,17 @@ class SchematicCanvas(QWidget):
                 text = str(lb.text or "").strip()
                 if "[" in text and "]" in text:
                     name = text.split("[", 1)[0]
-                    from app.arrays import expand_members
+                    from .array_ui import expand_members
                     try:
                         members = expand_members(text, name)
-                    except Exception:  # noqa: BLE001
+                    except ValueError:
                         members = []
                     if members:
                         return {"name": name, "members": members}
         return None
 
     def mousePressEvent(self, ev) -> None:  # noqa: N802
+        self._camera.stop()
         pos = ev.position()
         w = self.to_world(pos)
         self.setFocus()
@@ -1713,13 +1890,22 @@ class SchematicCanvas(QWidget):
             return
         if ev.button() != Qt.LeftButton:
             return
+        self.cursor_world = QPointF(*w)
+        kind = self.tool["kind"]
+        ctrl = bool(ev.modifiers() & Qt.ControlModifier)
+        if kind == "select" and not ctrl:
+            for rect, nid, lid in self._net_text:
+                if rect.contains(pos):
+                    if lid and not self.read_only:
+                        self.set_selection({"kind": "label", "id": lid})
+                    else:
+                        self.set_highlight_net(nid, self.cursor_world)
+                    return
         if self.read_only:
             dev = self.hit_device(w[0], w[1])
             self.set_selection({"kind": "device", "id": dev.id} if dev else None)
             return
 
-        kind = self.tool["kind"]
-        ctrl = bool(ev.modifiers() & Qt.ControlModifier)
         if kind == "place":
             self._place(self.tool["type"], snap(w[0]), snap(w[1]),
                         self.tool.get("model"))
@@ -1798,29 +1984,26 @@ class SchematicCanvas(QWidget):
             x, y, where = self.nearest_connection(w[0], w[1])
             if not self.wire_pts:
                 self.wire_pts = [[x, y]]
-            else:
-                last = self.wire_pts[-1]
-                if abs(last[0] - x) < 1e-6 and abs(last[1] - y) < 1e-6:
-                    return
-                if where in ("pin", "wire"):
-                    if abs(x - last[0]) > 1e-6 and abs(y - last[1]) > 1e-6:
-                        self.wire_pts.append([x, last[1]] if abs(x - last[0]) >= abs(y - last[1])
-                                             else [last[0], y])
-                    self.wire_pts.append([x, y])
-                    self._finish_wire()
-                    return
-                # 普通单击：先按当前方向拐弯，再对整条路径做正交避障。
-                if abs(x - last[0]) > 1e-6 and abs(y - last[1]) > 1e-6:
-                    corner = ([x, last[1]] if abs(x - last[0]) >= abs(y - last[1])
-                              else [last[0], y])
-                    raw = self.wire_pts + [corner]
+                if where == "pin":
+                    _, _, pin, did = self.nearest_pin(w[0], w[1])
+                    nid = self.view.pin_net.get(f"{did}:{pin}")
+                elif where == "wire":
+                    wire = self.hit_wire(x, y)
+                    nid = next((n.id for n in self.view.nets if wire and wire.id in n.wire_ids), None)
                 else:
-                    raw = self.wire_pts + [[x, y]]
-                routed = self._route_wire(raw)
-                if self.path_hits_keepout(routed):
-                    self.message.emit("导线绕不开器件本体，请换个方向")
+                    nid = None
+                net = next((n for n in self.view.nets if n.id == nid), None)
+                self._wire_net_id = nid if net and len(net.pins) > 1 else None
+            else:
+                if self.wire_pts[-1] == [x, y]:
+                    return
+                routed = self._wire_to(x, y)
+                if not routed:
+                    self.message.emit("没有找到避开器件和其他导线的路径")
                     return
                 self.wire_pts = routed
+                if where in ("pin", "wire"):
+                    self._finish_wire()
             self.update()
             return
         if kind == "probe":
@@ -1909,9 +2092,6 @@ class SchematicCanvas(QWidget):
             self.oy = self._pan["oy"] + (pos.y() - self._pan["sy"])
             self.update()
             return
-        from PySide6.QtWidgets import QApplication
-        if self._drag and not (QApplication.mouseButtons() & Qt.LeftButton):
-            self._finish_drag()
         w = self.to_world(pos)
         self.cursor_world = QPointF(w[0], w[1])
         if self.tool["kind"] in ("wire", "label"):
@@ -1920,12 +2100,10 @@ class SchematicCanvas(QWidget):
             wp = self.nearest_wire_point(w[0], w[1]) if not pin else None
             self.hover_wire_point = (wp[0], wp[1]) if wp else None
         if self._drag:
-            dx, dy = w[0] - self._drag["sx"], w[1] - self._drag["sy"]
-            if abs(dx) > 1 or abs(dy) > 1:
-                self._drag["moved"] = True
-                self._drag_delta = (snap(dx), snap(dy))
-                self._drag_pos = (snap(self._drag["ox"] + self._drag_delta[0]),
-                                  snap(self._drag["oy"] + self._drag_delta[1]))
+            if ev.buttons() & Qt.LeftButton:
+                self._drag.update(w)
+            else:
+                self._drag = None
         if self._box:
             self._box["end"] = (w[0], w[1])
         self.update()
@@ -1934,39 +2112,9 @@ class SchematicCanvas(QWidget):
         """把当前选中集（器件 + 导线 + 线束 + 自由标签）打包成一个整体拖拽。"""
         if clicked.get("id") not in self.multi_selection:
             self.select_many({clicked["id"]})
-        dev_ids = self.selected_by_kind("device")
-        self._drag_group = [
-            (did, self.doc.device(did).layout.x, self.doc.device(did).layout.y)
-            for did in dev_ids if self.doc.device(did) and not self.doc.device(did).locked
-        ]
-        self._drag_wires = [
-            (wid, [list(p) for p in self.doc.wire(wid).points])
-            for wid in self.selected_by_kind("wire") if self.doc.wire(wid)
-        ]
-        self._drag_bundles = [
-            (bid, [list(p) for p in self.doc.bundle(bid).points])
-            for bid in self.selected_by_kind("bundle") if self.doc.bundle(bid)
-        ]
-        self._drag_labels = []
-        for lid in self.selected_by_kind("label"):
-            lb = self.doc.label(lid)
-            if lb and not lb.anchor_device_id:
-                self._drag_labels.append((lid, lb.x, lb.y))
-        anchor_dev = self.doc.device(clicked["id"]) if clicked.get("kind") == "device" else None
-        self._drag = {"id": clicked.get("id"), "sx": anchor[0], "sy": anchor[1],
-                      "ox": anchor_dev.layout.x if anchor_dev else 0.0,
-                      "oy": anchor_dev.layout.y if anchor_dev else 0.0,
-                      "moved": False}
-        self._drag_delta = (0.0, 0.0)
-
-    def _drag_offset(self, device_id: str):
-        if not self._drag:
-            return None
-        dx, dy = self._drag_delta
-        for did, ox, oy in self._drag_group:
-            if did == device_id:
-                return (snap(ox + dx), snap(oy + dy))
-        return None
+        selection = {f"{kind}_ids": sorted(self.selected_by_kind(kind))
+                     for kind in ("device", "wire", "bundle", "label")}
+        self._drag = DragGesture(self.doc, self.view, anchor, selection)
 
     def mouseReleaseEvent(self, ev) -> None:  # noqa: N802
         if self._pan:
@@ -1988,72 +2136,28 @@ class SchematicCanvas(QWidget):
                     self.set_selection(None)
             self.update()
             return
-        if self._drag:
-            self._finish_drag()
-            return
+        if self._drag and ev.button() == Qt.LeftButton:
+            drag, self._drag = self._drag, None
+            if drag.scene.doc is not self.ws.doc:
+                self.message.emit("工程已更新，请重新选择要移动的对象")
+            else:
+                drag.update(self.to_world(ev.position()))
+                if drag.error:
+                    self.message.emit(drag.error)
+                elif drag.operation:
+                    self.requestApply.emit([drag.operation], "移动选中对象")
         self.update()
 
-    def _finish_drag(self) -> None:
-        if self._drag and self._drag.get("moved"):
-            dx, dy = self._drag_delta
-            ops: list[dict[str, Any]] = []
-            # 先平移“独立”导线；接在选中器件引脚上的导线交给 move_device
-            # 统一 remap，避免先平移、再按引脚重接造成矩形/断线。
-            moved_pins = set()
-            for did, _ox, _oy in self._drag_group:
-                dev = self.doc.device(did)
-                if dev:
-                    moved_pins |= {(round(x, 3), round(y, 3))
-                                   for x, y in dev.pin_positions().values()}
-            for wid, old_pts in self._drag_wires:
-                if abs(dx) < 1e-6 and abs(dy) < 1e-6:
-                    continue
-                if moved_pins and any(
-                        (round(p[0], 3), round(p[1], 3)) in moved_pins
-                        for p in (old_pts[0], old_pts[-1])):
-                    continue  # 由 move_device 的引脚 remap 处理
-                ops.append({"op": "update_wire", "wire_id": wid,
-                            "points": [[p[0] + dx, p[1] + dy] for p in old_pts],
-                            "preserve_pins": not bool(self._drag_group)})
-            for bid, old_pts in self._drag_bundles:
-                if abs(dx) < 1e-6 and abs(dy) < 1e-6:
-                    continue
-                ops.append({"op": "update_bundle", "bundle_id": bid,
-                            "points": [[p[0] + dx, p[1] + dy] for p in old_pts]})
-            for lid, ox, oy in self._drag_labels:
-                if abs(dx) < 1e-6 and abs(dy) < 1e-6:
-                    continue
-                ops.append({"op": "update_label", "label_id": lid,
-                            "x": ox + dx, "y": oy + dy})
-            moved_dev = 0
-            for did, ox, oy in self._drag_group:
-                nx, ny = snap(ox + dx), snap(oy + dy)
-                if abs(nx - ox) > 1e-6 or abs(ny - oy) > 1e-6:
-                    ops.append({"op": "move_device", "device_id": did, "x": nx, "y": ny,
-                                "ignore_devices": [x[0] for x in self._drag_group],
-                                "ignore_wires": [x[0] for x in self._drag_wires],
-                                "ignore_bundles": [x[0] for x in self._drag_bundles]})
-                    moved_dev += 1
-            self._drag = None
-            self._drag_pos = None
-            self._drag_group = []
-            self._drag_wires = []
-            self._drag_bundles = []
-            self._drag_labels = []
-            self._drag_delta = (0.0, 0.0)
-            if ops:
-                self.requestApply.emit(ops, f"移动 {moved_dev} 个器件 / {len(ops)-moved_dev} 条线")
-            return
+    def focusOutEvent(self, ev) -> None:  # noqa: N802
         self._drag = None
-        self._drag_pos = None
-        self._drag_group = []
-        self._drag_wires = []
-        self._drag_bundles = []
-        self._drag_labels = []
-        self._drag_delta = (0.0, 0.0)
+        self._pan = None
+        self._box = None
         self.update()
+        super().focusOutEvent(ev)
 
     def mouseDoubleClickEvent(self, ev) -> None:  # noqa: N802
+        if self.read_only or ev.button() != Qt.LeftButton:
+            return
         if self.tool["kind"] == "wire":
             self._finish_wire()
             return
@@ -2065,6 +2169,9 @@ class SchematicCanvas(QWidget):
                 self.bundleRequested.emit(routed)
                 self.bundle_default = None
             return
+        if self.tool["kind"] != "select":
+            return
+        self._drag = None
         w = self.to_world(ev.position())
         array = self.hit_array(w[0], w[1])
         if array:
@@ -2074,17 +2181,13 @@ class SchematicCanvas(QWidget):
                 self.requestApply.emit([{"op": "toggle_array", "array_id": array.id,
                                          "collapsed": False}], "")
             return
-        wire = self.hit_wire(w[0], w[1])
-        if wire:
-            wp = self.nearest_wire_point(w[0], w[1], 10)
-            if wp and abs(wp[0] - wire.points[0][0]) + abs(wp[1] - wire.points[0][1]) > 0.5 \
-                    and abs(wp[0] - wire.points[-1][0]) + abs(wp[1] - wire.points[-1][1]) > 0.5:
-                self.requestApply.emit([{"op": "split_wire", "wire_id": wire.id,
-                                         "x": wp[0], "y": wp[1]}], "插入导线结点")
-                return
         dev = self.hit_device(w[0], w[1])
-        if dev and dev.type == "BLOCK":
-            self.editBlock.emit(dev.id)
+        if dev and dev.type == "BLOCK" and self.tool["kind"] == "select":
+            self.openBlock.emit(dev.id)
+            return
+        wire = self.hit_wire(w[0], w[1])
+        if wire and wire.id not in self.multi_selection:
+            self.set_selection({"kind": "wire", "id": wire.id})
 
     def copy_selection(self) -> bool:
         devices = self.selected_by_kind("device")
@@ -2141,6 +2244,9 @@ class SchematicCanvas(QWidget):
         self._delete_selected_items()
 
     def keyPressEvent(self, ev) -> None:  # noqa: N802
+        if self.read_only:
+            super().keyPressEvent(ev)
+            return
         key = ev.key()
         if ev.modifiers() & Qt.ControlModifier and key in (Qt.Key_C, Qt.Key_V, Qt.Key_X):
             if key == Qt.Key_C:
@@ -2161,7 +2267,7 @@ class SchematicCanvas(QWidget):
             return
         if key in (Qt.Key_Return, Qt.Key_Enter):
             if self.tool["kind"] == "wire" and self.wire_pts:
-                self._finish_wire()
+                self._finish_wire(open_end=True)
                 return
             if self.tool["kind"] == "bundle" and self.bundle_pts:
                 pts = [list(p) for p in self.bundle_pts]
@@ -2171,41 +2277,29 @@ class SchematicCanvas(QWidget):
                 return
         if key == Qt.Key_Backspace and self.tool["kind"] == "wire" and self.wire_pts:
             self.wire_pts.pop()
+            if not self.wire_pts:
+                self._wire_net_id = None
             self.update()
             return
         if ev.modifiers() & (Qt.ControlModifier | Qt.AltModifier):
             super().keyPressEvent(ev)
             return
-        modes = {Qt.Key_S: "select", Qt.Key_R: "wire", Qt.Key_N: "label",
-                 Qt.Key_B: "bundle", Qt.Key_P: "probe"}
-        if key in modes:
-            self.modeRequested.emit(modes[key])
-            return
+        for kind, tool in TOOLS.items():
+            if key == ord(tool.key):
+                self.modeRequested.emit(kind)
+                return
         super().keyPressEvent(ev)
 
-    def _finish_wire(self, at_cursor: bool = False) -> None:
-        pts = (self._preview_wire_points() if at_cursor and self.cursor_world
-               else list(self.wire_pts))
-        clean: list[list[float]] = []
-        for p in pts:
-            q = [round(float(p[0]), 3), round(float(p[1]), 3)]
-            if not clean or abs(clean[-1][0] - q[0]) > 1e-6 or abs(clean[-1][1] - q[1]) > 1e-6:
-                clean.append(q)
-        self.wire_pts = []
+    def _finish_wire(self, *, open_end=False) -> None:
+        clean, self.wire_pts = self.wire_pts, []
+        self._wire_net_id = None
         self.hover_pin = None
         self.hover_wire_point = None
         if len(clean) >= 2:
-            routed = self._route_wire(clean)
-            hit = self.path_hits_keepout(routed)
-            if hit:
-                self.message.emit(f"导线绕不开 {hit.name} 的禁布区，请换个方向")
-                self.update()
-                return
-            if self.path_parallel_conflict(routed):
-                self.message.emit("与其他平行线距离不足一格，请换个方向")
-                self.update()
-                return
-            self.requestApply.emit([{"op": "add_wire", "points": routed}], "绘制导线")
+            op = {"op": "add_wire", "points": clean}
+            if open_end:
+                op["open_ends"] = [False, True]
+            self.requestApply.emit([op], "绘制导线")
         self.update()
 
     def _place(self, dtype: str, x: float, y: float, model: dict | None) -> None:

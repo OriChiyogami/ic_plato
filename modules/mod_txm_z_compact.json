@@ -1,0 +1,230 @@
+{
+  "id": "mod_txm_z_compact",
+  "name": "txm_z_compact",
+  "pins": [
+    {
+      "name": "a",
+      "x": -60,
+      "y": -100.0,
+      "side": "left"
+    },
+    {
+      "name": "out",
+      "x": -60,
+      "y": -50.0,
+      "side": "left"
+    },
+    {
+      "name": "gn",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "gp",
+      "x": -60,
+      "y": 50.0,
+      "side": "left"
+    },
+    {
+      "name": "nrz",
+      "x": -60,
+      "y": 100.0,
+      "side": "left"
+    },
+    {
+      "name": "pam3",
+      "x": 60,
+      "y": -90.0,
+      "side": "right"
+    },
+    {
+      "name": "pam4",
+      "x": 60,
+      "y": -30.0,
+      "side": "right"
+    },
+    {
+      "name": "vdd",
+      "x": 60,
+      "y": 30.0,
+      "side": "right"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": 90.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_e802e9ae26:1",
+    "net:pin:dev_8d75963abe:2",
+    "net:pin:dev_c19734990a:G",
+    "net:pin:dev_d58287f4be:G",
+    "net:pin:dev_923d040f76:inv_b_a",
+    "net:pin:dev_c3608f960d:inv_b_a",
+    "net:pin:dev_9d86692b15:inv_b_a",
+    "net:pin:dev_d58287f4be:B",
+    "net:pin:dev_c19734990a:B"
+  ],
+  "port_names": [
+    "a",
+    "out",
+    "gn",
+    "gp",
+    "nrz",
+    "pam3",
+    "pam4",
+    "vdd",
+    "vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -150.0,
+      "w": 90,
+      "h": 300,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -100.0
+        ],
+        [
+          -45,
+          -100.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -50.0
+        ],
+        [
+          -45,
+          -50.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          50.0
+        ],
+        [
+          -45,
+          50.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          100.0
+        ],
+        [
+          -45,
+          100.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -90.0
+        ],
+        [
+          60.0,
+          -90.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -30.0
+        ],
+        [
+          60.0,
+          -30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          30.0
+        ],
+        [
+          60.0,
+          30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          90.0
+        ],
+        [
+          60.0,
+          90.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_z_compact a out gn gp nrz pam3 pam4 vdd vss\nrfixed a common 40\nrfine_in a fa 6\nrfine_out fb common 6\nmfinen fa gn fb vss nch28 W=16u L=30n\nmfinep fa gp fb vdd pch28 W=26u L=30n\nrnrzi common nrz_a 12.5\nxnrz nrzb nrz vdd vss txh_inv_b\nmnrzn nrz_a nrz nrz_b vss nch28 W=20u L=30n\nmnrzp nrz_a nrzb nrz_b vdd pch28 W=32u L=30n\nrnrzo nrz_b out 12.5\nrpam3i common pam3_a 63.5\nxpam3 pam3b pam3 vdd vss txh_inv_b\nmpam3n pam3_a pam3 pam3_b vss nch28 W=20u L=30n\nmpam3p pam3_a pam3b pam3_b vdd pch28 W=32u L=30n\nrpam3o pam3_b out 63.5\nrpam4i common pam4_a 38.0\nxpam4 pam4b pam4 vdd vss txh_inv_b\nmpam4n pam4_a pam4 pam4_b vss nch28 W=20u L=30n\nmpam4p pam4_a pam4b pam4_b vdd pch28 W=32u L=30n\nrpam4o pam4_b out 38.0\n.ends txm_z_compact",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 07c Ballasted coarse TG and fine TG",
+    "devices": 20
+  }
+}

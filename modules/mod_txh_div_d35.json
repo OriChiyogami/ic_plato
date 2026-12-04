@@ -1,0 +1,165 @@
+{
+  "id": "mod_txh_div_d35",
+  "name": "txh_div_d35",
+  "pins": [
+    {
+      "name": "div_d35_vdd",
+      "x": -60,
+      "y": -52.5,
+      "side": "left"
+    },
+    {
+      "name": "div_d35_vss",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "div_d35_tx_i",
+      "x": -60,
+      "y": 52.5,
+      "side": "left"
+    },
+    {
+      "name": "div_d35_tx_in",
+      "x": 60,
+      "y": -52.5,
+      "side": "right"
+    },
+    {
+      "name": "div_d35_ck2",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "div_d35_ck2n",
+      "x": 60,
+      "y": 52.5,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_1ffbc4c2bb:S",
+    "net:pin:dev_74bdb58aad:B",
+    "net:pin:dev_7b28e9f7f1:G",
+    "net:pin:dev_18246e2b7c:G",
+    "net:pin:dev_0dadb5971a:buf_h_y",
+    "net:pin:dev_45a2c5f89f:buf_h_y"
+  ],
+  "port_names": [
+    "div_d35_vdd",
+    "div_d35_vss",
+    "div_d35_tx_i",
+    "div_d35_tx_in",
+    "div_d35_ck2",
+    "div_d35_ck2n"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -105.0,
+      "w": 90,
+      "h": 210,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -52.5
+        ],
+        [
+          -45,
+          -52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          52.5
+        ],
+        [
+          -45,
+          52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -52.5
+        ],
+        [
+          60.0,
+          -52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          52.5
+        ],
+        [
+          60.0,
+          52.5
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_div_d35 div_d35_vdd div_d35_vss div_d35_tx_i div_d35_tx_in div_d35_ck2 div_d35_ck2n\nmpd35m0_div_d35 div_d35_d35_mi div_d35_d35_min div_d35_vdd div_d35_vdd pch28 W=4u L=30n\nmpd35m1_div_d35 div_d35_d35_min div_d35_d35_mi div_d35_vdd div_d35_vdd pch28 W=4u L=30n\nmnd35m0_div_d35 div_d35_d35_mi div_d35_d35_qn div_d35_d35m_tail div_d35_vss nch28 W=8u L=30n\nmnd35m1_div_d35 div_d35_d35_min div_d35_d35_q div_d35_d35m_tail div_d35_vss nch28 W=8u L=30n\nmnd35mt_div_d35 div_d35_d35m_tail div_d35_tx_i div_d35_vss div_d35_vss nch28 W=14u L=30n\nmpd35s0_div_d35 div_d35_d35_q div_d35_d35_qn div_d35_vdd div_d35_vdd pch28 W=4u L=30n\nmpd35s1_div_d35 div_d35_d35_qn div_d35_d35_q div_d35_vdd div_d35_vdd pch28 W=4u L=30n\nmnd35s0_div_d35 div_d35_d35_q div_d35_d35_mi div_d35_d35s_tail div_d35_vss nch28 W=8u L=30n\nmnd35s1_div_d35 div_d35_d35_qn div_d35_d35_min div_d35_d35s_tail div_d35_vss nch28 W=8u L=30n\nmnd35st_div_d35 div_d35_d35s_tail div_d35_tx_in div_d35_vss div_d35_vss nch28 W=14u L=30n\nxd35bp_div_d35 div_d35_ck2 div_d35_d35_q div_d35_vdd div_d35_vss txh_buf_h\nxd35bn_div_d35 div_d35_ck2n div_d35_d35_qn div_d35_vdd div_d35_vss txh_buf_h\n.ends txh_div_d35",
+  "dependencies": [
+    ".subckt txh_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vss\nmp_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vdd pch28 W=12u L=30n\nmn_inv_h inv_h_y inv_h_a inv_h_vss inv_h_vss nch28 W=7.2u L=30n\n.ends txh_inv_h",
+    ".subckt txh_buf_h buf_h_y buf_h_a buf_h_vdd buf_h_vss\nx1_buf_h buf_h_n1 buf_h_a buf_h_vdd buf_h_vss txh_inv_h\nx2_buf_h buf_h_y buf_h_n1 buf_h_vdd buf_h_vss txh_inv_h\n.ends txh_buf_h"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 13 Clock cells",
+    "devices": 12
+  }
+}

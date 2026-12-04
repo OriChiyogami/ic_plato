@@ -43,7 +43,7 @@ SECTIONS: list[tuple[str, str]] = [
 def _op_specs() -> dict[str, dict[str, Any]]:
     return {
         "add_device": {"class": "topology", "fields": {
-            "type": "R C L V I NMOS PMOS GND BUSTAP", "name": "可选，省略自动编号",
+            "type": "R C L V I NMOS PMOS GND（BUSTAP 仅旧图兼容）", "name": "可选，省略自动编号",
             "params": "见 schema", "model": "{library_id, model}",
             "layout": "{x, y, rot, mirror}"}, "example": '{"op":"add_device","type":"R","name":"R1","params":{"r":"1k"},"layout":{"x":200,"y":300}}'},
         "delete_device": {"class": "topology", "fields": {"device_id": "器件 id"}},
@@ -55,16 +55,35 @@ def _op_specs() -> dict[str, dict[str, Any]]:
         "move_device": {"class": "param", "fields": {
             "device_id": "器件 id", "x": "网格坐标", "y": "网格坐标",
             "rot": "0/90/180/270", "mirror": "bool"},
-            "note": "平移时接在该器件引脚上的导线会自动跟随；旋转/镜像若导致引脚互换位置则不跟随，请检查连线"},
-        "add_wire": {"class": "topology", "fields": {"points": "[[x,y],...] 正交折点"},
+            "note": "平移、旋转和镜像会按原引脚接线。目标位置改变网络连接时会返回原因。"},
+        "move_selection": {"class": "param", "fields": {
+            "device_ids": "器件 id 列表", "wire_ids": "导线 id 列表", "bundle_ids": "线束 id 列表",
+            "label_ids": "网名 id 列表", "dx": "水平位移", "dy": "垂直位移",
+            "rotate": "可选，相对旋转角度（90 的倍数）", "assist": "可选，尝试附近合法位置"},
+            "note": "相对锁定组选中任一成员即可整体移动、绕共同锚点旋转。外部导线随原接点伸缩。"},
+        "lock_layout": {"class": "meta", "fields": {"device_ids": "至少两个未分组的器件 id"},
+                        "note": "锁定组内相对布局，不锁定整组的位置，不改变电气连接。"},
+        "unlock_layout": {"class": "meta", "fields": {"device_ids": "各目标组的任意成员 id"}},
+        "add_wire": {"class": "topology", "fields": {"points": "[[x,y],...] 正交折点",
+                                                      "open_ends": "可选 [起点, 终点] 是否有意断开"},
                       "note": "导线端点落在引脚或另一条导线上才算连接；端点落在导线内部形成 T 结点。不要穿器件本体。"},
         "update_wire": {"class": "topology", "fields": {"wire_id": "导线 id", "points": "新折点"}},
         "delete_wire": {"class": "topology", "fields": {"wire_id": "导线 id"}},
         "split_wire": {"class": "topology", "fields": {"wire_id": "导线 id", "x": "结点 x", "y": "结点 y"},
                         "note": "在导线内部插入显式结点并拆成两段"},
+        "clean_wires": {"class": "topology", "fields": {}, "note": "裁剪悬空线头、删除游离导线、合并冗余分段；保留有意断开的线头。"},
+        "arrange_sheet": {"class": "topology", "fields": {"device_ids": "可选，局部重排的器件 id 列表"},
+                          "note": "不传则全局重排，布局锁定组作为整体移动；局部不移动区外器件或已锁定的组。保留引脚网络和 SPICE 节点名。"},
         "connect_pins": {"class": "topology", "fields": {
             "from": "{device,pin}", "to": "{device,pin}", "waypoints": "可选折点"},
             "example": '{"op":"connect_pins","from":{"device":"V1","pin":"p"},"to":{"device":"R1","pin":"1"}}'},
+        "connect_bus": {"class": "topology", "fields": {
+            "bus": "DATA[7:0]（保留方向）",
+            "from": "{array_id,pin,indices} 或 {device_id,pins}（pins 为 A[7:0] 或有序引脚名数组）",
+            "to": "与 from 同形，可省略以接入命名总线"},
+            "example": '{"op":"connect_bus","bus":"DATA[7:0]","from":{"array_id":"arr_x","pin":"1",'
+                       '"indices":"7:0"},"to":{"device_id":"blk_x","pins":"D[0:7]"}}',
+            "note": "按各自下标顺序逐位连接，不创建粗线/分线器。先用 dry_run 查看 summary；宽度不匹配、短接或命名冲突会原子拒绝。"},
         "add_label": {"class": "topology", "fields": {"text": "网名", "x": "坐标", "y": "坐标"}},
         "update_label": {"class": "topology", "fields": {"label_id": "标签 id", "text": "新名"}},
         "delete_label": {"class": "topology", "fields": {"label_id": "标签 id"}},
@@ -345,6 +364,7 @@ def _text(topic: str, registry: LibraryRegistry, app) -> str:
             "  引脚变化未确认返回 409 pin_change_confirmation；确认后同名引脚继承，"
             "删除/改名引脚保留悬空端点，父工程 checked_version 清零。\n"
             "双击 BLOCK 进 source_project；符号编辑走 Shift+E/右键。\n"
+            "数组逐位接线用 connect_bus，先 dry_run 检查 summary；add_bundle 只是旧图形标注。\n"
             "线束清理：GET /api/circuit/bundles/orphans?project_id=...；"
             "POST /api/circuit/bundles/cleanup {bundle_ids,base_version}。\n"
             "Worktree 切换带 force=false：引脚变化会返回确认；确认后 force=true。\n"
@@ -550,7 +570,7 @@ def entry(base: str = "http://127.0.0.1:8017") -> dict[str, Any]:
 【先自检，再干活】
   GET __BASE__/api/health
 返回 {"ok": true} 就说明通了。如果这里是"连接被拒绝"：
-  1) 让操作者在桌面版右侧「AI」页确认按钮显示「关闭 AI 接口」（即接口在运行）；
+  1) 让操作者在桌面版「AI 控制台 → 接口与权限」确认按钮显示「关闭 AI 接口」（即接口在运行）；
      点「自检」可以看到 health / help / circuit 三项的真实状态码。
   2) 127.0.0.1 只对"同一台电脑上的进程"有效。如果你跑在云端或另一台机器，
      这个地址是你自己的本机，不是他的；需要他开启局域网监听（ICPLATO_HOST=0.0.0.0），
@@ -598,7 +618,7 @@ policy / errors / flow / files / presence / architecture），内容是从运行
 【大型电路架构规则】
 - 先定义系统级功能树、模块职责、接口与层级，再逐层实现；禁止直接把所有晶体管无分组地平铺到顶层。
 - 同类重复器件用规则阵列批量生成（count + 含 i 的参数表达式），但阵列仅同步参数，不是功能模块；功能层级必须封装为带端口的 .subckt，可将子模块继续封装为父模块。
-- 密集并行信号用线束（wire bundle）画成一条粗线；线束成员仍是彼此独立的网络，禁止把 Q[0]…Q[n] 短接成一根。
+- 密集并行信号用 `connect_bus`（先 `dry_run`），逐位生成真实网络。`add_bundle` 只画粗线，不用于接线；`BUSTAP` 仅兼容旧图。
 - 每个阶段先检查架构边界和端口，再查诊断、网表和仿真；一次只完成一层/一个模块，避免一批操作不可审查。
 - 拓扑稳定后再做细节布局；标签保持必要且有语义，使用模块名和网络名表达信息，不靠器件标签密度表达层次。
 
@@ -606,7 +626,7 @@ policy / errors / flow / files / presence / architecture），内容是从运行
 - 所有修改都必须走 /api/ai/apply，带 base_version 做乐观锁；返回 409 表示版本已过期，
   重新 GET /api/ai/circuit 取新版本再提交，不要重试同一个 base_version。
 - 拓扑改动可能进入人工审阅（返回 status=pending_review），这不是连接失败；
-  等操作者在「AI」页通过后即可。
+  等操作者在 AI 控制台的待审阅修改里通过后即可。
 - 仿真结果绑定电路哈希；改过电路后旧结果标记 is_current=false，不能当新结果用。
 - 每次请求和状态码都会记录在 logs/ai_requests.log，出问题可以让操作者贴这几行。"""
     prompt = tpl.replace("__BASE__", base)

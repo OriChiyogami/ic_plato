@@ -1,0 +1,118 @@
+{
+  "id": "mod_txh_tx_lane_buf",
+  "name": "txh_tx_lane_buf",
+  "pins": [
+    {
+      "name": "tx_lane_buf_y",
+      "x": -60,
+      "y": -25.0,
+      "side": "left"
+    },
+    {
+      "name": "tx_lane_buf_a",
+      "x": -60,
+      "y": 25.0,
+      "side": "left"
+    },
+    {
+      "name": "tx_lane_buf_vdd",
+      "x": 60,
+      "y": -25.0,
+      "side": "right"
+    },
+    {
+      "name": "tx_lane_buf_vss",
+      "x": 60,
+      "y": 25.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_bb7e16fe3f:D",
+    "net:pin:dev_6f13c9a750:G",
+    "net:pin:dev_6f13c9a750:S",
+    "net:pin:dev_aad7ce2a91:S"
+  ],
+  "port_names": [
+    "tx_lane_buf_y",
+    "tx_lane_buf_a",
+    "tx_lane_buf_vdd",
+    "tx_lane_buf_vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -75.0,
+      "w": 90,
+      "h": 150,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -25.0
+        ],
+        [
+          -45,
+          -25.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          25.0
+        ],
+        [
+          -45,
+          25.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -25.0
+        ],
+        [
+          60.0,
+          -25.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          25.0
+        ],
+        [
+          60.0,
+          25.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_tx_lane_buf tx_lane_buf_y tx_lane_buf_a tx_lane_buf_vdd tx_lane_buf_vss\nmp1_tx_lane_buf tx_lane_buf_n1 tx_lane_buf_a tx_lane_buf_vdd tx_lane_buf_vdd pch28 W=4u L=30n\nmn1_tx_lane_buf tx_lane_buf_n1 tx_lane_buf_a tx_lane_buf_vss tx_lane_buf_vss nch28 W=2.4u L=30n\nmp2_tx_lane_buf tx_lane_buf_y tx_lane_buf_n1 tx_lane_buf_vdd tx_lane_buf_vdd pch28 W=12u L=30n\nmn2_tx_lane_buf tx_lane_buf_y tx_lane_buf_n1 tx_lane_buf_vss tx_lane_buf_vss nch28 W=7.2u L=30n\n.ends txh_tx_lane_buf",
+  "dependencies": [],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 09 CMOS gates",
+    "devices": 4
+  }
+}

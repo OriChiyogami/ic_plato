@@ -1,78 +1,104 @@
 """工程封装层次树：父工程实例 -> 源工程 -> 子封装。"""
 from __future__ import annotations
 
-from typing import Any
+from collections import defaultdict
 
+from .model import CircuitDoc
 from .modules import list_modules
 
 
-def build_tree(store, root_pid: str | None = None) -> dict[str, Any]:
-    projects = {str(p.get("id")): p for p in store.list()}
-    mods = {str(m.get("id")): m for m in list_modules() if m.get("id")}
-    # 旧模块没有 source_project_id：按模块名/工程名做一次只读匹配。
-    by_name = {str(p.get("name", "")).strip().lower(): str(p.get("id"))
-               for p in projects.values()}
-    for mid, m in mods.items():
-        if not m.get("source_project_id"):
-            m["source_project_id"] = by_name.get(str(m.get("name", "")).strip().lower())
+def source_project_id(projects, module, *, instance_id=None, name=""):
+    explicit = instance_id or module.get("source_project_id")
+    if explicit:
+        return explicit if any(p["id"] == explicit for p in projects) else None
+    # Older packages have a human-readable source project, not the module's name.
+    hint = (module.get("source") or {}).get("project") or module.get("name") or name
+    candidates = [p["id"] for p in projects if hint and p["name"].strip().casefold() == hint.strip().casefold()]
+    return candidates[0] if len(candidates) == 1 else None
 
-    def project_doc(pid: str):
+
+def block_module(device, modules):
+    linked = next((m for m in modules if device.block_module and m.get("id") == device.block_module), None)
+    if linked:
+        return linked
+    named = [m for m in modules if device.block_name and m.get("name") == device.block_name]
+    return named[0] if len(named) == 1 else {}
+
+
+def resolve_block(device, projects, modules):
+    mod = block_module(device, modules)
+    pid = source_project_id(projects, mod, instance_id=device.block_source_project_id,
+                            name=device.block_name or "")
+    wid = device.block_source_worktree_id
+    if not wid and pid and pid == mod.get("source_project_id"):
+        wid = mod.get("source_worktree_id")
+    return {"project_id": pid, "worktree_id": wid, "module_id": mod.get("id"),
+            "has_definition": bool(device.block_subckt or mod.get("subckt"))}
+
+
+def worktree_document(proj, wid):
+    if not wid or wid == proj.active_worktree_id:
+        return proj.doc, proj.active_worktree()
+    return (CircuitDoc.model_validate_json(proj.worktree_file(wid).read_text(encoding="utf-8")),
+            proj.worktrees[wid])
+
+
+def build_tree(store, root_pid: str | None = None, *, check=None):
+    projects = store.list()
+    modules = list_modules()
+    by_id = {p["id"]: p for p in projects}
+    inspected = {}
+
+    def node(pid, wid=None, stack=()):
+        if pid not in by_id:
+            return None
         try:
-            return store.project_for(pid)
-        except Exception:  # noqa: BLE001
+            proj = store.project_for(pid)
+        except (OSError, KeyError, ValueError):
             return None
-
-    # 递归构建节点；stack 防循环封装。
-    # 旧模块没有 source_project_id 时，只做名称弱匹配；匹配不到会标记 orphan。
-    def node(pid: str, inst_name: str = "", count: int = 1,
-             stack: tuple[str, ...] = ()) -> dict[str, Any] | None:
-        meta = projects.get(pid)
-        if not meta:
-            return None
-        proj = project_doc(pid)
-        checked = meta.get("checked_version") == meta.get("version")
-        children: list[dict[str, Any]] = []
-        if proj and pid not in stack:
-            groups: dict[str, list[Any]] = {}
-            for d in proj.doc.devices:
-                if d.type != "BLOCK":
-                    continue
-                key = d.block_module or d.block_name or "unknown"
-                groups.setdefault(str(key), []).append(d)
-            for key, devs in groups.items():
-                m = mods.get(key) or next((x for x in mods.values()
-                                           if x.get("name") == key), None)
-                cpid = (m or {}).get("source_project_id")
-                if cpid and cpid in projects:
-                    child = node(str(cpid), devs[0].block_name or key, len(devs),
-                                 stack + (pid,))
-                    if child:
-                        children.append(child)
-                else:
-                    children.append({
-                        "project_id": None, "name": devs[0].block_name or key,
-                        "instance_name": devs[0].block_name or key,
-                        "count": len(devs), "checked": None, "orphan": True,
-                        "children": [],
-                    })
-        child_dirty = any((not c.get("checked")) for c in children
-                          if c.get("project_id"))
+        wid = wid or proj.active_worktree_id
+        key = pid, wid
+        if key not in inspected:
+            try:
+                doc, worktree = worktree_document(proj, wid)
+            except (OSError, KeyError, ValueError):
+                return None
+            checked = worktree.get("checked_version") == worktree.get("version")
+            errors = check(doc) if not checked and check else []
+            state = "checked" if checked else "issues" if errors else "valid" if check else "draft"
+            inspected[key] = doc, worktree, checked, errors, state
+        doc, worktree, checked, errors, state = inspected[key]
+        children = []
+        if key not in stack:
+            groups = defaultdict(list)
+            for d in doc.devices:
+                if d.type == "BLOCK":
+                    groups[d.block_module or d.block_name, d.block_source_project_id,
+                           d.block_source_worktree_id].append(d)
+            for devs in groups.values():
+                dev = devs[0]
+                link = resolve_block(dev, projects, modules)
+                child = node(link["project_id"], link["worktree_id"], (*stack, key))
+                child = child or {"project_id": None, "name": dev.block_name or dev.name,
+                                  "checked": None, "children": [], "orphan": True,
+                                  "status": "embedded" if link["has_definition"] else "missing"}
+                child.update({"parent_project_id": pid, "parent_worktree_id": wid,
+                              "device_id": dev.id, "module_id": link["module_id"],
+                              "instance_name": dev.block_name or dev.name,
+                              "instances": [d.name for d in devs], "count": len(devs)})
+                children.append(child)
+        child_dirty = any(c["status"] not in ("checked", "valid") or c.get("child_dirty") for c in children)
         return {
-            "project_id": pid, "name": meta.get("name") or pid,
-            "instance_name": inst_name or meta.get("name") or pid,
-            "count": count, "version": meta.get("version", 0),
-            "checked": checked, "checked_version": meta.get("checked_version"),
+            "project_id": pid, "name": proj.name, "instance_name": proj.name,
+            "count": 1, "version": worktree["version"],
+            "worktree_id": wid, "worktree_name": worktree.get("name", wid),
+            "checked": checked, "checked_version": worktree.get("checked_version"),
+            "status": state, "errors": errors, "cyclic": key in stack,
             "own_dirty": not checked, "child_dirty": child_dirty,
             "children": children,
         }
 
+    counts = {"projects": len(projects), "modules": len(modules)}
     if root_pid:
-        return {"root": node(root_pid), "projects": len(projects), "modules": len(mods)}
-    # 没有指定根时，列出所有“没有被其它工程引用”的根。
-    referenced = set()
-    for m in mods.values():
-        if m.get("source_project_id"):
-            # 无法从模块本身判断谁引用它；保守列出全部工程。
-            pass
-    return {"roots": [node(pid) for pid in list(projects)[:80]],
-            "projects": len(projects), "modules": len(mods)}
+        return {"root": node(root_pid), **counts}
+    return {"roots": [node(pid) for pid in list(by_id)[:80]], **counts}

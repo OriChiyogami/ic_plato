@@ -21,7 +21,10 @@ from .arrays import (
     format_param,
     member_name,
 )
+from .bus import plan_bus
 from .connectivity import build_view
+from .editor_arrange import plan_arrangement
+from .editor_move import MoveScene, snap as _snap
 from .library import LibraryRegistry
 from .model import (
     ArrayRule,
@@ -31,6 +34,7 @@ from .model import (
     DeviceArray,
     Label,
     Layout,
+    LayoutGroup,
     ModelRef,
     Probe,
     SimSettings,
@@ -39,25 +43,10 @@ from .model import (
     parse_tap_groups,
 )
 from .keepout import (DEVICE_GAP, _seg_hits, device_envelope, keepout_rect,
-                      obstacles, path_clear, placement_rect, route_points)
-from .symbols import SYMBOLS, pin_dirs, rotate_vec
+                      obstacles, path_clear, placement_rect, rect_overlap, route_points)
+from .symbols import SYMBOLS
 from .units import parse_value
-
-
-def _pin_dirs(dev: Device) -> dict[str, tuple[float, float]]:
-    """引脚朝外方向；模块实例按引脚所在边推导。"""
-    if dev.type == "BLOCK":
-        side_dir = {"left": (-1.0, 0.0), "right": (1.0, 0.0),
-                    "top": (0.0, -1.0), "bottom": (0.0, 1.0)}
-        out = {}
-        for p in dev.block_pins:
-            dx, dy = side_dir.get(str(p.get("side", "left")), (-1.0, 0.0))
-            out[p["name"]] = rotate_vec(dx, dy, dev.layout.rot, dev.layout.mirror)
-        return out
-    return pin_dirs(dev.type, dev.layout.model_dump())
-
-GRID = 10.0
-PIN_ATTACH_TOL = 12.0  # 导线端点距引脚一格左右，视为已经接上（防止旧图/手画端点差一格就断线）
+from .wire_cleanup import clean_wires, trim_overlaps
 
 
 class OpError(ValueError):
@@ -80,10 +69,6 @@ class AppliedOps:
                 "summary": self.summary}
 
 
-def _snap(v: float) -> float:
-    return round(float(v) / GRID) * GRID
-
-
 def _param_text(value: Any) -> str:
     if isinstance(value, (list, tuple)):
         return ", ".join(str(x) for x in value)
@@ -92,15 +77,15 @@ def _param_text(value: Any) -> str:
 
 def _cls_of(op: dict[str, Any]) -> str:
     name = op.get("op")
-    if name in ("toggle_array", "add_bundle", "update_bundle", "delete_bundle",
+    if name in ("toggle_array", "lock_layout", "unlock_layout", "add_bundle", "update_bundle", "delete_bundle",
                 "add_bus", "update_bus", "delete_bus",
                 "add_probe", "update_probe", "delete_probe",
                 "set_sim", "set_policy", "set_name", "load_sim_setup"):
         return "meta"
     if name in ("create_array", "update_array", "delete_array", "detach_array_member",
                 "import_raw_spice", "add_block", "add_device", "delete_device",
-                "add_wire", "delete_wire", "update_wire", "split_wire",
-                "connect_pins", "relink_block", "paste_selection", "add_label", "delete_label",
+                "add_wire", "delete_wire", "update_wire", "split_wire", "clean_wires", "arrange_sheet",
+                "connect_pins", "connect_bus", "relink_block", "paste_selection", "add_label", "delete_label",
                 "update_label", "delete_selection"):
         return "topology"
     return "param"
@@ -190,8 +175,6 @@ def apply_ops(
     *,
     strict: bool = False,
 ) -> AppliedOps:
-    if doc.raw_spice:
-        raise OpError(0, "raw_spice_locked", "该工程以完整原始 SPICE 网表为权威内容；当前版本禁止所有电路操作，避免原理图与网表分叉")
     if not isinstance(ops, list) or not ops:
         raise OpError(0, "batch", "操作列表为空")
 
@@ -202,6 +185,8 @@ def apply_ops(
         if not isinstance(op, dict) or "op" not in op:
             raise OpError(i, "?", "每个操作必须是带 op 字段的对象")
         name = op["op"]
+        if work.raw_spice and name != "arrange_sheet":
+            raise OpError(i, "raw_spice_locked", "完整 SPICE 网表已锁定；只允许重排展示用原理图")
         out.classes.add(_cls_of(op))
         try:
             if name == "import_raw_spice":
@@ -236,13 +221,23 @@ def apply_ops(
             elif name == "delete_device":
                 _delete_device(work, op, i)
             elif name == "update_device":
+                if op.get("layout"):
+                    move = {**op["layout"], "op": "move_device", "device_id": op.get("device_id")}
+                    work = out.doc = MoveScene(work).plan(move).doc
                 _update_device(work, op, registry, i)
-            elif name == "move_device":
-                _move_device(work, op, i)
+            elif name in ("move_device", "move_selection"):
+                work = out.doc = MoveScene(work).plan(op).doc
+            elif name == "lock_layout":
+                _lock_layout(work, op, out)
+            elif name == "unlock_layout":
+                ids = set(op.get("device_ids", []))
+                work.layout_groups = [g for g in work.layout_groups if ids.isdisjoint(g.device_ids)]
+                out.summary.append("解除相对布局锁定")
             elif name == "add_wire":
                 _add_wire(work, op, i, out)
             elif name == "update_wire":
                 _update_wire(work, op, i)
+                trim_overlaps(work, {op["wire_id"]})
             elif name == "delete_wire":
                 wid = op.get("wire_id")
                 if not work.wire(wid):
@@ -251,6 +246,11 @@ def apply_ops(
                 out.summary.append(f"删除导线 {wid}")
             elif name == "connect_pins":
                 _connect_pins(work, op, i, out)
+            elif name == "connect_bus":
+                lanes, labels = plan_bus(work, op)
+                work.labels.extend(labels)
+                out.created.update({label.id: label.text for label in labels})
+                out.summary.extend(f"{bit} · {' ↔ '.join(pins)}" for bit, pins in lanes)
             elif name == "add_label":
                 _add_label(work, op, i, out)
             elif name == "update_label":
@@ -265,6 +265,13 @@ def apply_ops(
                 _delete_selection(work, op, out)
             elif name == "split_wire":
                 _split_wire(work, op, out)
+            elif name == "clean_wires":
+                clean_wires(work)
+                out.summary.append("清理悬空线头、游离导线和多余分段")
+            elif name == "arrange_sheet":
+                ids = op.get("device_ids")
+                work = out.doc = plan_arrangement(work, registry=registry, device_ids=ids).doc
+                out.summary.append("局部智能重排" if ids is not None else "智能重排原理图")
             elif name in ("add_bundle", "add_bus"):
                 _add_bundle(work, op, out)
             elif name in ("update_bundle", "update_bus"):
@@ -316,8 +323,8 @@ def apply_ops(
         except Exception as e:  # noqa: BLE001
             raise OpError(i, name, str(e)) from None
 
-    view = build_view(work)
     if strict:
+        view = build_view(work)
         before = {(d.level, d.code, d.device_id, d.net_id) for d in build_view(doc).diagnostics if d.level == "error"}
         new_errs = [
             d for d in view.diagnostics
@@ -430,6 +437,7 @@ def _add_block(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps, idx: int) -
         block_dependencies=list(mod.get("dependencies") or []),
         block_libs=list(mod.get("libs") or []),
         block_source_project_id=mod.get("source_project_id"),
+        block_source_worktree_id=mod.get("source_worktree_id"),
         block_source_version=mod.get("source_version"),
         block_source_hash=mod.get("source_hash"),
     )
@@ -495,6 +503,7 @@ def _relink_block(doc: CircuitDoc, op: dict[str, Any]) -> None:
     dev.block_dependencies = list(mod.get("dependencies") or [])
     dev.block_libs = list(mod.get("libs") or [])
     dev.block_source_project_id = mod.get("source_project_id")
+    dev.block_source_worktree_id = mod.get("source_worktree_id")
     dev.block_source_version = mod.get("source_version")
     dev.block_source_hash = mod.get("source_hash")
     new = {p["name"]: transform_point(float(p.get("x", 0)), float(p.get("y", 0)),
@@ -572,6 +581,29 @@ def _paste_selection(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) -> No
     out.summary.append(f"粘贴 {len(id_map)} 个器件")
 
 
+def _lock_layout(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) -> None:
+    ids = set(op.get("device_ids", []))
+    devices = [d for d in doc.devices if d.id in ids]
+    if len(ids) < 2 or len(devices) != len(ids):
+        raise ValueError("请选择至少两个有效器件")
+    for d in devices:
+        if doc.layout_group_of(d.id):
+            raise ValueError(f"{d.name} 已在布局锁定组中，请先解锁")
+        if d.locked or d.type == "BUSTAP" or doc.array_of(d.id):
+            raise ValueError(f"{d.name} 不能加入布局锁定组（固定器件、阵列或线束分线器）")
+    center = tuple(sum(getattr(d.layout, axis) for d in devices) / len(devices) for axis in ("x", "y"))
+    devices.sort(key=lambda d: (math.dist((d.layout.x, d.layout.y), center), d.id))
+    group = LayoutGroup(id=new_id("layout"), device_ids=[d.id for d in devices])
+    doc.layout_groups.append(group)
+    out.summary.append(f"锁定 {len(devices)} 个器件的相对布局")
+
+
+def _drop_layout_members(doc, ids):
+    for g in doc.layout_groups:
+        g.device_ids = [did for did in g.device_ids if did not in ids]
+    doc.layout_groups = [g for g in doc.layout_groups if len(g.device_ids) >= 2]
+
+
 def _delete_device(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
     did = op.get("device_id")
     dev = doc.device(did)
@@ -585,6 +617,7 @@ def _delete_device(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
         array.device_ids = [member_id for member_id in array.device_ids if member_id != did]
     doc.arrays = [array for array in doc.arrays if len(array.device_ids) >= 2]
     doc.devices = [d for d in doc.devices if d.id != did]
+    _drop_layout_members(doc, {did})
 
 
 def _offset_value(param: str, value: str, offset: str) -> str:
@@ -755,26 +788,6 @@ def _update_device(doc: CircuitDoc, op: dict[str, Any], registry: LibraryRegistr
         dev.locked = bool(op["locked"])
     if "comment" in op:
         dev.comment = str(op["comment"])
-    if "layout" in op:
-        lay = op["layout"] or {}
-        dev.layout = Layout(
-            x=_snap(lay.get("x", dev.layout.x)), y=_snap(lay.get("y", dev.layout.y)),
-            rot=int(lay.get("rot", dev.layout.rot)) % 360,
-            mirror=bool(lay.get("mirror", dev.layout.mirror)),
-        )
-
-
-def _net_signature(doc: CircuitDoc) -> frozenset:
-    """网络连接签名：忽略网名，只比"哪些引脚在同一网络"。"""
-    view = build_view(doc)
-    return frozenset(
-        frozenset((p.device_name, p.pin) for p in n.pins)
-        for n in view.nets if len(n.pins) > 1
-    )
-
-
-def _r(v: float) -> float:
-    return round(v, 3)
 
 
 def _host_segments_for_point(doc: CircuitDoc, q: list[float], exclude_id: str):
@@ -788,189 +801,6 @@ def _host_segments_for_point(doc: CircuitDoc, q: list[float], exclude_id: str):
             if t is not None:
                 out.append((a, b, t, other, seg_index))
     return out
-
-
-def _wire_endpoints_at(doc: CircuitDoc, q: list[float], exclude_id: str):
-    out = []
-    for other in doc.wires:
-        if other.id == exclude_id or len(other.points) < 2:
-            continue
-        for idx in (0, len(other.points) - 1):
-            p = other.points[idx]
-            if abs(p[0] - q[0]) < 0.6 and abs(p[1] - q[1]) < 0.6:
-                out.append((other, idx))
-    return out
-
-
-def _remap_wires(doc: CircuitDoc, old: dict[str, tuple[float, float]],
-                 new: dict[str, tuple[float, float]],
-                 ignore_ids: set[str] | None = None) -> int:
-    """器件移动/旋转后，把接在它引脚上的导线端点跟过去。
-
-    - 端点搬到新位置；如果另一端是 T 结点，让 T 点沿宿主导线滑动，分支保持原方向
-    - 如果另一端是两条线的共享拐角，两个端点一起搬，避免只动一条线造成脱开
-    - 其余情况插入拐点，让相邻线段保持水平/垂直（不会把另一端拽跑）
-    - 落在这段导线上的网名标签跟着同样的位移走，否则会悬空、网络丢名字
-    """
-    moves = []
-    for name, ov in old.items():
-        nv = new.get(name)
-        if nv and (abs(ov[0] - nv[0]) > 1e-6 or abs(ov[1] - nv[1]) > 1e-6):
-            moves.append((name, ov, nv))
-    if not moves:
-        return 0
-    all_new = list(new.values())
-
-    def hits_pin(pts: list[list[float]], own_pin: tuple[float, float]) -> bool:
-        for i in range(len(pts) - 1):
-            for px, py in all_new:
-                if abs(px - own_pin[0]) < 0.6 and abs(py - own_pin[1]) < 0.6:
-                    continue
-                if _point_on_seg(px, py, pts[i], pts[i + 1]) is not None:
-                    return True
-        return False
-
-    touched = 0
-    obs_all = obstacles(doc, ignore_ids or ())
-    for w in doc.wires:
-        old_pts = [list(p) for p in w.points]
-        if len(old_pts) < 2:
-            continue
-        pts = [list(p) for p in old_pts]
-        deltas: dict[str, list[float]] = {}
-        changed = False
-
-        # 先处理“引脚—T 结点”的简单两段线：让 T 点沿宿主导线滑动，
-        # 分支保持原来的水平/垂直方向，而不是在引脚一侧硬加一个拐角。
-        pin_points = {(round(x, 3), round(y, 3))
-                      for x, y in list(old.values()) + list(new.values())}
-        if len(pts) == 2:
-            for end_index, other_index in ((0, 1), (1, 0)):
-                p0, q = pts[end_index], pts[other_index]
-                for _name, ov, nv in moves:
-                    if abs(p0[0] - ov[0]) > PIN_ATTACH_TOL or abs(p0[1] - ov[1]) > PIN_ATTACH_TOL:
-                        continue
-                    if (round(q[0], 3), round(q[1], 3)) in pin_points:
-                        continue  # 另一端也是引脚：器件对器件，保持原逻辑
-                    hosts = _host_segments_for_point(doc, q, w.id)
-                    if not hosts:
-                        continue
-                    vertical = abs(p0[0] - q[0]) < 0.6
-                    horizontal = abs(p0[1] - q[1]) < 0.6
-                    slid = None
-                    for a, b, t, _hw, _si in hosts:
-                        at_end = t <= 1e-6 or t >= 1 - 1e-6
-                        if vertical and abs(a[1] - b[1]) < 0.6 and abs(q[1] - a[1]) < 0.6:
-                            nt = [round(nv[0], 3), q[1]]
-                            if at_end or min(a[0], b[0]) - 1e-6 <= nt[0] <= max(a[0], b[0]) + 1e-6:
-                                slid = nt
-                                break
-                        if horizontal and abs(a[0] - b[0]) < 0.6 and abs(q[0] - a[0]) < 0.6:
-                            nt = [q[0], round(nv[1], 3)]
-                            if at_end or min(a[1], b[1]) - 1e-6 <= nt[1] <= max(a[1], b[1]) + 1e-6:
-                                slid = nt
-                                break
-                    if slid is None:
-                        continue
-                    pts[end_index] = [round(nv[0], 3), round(nv[1], 3)]
-                    pts[other_index] = slid
-                    # 如果 q 正好是另一条线的端点（端对端拐角），把共享这个点的
-                    # 端点一起搬过去，避免只动一条线造成脱开。
-                    for hw2, idx2 in _wire_endpoints_at(doc, q, w.id):
-                        hw2.points[idx2] = list(slid)
-                    for lb in doc.labels:
-                        if (not lb.anchor_device_id
-                                and abs(lb.x - q[0]) < 0.6 and abs(lb.y - q[1]) < 0.6):
-                            lb.x, lb.y = slid
-                    changed = True
-                    break
-                if changed:
-                    break
-
-        endpoints = (((0, 1, "first"), (len(pts) - 1, len(pts) - 2, "last"))
-                     if not changed else ())
-        for end_index, nb, key in endpoints:
-            p0, q = pts[end_index], pts[nb]
-            for _name, ov, nv in moves:
-                if abs(p0[0] - ov[0]) > PIN_ATTACH_TOL or abs(p0[1] - ov[1]) > PIN_ATTACH_TOL:
-                    continue
-                newp = [round(nv[0], 3), round(nv[1], 3)]
-                vertical = abs(p0[0] - q[0]) < 0.6
-                horizontal = abs(p0[1] - q[1]) < 0.6
-                tail = pts[nb + (1 if end_index == 0 else -1):] if False else None
-
-                def build(corner: list[float]) -> list[list[float]]:
-                    if end_index == 0:
-                        return [newp, corner] + [list(x) for x in pts[1:]]
-                    return [list(x) for x in pts[:-1]] + [corner, newp]
-
-                cand: list[list[float]] | None = None
-                if vertical:
-                    c1 = [newp[0], q[1]]
-                    if not hits_pin(build(c1), (newp[0], newp[1])):
-                        cand = build(c1)
-                    else:
-                        c2 = [q[0], newp[1]]
-                        if not hits_pin(build(c2), (newp[0], newp[1])):
-                            cand = build(c2)
-                elif horizontal:
-                    c1 = [q[0], newp[1]]
-                    if not hits_pin(build(c1), (newp[0], newp[1])):
-                        cand = build(c1)
-                    else:
-                        c2 = [newp[0], q[1]]
-                        if not hits_pin(build(c2), (newp[0], newp[1])):
-                            cand = build(c2)
-                if cand is None:
-                    # 两种都不行，就用侧移 20 的 Z 形绕开
-                    for dx in (20, -20, 40, -40):
-                        c1 = [newp[0] + dx, newp[1]]
-                        c2 = [newp[0] + dx, q[1]]
-                        trial = ([newp, c1, c2] + [list(x) for x in pts[1:]] if end_index == 0
-                                 else [list(x) for x in pts[:-1]] + [c2, c1, newp])
-                        if not hits_pin(trial, (newp[0], newp[1])):
-                            cand = trial
-                            break
-                if cand is None:
-                    cand = build([newp[0], q[1]] if vertical else [q[0], newp[1]])
-
-                pts = [list(x) for x in cand]
-                deltas[key] = [newp[0] - p0[0], newp[1] - p0[1]]
-                changed = True
-                break
-
-        if not changed:
-            continue
-
-        for lb in doc.labels:
-            for key, seg in (("first", (old_pts[0], old_pts[1])),
-                             ("last", (old_pts[-1], old_pts[-2]))):
-                d = deltas.get(key)
-                if d and _point_on_seg(lb.x, lb.y, list(seg[0]), list(seg[1])) is not None:
-                    lb.x = round(lb.x + d[0], 3)
-                    lb.y = round(lb.y + d[1], 3)
-                    break
-
-        other_segs = []
-        for ow in doc.wires:
-            if ow.id == w.id:
-                continue
-            for a, b in zip(ow.points, ow.points[1:]):
-                other_segs.append(((float(a[0]), float(a[1])),
-                                   (float(b[0]), float(b[1])), ow.id))
-        if len(pts) >= 2 and not path_clear(pts, obs_all, 6.0, other_segs):
-            routed = route_points(pts, obs_all, clearance=8.0, wire_obs=other_segs)
-            if path_clear(routed, obs_all, 4.0, other_segs):
-                pts = routed
-        w.points = _clean_points(_dedupe(pts))
-        touched += 1
-    return touched
-
-
-def _rect_overlap(a: tuple[float, float, float, float],
-                  b: tuple[float, float, float, float]) -> bool:
-    return (min(a[2], b[2]) - max(a[0], b[0]) > 1.0
-            and min(a[3], b[3]) - max(a[1], b[1]) > 1.0)
 
 
 # ---------------------------------------------------------------------------
@@ -987,16 +817,9 @@ def _ensure_device_spacing(doc: CircuitDoc, dev: Device,
     for other in doc.devices:
         if other.id == dev.id or other.id in skip:
             continue
-        if _rect_overlap(rect, placement_rect(other)):
+        if rect_overlap(rect, placement_rect(other)):
             raise ValueError(
                 f"{dev.name} 与 {other.name} 的引脚/本体间距不足（至少 {DEVICE_GAP:g} px），请拉开")
-
-
-def _rect_overlap_area(a: tuple[float, float, float, float],
-                       b: tuple[float, float, float, float]) -> float:
-    dx = min(a[2], b[2]) - max(a[0], b[0])
-    dy = min(a[3], b[3]) - max(a[1], b[1])
-    return max(0.0, dx) * max(0.0, dy)
 
 
 def _orthogonalize_wire(w: Wire) -> None:
@@ -1012,7 +835,7 @@ def _orthogonalize_wire(w: Wire) -> None:
             if abs(corner[0] - a[0]) + abs(corner[1] - a[1]) > 0.6:
                 out.append(corner)
         out.append(b)
-    w.points = _clean_points(_dedupe(out))
+    w.points = _clean_points(_dedupe(out), grid=False)
 
 
 def _orthogonalize_points(points: list[list[float]]) -> list[list[float]]:
@@ -1029,17 +852,14 @@ def _orthogonalize_points(points: list[list[float]]) -> list[list[float]]:
 
 def _prepare_wire_points(doc: CircuitDoc, raw: Any) -> list[list[float]]:
     """AI/API 画线也走和 UI 一样的几何规则：吸附引脚、正交、不能穿器件本体。"""
-    pts = _clean_points(raw)
+    pts = _clean_points(raw, grid=False)
+    # 精确点击的模块引脚可能不在网格上；用未取整的端点查找吸附目标。
     # 端点误差在 2 单位内就吸附到最近引脚，避免“看起来接上、实际没接”。
     pins = [(px, py) for d in doc.devices for px, py in d.pin_positions().values()]
-    for i in (0, len(pts) - 1):
-        best = None
-        for px, py in pins:
-            dist = math.hypot(px - pts[i][0], py - pts[i][1])
-            if dist <= 2.0 and (best is None or dist < best[0]):
-                best = (dist, px, py)
-        if best:
-            pts[i] = [best[1], best[2]]
+    for i in (0, -1):
+        best = min(pins, key=lambda pin: math.dist(pin, raw[i]), default=None)
+        if best is not None and math.dist(best, raw[i]) <= 2.0:
+            pts[i] = list(best)
     pts = _orthogonalize_points(pts)
     # 端点不能落在器件本体内；线段也不能穿过器件本体。
     for d in doc.devices:
@@ -1051,133 +871,18 @@ def _prepare_wire_points(doc: CircuitDoc, raw: Any) -> list[list[float]]:
                           or any(abs(b[0] - px) < 0.6 and abs(b[1] - py) < 0.6 for px, py in dpins))
                 if not at_pin:
                     raise ValueError(f"导线不能穿过或终止在 {d.name} 的器件本体内")
-    return _clean_points(_dedupe(pts))
+    pts = _dedupe(pts)
+    if len(pts) < 2:
+        raise ValueError("导线至少需要两个不同点")
+    return pts
 
 
-def _repair_moved_topology(doc: CircuitDoc, dev: Device,
-                           old: dict[str, tuple[float, float]],
-                           new: dict[str, tuple[float, float]]) -> None:
-    """移动/旋转后做局部拓扑修复。
-
-    只检查被移动器件旧/新引脚附近的导线端点：如果端点悬空，就近吸附到当前引脚。
-    这样大电路不会每次全量扫描，也不会把远处的线误连。
-    """
-    if not old and not new:
-        return
-    anchors = list(old.values()) + list(new.values())
-    radius = 24.0
-    # 附近器件的引脚（含自己）作为候选；只取包围盒附近的，避免全图。
-    xs = [p[0] for p in anchors]
-    ys = [p[1] for p in anchors]
-    x0, x1 = min(xs) - 80, max(xs) + 80
-    y0, y1 = min(ys) - 80, max(ys) + 80
-    candidates: list[tuple[float, float]] = []
-    for other in doc.devices:
-        if other.id != dev.id and not (x0 - 80 <= other.layout.x <= x1 + 80
-                                       and y0 - 80 <= other.layout.y <= y1 + 80):
-            continue
-        candidates.extend(other.pin_positions().values())
-    if not candidates:
-        return
-    for w in doc.wires:
-        if any(abs(w.points[i][0] - a[0]) <= radius
-               and abs(w.points[i][1] - a[1]) <= radius
-               for i in (0, len(w.points) - 1) for a in anchors):
-            _orthogonalize_wire(w)
-        changed = False
-        for idx in (0, len(w.points) - 1):
-            pt = w.points[idx]
-            # 只修“原本就接在旧引脚上”的端点；不要因为线刚好路过就把别的 net 吸过来。
-            if not any(abs(pt[0] - a[0]) <= 2.0 and abs(pt[1] - a[1]) <= 2.0
-                       for a in old.values()):
-                continue
-            if not any(abs(pt[0] - a[0]) <= radius and abs(pt[1] - a[1]) <= radius
-                       for a in anchors):
-                continue
-            if any(abs(pt[0] - q[0]) < 0.6 and abs(pt[1] - q[1]) < 0.6
-                   for q in candidates):
-                continue
-            nearest = min(candidates, key=lambda q: math.hypot(q[0] - pt[0], q[1] - pt[1]))
-            if math.hypot(nearest[0] - pt[0], nearest[1] - pt[1]) > radius:
-                continue
-            w.points[idx] = [round(nearest[0], 3), round(nearest[1], 3)]
-            changed = True
-        if changed:
-            _orthogonalize_wire(w)
-
-
-def _move_device(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
-    dev = doc.device(op.get("device_id"))
-    if not dev:
-        raise ValueError(f"器件 {op.get('device_id')} 不存在")
-    if dev.locked:
-        raise ValueError(f"{dev.name} 已锁定")
-    old_layout = dev.layout.model_copy(deep=True)
-    old_placement = placement_rect(dev)
-    before = dev.pin_positions()
-    if "x" in op:
-        dev.layout.x = _snap(op["x"])
-    if "y" in op:
-        dev.layout.y = _snap(op["y"])
-    if "rot" in op:
-        dev.layout.rot = int(op["rot"]) % 360
-    if "mirror" in op:
-        dev.layout.mirror = bool(op["mirror"])
-    after = dev.pin_positions()
-    # 排斥区规则：器件本体不能压到别的器件/导线/线束。
-    # 成组拖动时 ignore_devices 里的成员会一起移动，不能把它们当成障碍。
-    if not op.get("force"):
-        ignore_ids = set(op.get("ignore_devices") or [])
-        rect = keepout_rect(dev)
-        placement = placement_rect(dev)
-        for other in doc.devices:
-            if other.id == dev.id or other.id in ignore_ids:
-                continue
-            other_rect = placement_rect(other)
-            if _rect_overlap(placement, other_rect):
-                # 已重叠的旧电路允许“往外挪”：只要本步重叠面积变小，就不阻止用户分开。
-                if (_rect_overlap(old_placement, other_rect)
-                        and _rect_overlap_area(placement, other_rect)
-                        < _rect_overlap_area(old_placement, other_rect) - 1.0):
-                    continue
-                dev.layout = old_layout
-                raise ValueError(
-                    f"{dev.name} 与 {other.name} 的引脚/本体间距不足（至少 {DEVICE_GAP:g} px）")
-        ignore_wires = set(op.get("ignore_wires") or [])
-        ignore_bundles = set(op.get("ignore_bundles") or [])
-        for ow in doc.wires:
-            if ow.id in ignore_wires:
-                continue
-            # 接到本器件引脚上的线会跟着重布，不算占位冲突。
-            if any(abs(p[0] - q[0]) < 12 and abs(p[1] - q[1]) < 12
-                   for p in ow.points for q in list(before.values()) + list(after.values())):
-                continue
-            for a, b in zip(ow.points, ow.points[1:]):
-                if _seg_hits((a[0], a[1]), (b[0], b[1]), rect, 0.0):
-                    dev.layout = old_layout
-                    raise ValueError(f"{dev.name} 的排斥区会压到导线 {ow.id}")
-        for ob in doc.bundles:
-            if ob.id in ignore_bundles:
-                continue
-            for a, b in zip(ob.points, ob.points[1:]):
-                if _seg_hits((a[0], a[1]), (b[0], b[1]), rect, 0.0):
-                    dev.layout = old_layout
-                    raise ValueError(f"{dev.name} 的排斥区会压到线束 {ob.name}")
-    # 移动/旋转就是把旧连线从引脚处断开，再按新引脚位置重新接上。
-    # 不做"会短路就拒绝移动"的限制；用户可以看到结果再调整。
-    _remap_wires(doc, before, after, ignore_ids={dev.id})
-    _repair_moved_topology(doc, dev, before, after)
-    for lb in doc.labels:
-        if lb.anchor_device_id == dev.id and lb.anchor_pin in after:
-            lb.x, lb.y = after[lb.anchor_pin]
-
-
-def _clean_points(points: list[Any]) -> list[list[float]]:
+def _clean_points(points: list[Any], *, grid: bool = True) -> list[list[float]]:
     pts: list[list[float]] = []
     for p in points or []:
         if not isinstance(p, (list, tuple)) or len(p) < 2:
             raise ValueError("导线点必须是 [x, y]")
-        q = [_snap(p[0]), _snap(p[1])]
+        q = [_snap(p[0]), _snap(p[1])] if grid else [round(float(p[0]), 3), round(float(p[1]), 3)]
         if not pts or (abs(pts[-1][0] - q[0]) > 1e-9 or abs(pts[-1][1] - q[1]) > 1e-9):
             pts.append(q)
     if len(pts) < 2:
@@ -1195,10 +900,11 @@ def _add_wire(doc: CircuitDoc, op: dict[str, Any], idx: int, out: AppliedOps) ->
            all(abs(a[0] - b[0]) < 1e-6 and abs(a[1] - b[1]) < 1e-6
                for a, b in zip(existing.points, reversed(pts))):
             raise ValueError("这两点之间已经有相同的导线，不重复绘制")
-    w = Wire(id=new_id("wire"), points=pts)
+    w = Wire(id=new_id("wire"), points=pts, open_ends=op.get("open_ends"))
     doc.wires.append(w)
-    out.created[w.id] = f"wire({len(pts)}pts)"
-    out.summary.append(f"新增导线（{len(pts)} 点）")
+    trim_overlaps(doc, {w.id})
+    out.created[w.id] = f"wire({len(w.points)}pts)"
+    out.summary.append(f"新增导线（{len(w.points)} 点）")
 
 
 def _update_wire(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
@@ -1207,7 +913,7 @@ def _update_wire(doc: CircuitDoc, op: dict[str, Any], idx: int) -> None:
         raise ValueError(f"导线 {op.get('wire_id')} 不存在")
     if "points" in op:
         old = [list(p) for p in w.points]
-        new = _clean_points(op["points"])
+        new = _clean_points(op["points"], grid=False)
         # 只拖一根线时，原本钉在引脚/别的线上的端点不能被拖走；否则会断。
         # 成组拖动（器件也选中）时由 canvas 传 preserve_pins=False，让端点跟器件一起走。
         if op.get("preserve_pins", True) and len(old) == len(new) and old:
@@ -1395,7 +1101,7 @@ def _route(doc: CircuitDoc, p1: tuple[float, float], d1: tuple[float, float],
     if abs(p1[0] - p2[0]) < 1e-6 or abs(p1[1] - p2[1]) < 1e-6:
         straight = [list(p1), list(p2)]
         if not any(_path_hits_pin(straight, x, y) for (x, y) in foreign):
-            return _clean_points(straight), 0
+            return _clean_points(straight, grid=False), 0
     cands = [
         [list(p1), s1, [s2[0], s1[1]], s2, list(p2)],   # 先横后纵
         [list(p1), s1, [s1[0], s2[1]], s2, list(p2)],   # 先纵后横
@@ -1416,7 +1122,7 @@ def _route(doc: CircuitDoc, p1: tuple[float, float], d1: tuple[float, float],
                  + length)
         if score < best_score:
             best, best_score, best_hits = pts, score, hits
-    return (best or _clean_points([list(p1), list(p2)])), best_hits
+    return (best or _clean_points([list(p1), list(p2)], grid=False)), best_hits
 
 
 def _seg_intersect(a1: list[float], a2: list[float], b1: list[float], b2: list[float]) -> list[float] | None:
@@ -1512,15 +1218,15 @@ def _connect_pins(doc: CircuitDoc, op: dict[str, Any], idx: int, out: AppliedOps
     if abs(p1[0] - p2[0]) < 1e-9 and abs(p1[1] - p2[1]) < 1e-9:
         raise ValueError(f"{da.name}.{pa} 与 {db.name}.{pb} 坐标重合，无需导线")
 
-    d1 = _pin_dirs(da)[pa]
-    d2 = _pin_dirs(db)[pb]
+    d1 = da.pin_directions()[pa]
+    d2 = db.pin_directions()[pb]
     waypoints = [[_snap(p[0]), _snap(p[1])] for p in (op.get("waypoints") or [])]
     pts, hits = _route(doc, p1, d1, p2, d2, waypoints, {f"{da.id}:{pa}", f"{db.id}:{pb}"})
-    full = _clean_points(_dedupe(pts))
+    full = _clean_points(_dedupe(pts), grid=False)
     short, truncated = _truncate_at_existing(doc, full)
     # 截短只有在"确实把两个引脚并到同一个网络"时才采用，否则保持完整走线
     if truncated and _would_connect(doc, short, da, pa, db, pb):
-        pts = _clean_points(short)
+        pts = _clean_points(short, grid=False)
     else:
         pts = full
         truncated = False
@@ -1599,6 +1305,7 @@ def _delete_selection(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) -> N
         if d.id in dids and d.locked:
             raise ValueError(f"{d.name} 已锁定")
     doc.devices = [d for d in doc.devices if d.id not in dids]
+    _drop_layout_members(doc, dids)
     doc.wires = [w for w in doc.wires if w.id not in wids]
     doc.labels = [l for l in doc.labels if l.id not in lids and l.anchor_device_id not in dids]
     doc.bundles = [b for b in doc.bundles if b.id not in bids]
@@ -1691,6 +1398,8 @@ def _create_array(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) -> None:
         raise ValueError(f"基准器件 {base_id} 不存在")
     if doc.array_of(base.id):
         raise ValueError(f"{base.name} 已在其它阵列中")
+    if doc.layout_group_of(base.id):
+        raise ValueError(f"{base.name} 已锁定相对布局，请先解锁再创建阵列")
     if base.type == "BUSTAP":
         raise ValueError("束线器不能编成阵列")
 
@@ -1764,6 +1473,8 @@ def _create_array(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) -> None:
 def _group_existing_array(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) -> None:
     """兼容旧用法：把已经存在的多个相同器件编为一组。"""
     ids = list(dict.fromkeys(str(x) for x in (op.get("device_ids") or [])))
+    if any(doc.layout_group_of(did) for did in ids):
+        raise ValueError("请先解除相对布局锁定，再编成阵列")
     if len(ids) < 2:
         raise ValueError("阵列至少需要两个器件")
     devices = [doc.device(did) for did in ids]
@@ -2047,9 +1758,10 @@ def _split_wire(doc: CircuitDoc, op: dict[str, Any], out: AppliedOps) -> None:
             continue
         if t <= 1e-6 or t >= 1 - 1e-6:
             raise ValueError("结点不能放在导线端点上")
-        left = Wire(id=new_id("wire"), width=w.width,
+        start, end = w.open_ends or (False, False)
+        left = Wire(id=new_id("wire"), width=w.width, open_ends=(True, False) if start else None,
                     points=[list(p) for p in w.points[:i + 1]] + [[px, py]])
-        right = Wire(id=new_id("wire"), width=w.width,
+        right = Wire(id=new_id("wire"), width=w.width, open_ends=(False, True) if end else None,
                      points=[[px, py]] + [list(p) for p in w.points[i + 1:]])
         doc.wires = [x for x in doc.wires if x.id != w.id] + [left, right]
         out.created[left.id] = "wire(left)"

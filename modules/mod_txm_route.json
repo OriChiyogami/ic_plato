@@ -1,0 +1,499 @@
+{
+  "id": "mod_txm_route",
+  "name": "txm_route",
+  "pins": [
+    {
+      "name": "g0l0",
+      "x": -60,
+      "y": -275.0,
+      "side": "left"
+    },
+    {
+      "name": "g0l1",
+      "x": -60,
+      "y": -220.0,
+      "side": "left"
+    },
+    {
+      "name": "g1l0",
+      "x": -60,
+      "y": -165.0,
+      "side": "left"
+    },
+    {
+      "name": "g1l1",
+      "x": -60,
+      "y": -110.0,
+      "side": "left"
+    },
+    {
+      "name": "g2l0",
+      "x": -60,
+      "y": -55.0,
+      "side": "left"
+    },
+    {
+      "name": "g2l1",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "g3l0",
+      "x": -60,
+      "y": 55.0,
+      "side": "left"
+    },
+    {
+      "name": "g3l1",
+      "x": -60,
+      "y": 110.0,
+      "side": "left"
+    },
+    {
+      "name": "nrz",
+      "x": -60,
+      "y": 165.0,
+      "side": "left"
+    },
+    {
+      "name": "pam3",
+      "x": -60,
+      "y": 220.0,
+      "side": "left"
+    },
+    {
+      "name": "pam4",
+      "x": -60,
+      "y": 275.0,
+      "side": "left"
+    },
+    {
+      "name": "vdd",
+      "x": 60,
+      "y": -270.0,
+      "side": "right"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": -210.0,
+      "side": "right"
+    },
+    {
+      "name": "dm0",
+      "x": 60,
+      "y": -150.0,
+      "side": "right"
+    },
+    {
+      "name": "dm1",
+      "x": 60,
+      "y": -90.0,
+      "side": "right"
+    },
+    {
+      "name": "dm2",
+      "x": 60,
+      "y": -30.0,
+      "side": "right"
+    },
+    {
+      "name": "dm3",
+      "x": 60,
+      "y": 30.0,
+      "side": "right"
+    },
+    {
+      "name": "dl0",
+      "x": 60,
+      "y": 90.0,
+      "side": "right"
+    },
+    {
+      "name": "dl1",
+      "x": 60,
+      "y": 150.0,
+      "side": "right"
+    },
+    {
+      "name": "dl2",
+      "x": 60,
+      "y": 210.0,
+      "side": "right"
+    },
+    {
+      "name": "dl3",
+      "x": 60,
+      "y": 270.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_ee6e5514c8:a",
+    "net:pin:dev_4189d085a9:a",
+    "net:pin:dev_ee6e5514c8:b",
+    "net:pin:dev_4189d085a9:b",
+    "net:pin:dev_ee6e5514c8:c",
+    "net:pin:dev_4189d085a9:c",
+    "net:pin:dev_122a5bdd8d:xor2_b",
+    "net:pin:dev_0802fc59a1:xor2_b",
+    "net:pin:dev_2ea9ab88de:inv_b_a",
+    "net:pin:dev_6b042ac437:nand2_b_b",
+    "net:pin:dev_86a3a913d6:inv_b_a",
+    "net:pin:dev_ee6e5514c8:vdd",
+    "net:pin:dev_ee6e5514c8:vss",
+    "net:pin:dev_70e5f4937a:nand2_b_y",
+    "net:pin:dev_298e741f2f:nand2_b_y",
+    "net:pin:dev_083e92dd1b:nand2_b_y",
+    "net:pin:dev_af6aa95b6f:nand2_b_y",
+    "net:pin:dev_7be744cf0b:nand2_b_y",
+    "net:pin:dev_fb3909ab39:nand2_b_y",
+    "net:pin:dev_905245c558:nand2_b_y",
+    "net:pin:dev_52bfdaa6de:nand2_b_y"
+  ],
+  "port_names": [
+    "g0l0",
+    "g0l1",
+    "g1l0",
+    "g1l1",
+    "g2l0",
+    "g2l1",
+    "g3l0",
+    "g3l1",
+    "nrz",
+    "pam3",
+    "pam4",
+    "vdd",
+    "vss",
+    "dm0",
+    "dm1",
+    "dm2",
+    "dm3",
+    "dl0",
+    "dl1",
+    "dl2",
+    "dl3"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -330.0,
+      "w": 90,
+      "h": 660,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -275.0
+        ],
+        [
+          -45,
+          -275.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -220.0
+        ],
+        [
+          -45,
+          -220.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -165.0
+        ],
+        [
+          -45,
+          -165.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -110.0
+        ],
+        [
+          -45,
+          -110.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -55.0
+        ],
+        [
+          -45,
+          -55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          55.0
+        ],
+        [
+          -45,
+          55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          110.0
+        ],
+        [
+          -45,
+          110.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          165.0
+        ],
+        [
+          -45,
+          165.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          220.0
+        ],
+        [
+          -45,
+          220.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          275.0
+        ],
+        [
+          -45,
+          275.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -270.0
+        ],
+        [
+          60.0,
+          -270.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -210.0
+        ],
+        [
+          60.0,
+          -210.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -150.0
+        ],
+        [
+          60.0,
+          -150.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -90.0
+        ],
+        [
+          60.0,
+          -90.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -30.0
+        ],
+        [
+          60.0,
+          -30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          30.0
+        ],
+        [
+          60.0,
+          30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          90.0
+        ],
+        [
+          60.0,
+          90.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          150.0
+        ],
+        [
+          60.0,
+          150.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          210.0
+        ],
+        [
+          60.0,
+          210.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          270.0
+        ],
+        [
+          60.0,
+          270.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_route g0l0 g0l1 g1l0 g1l1 g2l0 g2l1 g3l0 g3l1 nrz pam3 pam4 vdd vss dm0 dm1 dm2 dm3 dl0 dl1 dl2 dl3\nxenc3_0 g0l0 g1l0 g2l0 vdd vss me0 mo0 le0 lo0 txm_enc3\nxenc3_1 g0l1 g1l1 g2l1 vdd vss me1 mo1 le1 lo1 txm_enc3\nxrawsela raw_sel_an nrz vdd vss txh_inv_b\nxrawselb raw_sel_bn pam4 vdd vss txh_inv_b\nxrawsel raw_sel raw_sel_an raw_sel_bn vdd vss txh_nand2_b\nxxor4_0 b4l0 g0l0 g2l0 vdd vss txh_xor2\nxmraw0 mraw0 g0l0 raw_sel vdd vss txh_nand2_b\nxm3_0 m3_0 me0 pam3 vdd vss txh_nand2_b\nxmout0 dm0 mraw0 m3_0 vdd vss txh_nand2_b\nxlraw0 lraw0 b4l0 pam4 vdd vss txh_nand2_b\nxl3_0 l3_0 le0 pam3 vdd vss txh_nand2_b\nxlout0 dl0 lraw0 l3_0 vdd vss txh_nand2_b\nxxor4_1 b4l1 g1l0 g3l0 vdd vss txh_xor2\nxmraw1 mraw1 g1l0 raw_sel vdd vss txh_nand2_b\nxm3_1 m3_1 mo0 pam3 vdd vss txh_nand2_b\nxmout1 dm1 mraw1 m3_1 vdd vss txh_nand2_b\nxlraw1 lraw1 b4l1 pam4 vdd vss txh_nand2_b\nxl3_1 l3_1 lo0 pam3 vdd vss txh_nand2_b\nxlout1 dl1 lraw1 l3_1 vdd vss txh_nand2_b\nxxor4_2 b4l2 g0l1 g2l1 vdd vss txh_xor2\nxmraw2 mraw2 g0l1 raw_sel vdd vss txh_nand2_b\nxm3_2 m3_2 me1 pam3 vdd vss txh_nand2_b\nxmout2 dm2 mraw2 m3_2 vdd vss txh_nand2_b\nxlraw2 lraw2 b4l2 pam4 vdd vss txh_nand2_b\nxl3_2 l3_2 le1 pam3 vdd vss txh_nand2_b\nxlout2 dl2 lraw2 l3_2 vdd vss txh_nand2_b\nxxor4_3 b4l3 g1l1 g3l1 vdd vss txh_xor2\nxmraw3 mraw3 g1l1 raw_sel vdd vss txh_nand2_b\nxm3_3 m3_3 mo1 pam3 vdd vss txh_nand2_b\nxmout3 dm3 mraw3 m3_3 vdd vss txh_nand2_b\nxlraw3 lraw3 b4l3 pam4 vdd vss txh_nand2_b\nxl3_3 l3_3 lo1 pam3 vdd vss txh_nand2_b\nxlout3 dl3 lraw3 l3_3 vdd vss txh_nand2_b\n.ends txm_route",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b",
+    ".subckt txh_nand2_b nand2_b_y nand2_b_a nand2_b_b nand2_b_vdd nand2_b_vss\nmp1_nand2_b nand2_b_y nand2_b_a nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmp2_nand2_b nand2_b_y nand2_b_b nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmn1_nand2_b nand2_b_y nand2_b_a nand2_b_n1 nand2_b_vss nch28 W=2.4u L=30n\nmn2_nand2_b nand2_b_n1 nand2_b_b nand2_b_vss nand2_b_vss nch28 W=2.4u L=30n\n.ends txh_nand2_b",
+    ".subckt txm_enc3 a b c vdd vss me mo le lo\nxainv ab a vdd vss txh_inv_b\nxbinv bb b vdd vss txh_inv_b\nxmoa mo_an ab vdd vss txh_inv_b\nxmob mo_bn c vdd vss txh_inv_b\nxmo mo mo_an mo_bn vdd vss txh_nand2_b\nxaorba aorb_an a vdd vss txh_inv_b\nxaorbb aorb_bn b vdd vss txh_inv_b\nxaorb aorb aorb_an aorb_bn vdd vss txh_nand2_b\nxlo lo_b aorb c vdd vss txh_nand2_b\nxloi lo lo_b vdd vss txh_inv_b\nxanc anc_b ab c vdd vss txh_nand2_b\nxanci anc anc_b vdd vss txh_inv_b\nxmea me_an bb vdd vss txh_inv_b\nxmeb me_bn anc vdd vss txh_inv_b\nxme me me_an me_bn vdd vss txh_nand2_b\nxle le_b bb c vdd vss txh_nand2_b\nxlei le le_b vdd vss txh_inv_b\n.ends txm_enc3",
+    ".subckt txh_inv inv_y inv_a inv_vdd inv_vss\nmp_inv inv_y inv_a inv_vdd inv_vdd pch28 W=1.0u L=30n\nmn_inv inv_y inv_a inv_vss inv_vss nch28 W=0.6u L=30n\n.ends txh_inv",
+    ".subckt txh_mux2 mux2_y mux2_a mux2_b mux2_sel mux2_vdd mux2_vss\nx0_mux2 mux2_selb mux2_sel mux2_vdd mux2_vss txh_inv\nmn1_mux2 mux2_y mux2_sel mux2_a mux2_vss nch28 W=0.6u L=30n\nmp1_mux2 mux2_y mux2_selb mux2_a mux2_vdd pch28 W=0.9u L=30n\nmn2_mux2 mux2_y mux2_selb mux2_b mux2_vss nch28 W=0.6u L=30n\nmp2_mux2 mux2_y mux2_sel mux2_b mux2_vdd pch28 W=0.9u L=30n\n.ends txh_mux2",
+    ".subckt txh_xor2 xor2_y xor2_a xor2_b xor2_vdd xor2_vss\nx0_xor2 xor2_bnb xor2_b xor2_vdd xor2_vss txh_inv\nx1_xor2 xor2_y xor2_bnb xor2_b xor2_a xor2_vdd xor2_vss txh_mux2\n.ends txh_xor2"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 06 Encoders and mode data bus",
+    "devices": 33
+  }
+}

@@ -34,10 +34,7 @@ def main() -> None:
     w = MainWindow()
     w.show()
     pump(900)
-    for i in range(w.proj_combo.count()):
-        if str(w.proj_combo.itemText(i)).startswith("02_"):
-            w.proj_combo.setCurrentIndex(i)
-            break
+    w._open_project_from_manager(next(p["id"] for p in w.ws.projects() if p["name"].startswith("02_")))
     pump(700)
 
     w._run("tran", {"tran_step": "5p", "tran_stop": "8n"})

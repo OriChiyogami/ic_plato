@@ -31,3 +31,6 @@ projects/*/results/*.json
 Thumbs.db
 .vscode/
 .idea/
+
+# Runtime global AI trust state
+ai_global.json

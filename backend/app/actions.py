@@ -35,6 +35,9 @@ ACTIONS: list[dict[str, Any]] = [
     {"id": "circuit.apply", "category": "circuit", "method": "POST", "path": "/api/circuit/apply",
      "desc": "原子提交电路操作（增删/移动/连线/标签/线束/阵列/模块）",
      "body": {"project_id": "可选", "base_version": 0, "ops": [], "author": "ai"}},
+    {"id": "circuit.preview_move", "category": "circuit", "method": "POST",
+     "path": "/api/circuit/preview-move", "permission": "read", "requires": ["project_id", "base_version"],
+     "body": {"project_id": "proj_x", "base_version": 0, "device_id": "dev_x", "x": 100, "y": 100}},
     {"id": "circuit.undo", "category": "circuit", "method": "POST", "path": "/api/circuit/undo"},
     {"id": "circuit.redo", "category": "circuit", "method": "POST", "path": "/api/circuit/redo"},
     {"id": "circuit.history", "category": "circuit", "method": "GET", "path": "/api/circuit/history"},
@@ -179,7 +182,7 @@ def catalog() -> dict[str, Any]:
         "format": "ic_plato.actions/1",
         "count": len(items),
         "categories": cats,
-        "hint": "ops 类动作统一走 POST /api/circuit/apply；ui 类动作先启动桌面版，再 POST /api/ui/command。",
+        "hint": "ops 统一走 POST /api/circuit/apply；批量连线用 connect_bus，先用 dry_run 查看逐位映射。ui 类动作走 POST /api/ui/command。",
         "trust": "PUT /api/ai/trust {trust_all:true} 可全局跳过 AI review；这是高风险总开关。",
         "actions": items,
     }

@@ -1,0 +1,320 @@
+{
+  "id": "mod_txh_ffe_pre",
+  "name": "txh_ffe_pre",
+  "pins": [
+    {
+      "name": "rt0_1",
+      "x": -60,
+      "y": -157.5,
+      "side": "left"
+    },
+    {
+      "name": "rt1_1",
+      "x": -60,
+      "y": -105.0,
+      "side": "left"
+    },
+    {
+      "name": "rt2_1",
+      "x": -60,
+      "y": -52.5,
+      "side": "left"
+    },
+    {
+      "name": "rt3_1",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "tx_i",
+      "x": -60,
+      "y": 52.5,
+      "side": "left"
+    },
+    {
+      "name": "tx_q",
+      "x": -60,
+      "y": 105.0,
+      "side": "left"
+    },
+    {
+      "name": "tx_in",
+      "x": -60,
+      "y": 157.5,
+      "side": "left"
+    },
+    {
+      "name": "tx_qn",
+      "x": 60,
+      "y": -150.0,
+      "side": "right"
+    },
+    {
+      "name": "bias_pre",
+      "x": 60,
+      "y": -90.0,
+      "side": "right"
+    },
+    {
+      "name": "vdd",
+      "x": 60,
+      "y": -30.0,
+      "side": "right"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": 30.0,
+      "side": "right"
+    },
+    {
+      "name": "outp",
+      "x": 60,
+      "y": 90.0,
+      "side": "right"
+    },
+    {
+      "name": "outn",
+      "x": 60,
+      "y": 150.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_8745b30b77:tx_ffe_controls_pre_d0",
+    "net:pin:dev_8745b30b77:tx_ffe_controls_pre_d1",
+    "net:pin:dev_8745b30b77:tx_ffe_controls_pre_d2",
+    "net:pin:dev_8745b30b77:tx_ffe_controls_pre_d3",
+    "net:pin:dev_8745b30b77:tx_ffe_controls_pre_ci",
+    "net:pin:dev_8745b30b77:tx_ffe_controls_pre_cq",
+    "net:pin:dev_8745b30b77:tx_ffe_controls_pre_cib",
+    "net:pin:dev_8745b30b77:tx_ffe_controls_pre_cqb",
+    "net:pin:dev_cdfef811e9:G",
+    "net:pin:dev_8745b30b77:tx_ffe_controls_pre_vdd",
+    "net:pin:dev_8745b30b77:tx_ffe_controls_pre_vss",
+    "net:pin:dev_1c5fb7b982:p",
+    "net:pin:dev_340d0376d2:p"
+  ],
+  "port_names": [
+    "rt0_1",
+    "rt1_1",
+    "rt2_1",
+    "rt3_1",
+    "tx_i",
+    "tx_q",
+    "tx_in",
+    "tx_qn",
+    "bias_pre",
+    "vdd",
+    "vss",
+    "outp",
+    "outn"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -210.0,
+      "w": 90,
+      "h": 420,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -157.5
+        ],
+        [
+          -45,
+          -157.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -105.0
+        ],
+        [
+          -45,
+          -105.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -52.5
+        ],
+        [
+          -45,
+          -52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          52.5
+        ],
+        [
+          -45,
+          52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          105.0
+        ],
+        [
+          -45,
+          105.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          157.5
+        ],
+        [
+          -45,
+          157.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -150.0
+        ],
+        [
+          60.0,
+          -150.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -90.0
+        ],
+        [
+          60.0,
+          -90.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -30.0
+        ],
+        [
+          60.0,
+          -30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          30.0
+        ],
+        [
+          60.0,
+          30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          90.0
+        ],
+        [
+          60.0,
+          90.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          150.0
+        ],
+        [
+          60.0,
+          150.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_ffe_pre rt0_1 rt1_1 rt2_1 rt3_1 tx_i tx_q tx_in tx_qn bias_pre vdd vss outp outn\nxffe_pre rt0_1 rt1_1 rt2_1 rt3_1 tx_i tx_q tx_in tx_qn g_pre_p0 g_pre_n0 g_pre_p1 g_pre_n1 g_pre_p2 g_pre_n2 g_pre_p3 g_pre_n3 vdd vss txh_tx_ffe_controls_pre\nmptail_pre tail_pre bias_pre vdd vdd pch28 W=3.147963u L=60n\nmpfpre_p0 sense_pre_p g_pre_p0 tail_pre vdd pch28 W=30u L=30n\nmpfpre_p1 sense_pre_p g_pre_p1 tail_pre vdd pch28 W=30u L=30n\nmpfpre_p2 sense_pre_p g_pre_p2 tail_pre vdd pch28 W=30u L=30n\nmpfpre_p3 sense_pre_p g_pre_p3 tail_pre vdd pch28 W=30u L=30n\nmpfpre_n0 sense_pre_n g_pre_n0 tail_pre vdd pch28 W=30u L=30n\nmpfpre_n1 sense_pre_n g_pre_n1 tail_pre vdd pch28 W=30u L=30n\nmpfpre_n2 sense_pre_n g_pre_n2 tail_pre vdd pch28 W=30u L=30n\nmpfpre_n3 sense_pre_n g_pre_n3 tail_pre vdd pch28 W=30u L=30n\nvsense_pre_p outp sense_pre_p DC 0\nvsense_pre_n outn sense_pre_n DC 0\n.ends txh_ffe_pre",
+  "dependencies": [
+    ".subckt txh_tx_ffe_controls_pre_phase tx_ffe_controls_pre_phase_cq tx_ffe_controls_pre_phase_cib tx_ffe_controls_pre_phase_cqb tx_ffe_controls_pre_phase_ci tx_ffe_controls_pre_phase_vdd tx_ffe_controls_pre_phase_vss tx_ffe_controls_pre_phase_phi0 tx_ffe_controls_pre_phase_phi0b\nmpph0a_tx_ffe_controls_pre_phase tx_ffe_controls_pre_phase_ph0_p tx_ffe_controls_pre_phase_cq tx_ffe_controls_pre_phase_vdd tx_ffe_controls_pre_phase_vdd pch28 W=4u L=30n\nmpph0b_tx_ffe_controls_pre_phase tx_ffe_controls_pre_phase_phi0 tx_ffe_controls_pre_phase_cib tx_ffe_controls_pre_phase_ph0_p tx_ffe_controls_pre_phase_vdd pch28 W=4u L=30n\nmnph0a_tx_ffe_controls_pre_phase tx_ffe_controls_pre_phase_phi0 tx_ffe_controls_pre_phase_cq tx_ffe_controls_pre_phase_vss tx_ffe_controls_pre_phase_vss nch28 W=1.2u L=30n\nmnph0b_tx_ffe_controls_pre_phase tx_ffe_controls_pre_phase_phi0 tx_ffe_controls_pre_phase_cib tx_ffe_controls_pre_phase_vss tx_ffe_controls_pre_phase_vss nch28 W=1.2u L=30n\nmpphb0a_tx_ffe_controls_pre_phase tx_ffe_controls_pre_phase_phi0b tx_ffe_controls_pre_phase_cqb tx_ffe_controls_pre_phase_vdd tx_ffe_controls_pre_phase_vdd pch28 W=2u L=30n\nmpphb0b_tx_ffe_controls_pre_phase tx_ffe_controls_pre_phase_phi0b tx_ffe_controls_pre_phase_ci tx_ffe_controls_pre_phase_vdd tx_ffe_controls_pre_phase_vdd pch28 W=2u L=30n\nmnphb0a_tx_ffe_controls_pre_phase tx_ffe_controls_pre_phase_phi0b tx_ffe_controls_pre_phase_cqb tx_ffe_controls_pre_phase_ph0_n tx_ffe_controls_pre_phase_vss nch28 W=2.4u L=30n\nmnphb0b_tx_ffe_controls_pre_phase tx_ffe_controls_pre_phase_ph0_n tx_ffe_controls_pre_phase_ci tx_ffe_controls_pre_phase_vss tx_ffe_controls_pre_phase_vss nch28 W=2.4u L=30n\n.ends txh_tx_ffe_controls_pre_phase",
+    ".subckt txh_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0 tx_ffe_controls_pre_lane_phi3 tx_ffe_controls_pre_lane_phi3b tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_u0out tx_ffe_controls_pre_lane_d0out tx_ffe_controls_pre_lane_u0outb tx_ffe_controls_pre_lane_d0outb\nmpu0_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_du0 tx_ffe_controls_pre_lane_phi3 tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=2u L=30n\nmnu0_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_du0 tx_ffe_controls_pre_lane_d0 tx_ffe_controls_pre_lane_u0 tx_ffe_controls_pre_lane_vss nch28 W=2.4u L=30n\nmnut0_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0 tx_ffe_controls_pre_lane_phi3 tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=2.4u L=30n\nmpdt0_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_dp0 tx_ffe_controls_pre_lane_phi3b tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=5u L=30n\nmpd0_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_dd0 tx_ffe_controls_pre_lane_d0 tx_ffe_controls_pre_lane_dp0 tx_ffe_controls_pre_lane_vdd pch28 W=5u L=30n\nmnd0_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_dd0 tx_ffe_controls_pre_lane_phi3b tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=1.2u L=30n\nmpu0a_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0a tx_ffe_controls_pre_lane_du0 tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=2u L=30n\nmnu0a_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0a tx_ffe_controls_pre_lane_du0 tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=1.20u L=30n\nmpu0b_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0p tx_ffe_controls_pre_lane_u0a tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=2u L=30n\nmnu0b_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0p tx_ffe_controls_pre_lane_u0a tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=1.20u L=30n\nmpu0c_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0n tx_ffe_controls_pre_lane_du0 tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=2u L=30n\nmnu0c_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0n tx_ffe_controls_pre_lane_du0 tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=1.20u L=30n\nmpu0xp_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0p tx_ffe_controls_pre_lane_u0n tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=2u L=30n\nmnu0xp_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0p tx_ffe_controls_pre_lane_u0n tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=1.20u L=30n\nmpu0xn_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0n tx_ffe_controls_pre_lane_u0p tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=2u L=30n\nmnu0xn_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0n tx_ffe_controls_pre_lane_u0p tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=1.20u L=30n\nmpu0p2_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0p2 tx_ffe_controls_pre_lane_u0p tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=4u L=30n\nmnu0p2_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0p2 tx_ffe_controls_pre_lane_u0p tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=2.40u L=30n\nmpu0p4_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0out tx_ffe_controls_pre_lane_u0p2 tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=8u L=30n\nmnu0p4_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0out tx_ffe_controls_pre_lane_u0p2 tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=4.80u L=30n\nmpu0n2_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0n2 tx_ffe_controls_pre_lane_u0n tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=4u L=30n\nmnu0n2_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0n2 tx_ffe_controls_pre_lane_u0n tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=2.40u L=30n\nmpu0n4_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0outb tx_ffe_controls_pre_lane_u0n2 tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=8u L=30n\nmnu0n4_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_u0outb tx_ffe_controls_pre_lane_u0n2 tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=4.80u L=30n\nmpd0a_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0a tx_ffe_controls_pre_lane_dd0 tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=2u L=30n\nmnd0a_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0a tx_ffe_controls_pre_lane_dd0 tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=1.20u L=30n\nmpd0b_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0p tx_ffe_controls_pre_lane_d0a tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=2u L=30n\nmnd0b_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0p tx_ffe_controls_pre_lane_d0a tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=1.20u L=30n\nmpd0c_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0n tx_ffe_controls_pre_lane_dd0 tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=2u L=30n\nmnd0c_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0n tx_ffe_controls_pre_lane_dd0 tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=1.20u L=30n\nmpd0xp_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0p tx_ffe_controls_pre_lane_d0n tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=2u L=30n\nmnd0xp_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0p tx_ffe_controls_pre_lane_d0n tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=1.20u L=30n\nmpd0xn_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0n tx_ffe_controls_pre_lane_d0p tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=2u L=30n\nmnd0xn_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0n tx_ffe_controls_pre_lane_d0p tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=1.20u L=30n\nmpd0p2_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0p2 tx_ffe_controls_pre_lane_d0p tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=4u L=30n\nmnd0p2_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0p2 tx_ffe_controls_pre_lane_d0p tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=2.40u L=30n\nmpd0p4_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0out tx_ffe_controls_pre_lane_d0p2 tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=8u L=30n\nmnd0p4_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0out tx_ffe_controls_pre_lane_d0p2 tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=4.80u L=30n\nmpd0n2_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0n2 tx_ffe_controls_pre_lane_d0n tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=4u L=30n\nmnd0n2_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0n2 tx_ffe_controls_pre_lane_d0n tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=2.40u L=30n\nmpd0n4_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0outb tx_ffe_controls_pre_lane_d0n2 tx_ffe_controls_pre_lane_vdd tx_ffe_controls_pre_lane_vdd pch28 W=8u L=30n\nmnd0n4_tx_ffe_controls_pre_lane tx_ffe_controls_pre_lane_d0outb tx_ffe_controls_pre_lane_d0n2 tx_ffe_controls_pre_lane_vss tx_ffe_controls_pre_lane_vss nch28 W=4.80u L=30n\n.ends txh_tx_ffe_controls_pre_lane",
+    ".subckt txh_tx_ffe_controls_pre tx_ffe_controls_pre_d0 tx_ffe_controls_pre_d1 tx_ffe_controls_pre_d2 tx_ffe_controls_pre_d3 tx_ffe_controls_pre_ci tx_ffe_controls_pre_cq tx_ffe_controls_pre_cib tx_ffe_controls_pre_cqb tx_ffe_controls_pre_gp0 tx_ffe_controls_pre_gn0 tx_ffe_controls_pre_gp1 tx_ffe_controls_pre_gn1 tx_ffe_controls_pre_gp2 tx_ffe_controls_pre_gn2 tx_ffe_controls_pre_gp3 tx_ffe_controls_pre_gn3 tx_ffe_controls_pre_vdd tx_ffe_controls_pre_vss\nvgp0_tx_ffe_controls_pre tx_ffe_controls_pre_gp0 tx_ffe_controls_pre_d0outb DC 0\nvgn0_tx_ffe_controls_pre tx_ffe_controls_pre_gn0 tx_ffe_controls_pre_u0out DC 0\nvgp1_tx_ffe_controls_pre tx_ffe_controls_pre_gp1 tx_ffe_controls_pre_d1outb DC 0\nvgn1_tx_ffe_controls_pre tx_ffe_controls_pre_gn1 tx_ffe_controls_pre_u1out DC 0\nvgp2_tx_ffe_controls_pre tx_ffe_controls_pre_gp2 tx_ffe_controls_pre_d2outb DC 0\nvgn2_tx_ffe_controls_pre tx_ffe_controls_pre_gn2 tx_ffe_controls_pre_u2out DC 0\nvgp3_tx_ffe_controls_pre tx_ffe_controls_pre_gp3 tx_ffe_controls_pre_d3outb DC 0\nvgn3_tx_ffe_controls_pre tx_ffe_controls_pre_gn3 tx_ffe_controls_pre_u3out DC 0\nxtx_ffe_controls_pre_phase0_tx_ffe_controls_pre tx_ffe_controls_pre_cq tx_ffe_controls_pre_cib tx_ffe_controls_pre_cqb tx_ffe_controls_pre_ci tx_ffe_controls_pre_vdd tx_ffe_controls_pre_vss tx_ffe_controls_pre_phi0 tx_ffe_controls_pre_phi0b txh_tx_ffe_controls_pre_phase\nxtx_ffe_controls_pre_phase1_tx_ffe_controls_pre tx_ffe_controls_pre_cib tx_ffe_controls_pre_cqb tx_ffe_controls_pre_ci tx_ffe_controls_pre_cq tx_ffe_controls_pre_vdd tx_ffe_controls_pre_vss tx_ffe_controls_pre_phi1 tx_ffe_controls_pre_phi1b txh_tx_ffe_controls_pre_phase\nxtx_ffe_controls_pre_phase2_tx_ffe_controls_pre tx_ffe_controls_pre_cqb tx_ffe_controls_pre_ci tx_ffe_controls_pre_cq tx_ffe_controls_pre_cib tx_ffe_controls_pre_vdd tx_ffe_controls_pre_vss tx_ffe_controls_pre_phi2 tx_ffe_controls_pre_phi2b txh_tx_ffe_controls_pre_phase\nxtx_ffe_controls_pre_phase3_tx_ffe_controls_pre tx_ffe_controls_pre_ci tx_ffe_controls_pre_cq tx_ffe_controls_pre_cib tx_ffe_controls_pre_cqb tx_ffe_controls_pre_vdd tx_ffe_controls_pre_vss tx_ffe_controls_pre_phi3 tx_ffe_controls_pre_phi3b txh_tx_ffe_controls_pre_phase\nxtx_ffe_controls_pre_lane0_tx_ffe_controls_pre tx_ffe_controls_pre_d0 tx_ffe_controls_pre_phi3 tx_ffe_controls_pre_phi3b tx_ffe_controls_pre_vdd tx_ffe_controls_pre_vss tx_ffe_controls_pre_u0out tx_ffe_controls_pre_d0out tx_ffe_controls_pre_u0outb tx_ffe_controls_pre_d0outb txh_tx_ffe_controls_pre_lane\nxtx_ffe_controls_pre_lane1_tx_ffe_controls_pre tx_ffe_controls_pre_d1 tx_ffe_controls_pre_phi0 tx_ffe_controls_pre_phi0b tx_ffe_controls_pre_vdd tx_ffe_controls_pre_vss tx_ffe_controls_pre_u1out tx_ffe_controls_pre_d1out tx_ffe_controls_pre_u1outb tx_ffe_controls_pre_d1outb txh_tx_ffe_controls_pre_lane\nxtx_ffe_controls_pre_lane2_tx_ffe_controls_pre tx_ffe_controls_pre_d2 tx_ffe_controls_pre_phi1 tx_ffe_controls_pre_phi1b tx_ffe_controls_pre_vdd tx_ffe_controls_pre_vss tx_ffe_controls_pre_u2out tx_ffe_controls_pre_d2out tx_ffe_controls_pre_u2outb tx_ffe_controls_pre_d2outb txh_tx_ffe_controls_pre_lane\nxtx_ffe_controls_pre_lane3_tx_ffe_controls_pre tx_ffe_controls_pre_d3 tx_ffe_controls_pre_phi2 tx_ffe_controls_pre_phi2b tx_ffe_controls_pre_vdd tx_ffe_controls_pre_vss tx_ffe_controls_pre_u3out tx_ffe_controls_pre_d3out tx_ffe_controls_pre_u3outb tx_ffe_controls_pre_d3outb txh_tx_ffe_controls_pre_lane\n.ends txh_tx_ffe_controls_pre"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 07 FFE pre",
+    "devices": 12
+  }
+}

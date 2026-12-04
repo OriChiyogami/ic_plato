@@ -1,0 +1,120 @@
+{
+  "id": "mod_txm_capture_clk",
+  "name": "txm_capture_clk",
+  "pins": [
+    {
+      "name": "q",
+      "x": -60,
+      "y": -25.0,
+      "side": "left"
+    },
+    {
+      "name": "a",
+      "x": -60,
+      "y": 25.0,
+      "side": "left"
+    },
+    {
+      "name": "vdd",
+      "x": 60,
+      "y": -25.0,
+      "side": "right"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": 25.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_af0f37dea9:D",
+    "net:pin:dev_08fd57d77c:inv_h_a",
+    "net:pin:dev_08fd57d77c:inv_h_vdd",
+    "net:pin:dev_08fd57d77c:inv_h_vss"
+  ],
+  "port_names": [
+    "q",
+    "a",
+    "vdd",
+    "vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -75.0,
+      "w": 90,
+      "h": 150,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -25.0
+        ],
+        [
+          -45,
+          -25.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          25.0
+        ],
+        [
+          -45,
+          25.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -25.0
+        ],
+        [
+          60.0,
+          -25.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          25.0
+        ],
+        [
+          60.0,
+          25.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_capture_clk q a vdd vss\nxin x a vdd vss txh_inv_h\nmp q x vdd vdd pch28 W=28u L=30n\nmn q x vss vss nch28 W=16.8u L=30n\n.ends txm_capture_clk",
+  "dependencies": [
+    ".subckt txh_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vss\nmp_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vdd pch28 W=12u L=30n\nmn_inv_h inv_h_y inv_h_a inv_h_vss inv_h_vss nch28 W=7.2u L=30n\n.ends txh_inv_h"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 09g Tapered local sample clock",
+    "devices": 3
+  }
+}

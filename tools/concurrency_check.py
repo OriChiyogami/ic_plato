@@ -48,10 +48,7 @@ timer.timeout.connect(lambda: (
                 last=time.perf_counter())))
 timer.start()
 pump(900)
-for i in range(w.proj_combo.count()):
-    if str(w.proj_combo.itemText(i)).startswith("02_"):
-        w.proj_combo.setCurrentIndex(i)
-        break
+w._open_project_from_manager(next(p["id"] for p in w.ws.projects() if p["name"].startswith("02_")))
 pump(600)
 
 beat.update(last=time.perf_counter(), worst=0.0)

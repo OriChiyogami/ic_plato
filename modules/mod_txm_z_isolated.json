@@ -1,0 +1,208 @@
+{
+  "id": "mod_txm_z_isolated",
+  "name": "txm_z_isolated",
+  "pins": [
+    {
+      "name": "a",
+      "x": -60,
+      "y": -81.0,
+      "side": "left"
+    },
+    {
+      "name": "out",
+      "x": -60,
+      "y": -27.0,
+      "side": "left"
+    },
+    {
+      "name": "gn",
+      "x": -60,
+      "y": 27.0,
+      "side": "left"
+    },
+    {
+      "name": "gp",
+      "x": -60,
+      "y": 81.0,
+      "side": "left"
+    },
+    {
+      "name": "nrz",
+      "x": 60,
+      "y": -81.0,
+      "side": "right"
+    },
+    {
+      "name": "pam4",
+      "x": 60,
+      "y": -27.0,
+      "side": "right"
+    },
+    {
+      "name": "vdd",
+      "x": 60,
+      "y": 27.0,
+      "side": "right"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": 81.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_4a15a2cd3b:1",
+    "net:pin:dev_4a15a2cd3b:2",
+    "net:pin:dev_e251654296:G",
+    "net:pin:dev_1592672f75:G",
+    "net:pin:dev_40269f44e9:inv_b_a",
+    "net:pin:dev_cf0f036ff8:inv_b_a",
+    "net:pin:dev_40269f44e9:inv_b_vdd",
+    "net:pin:dev_40269f44e9:inv_b_vss"
+  ],
+  "port_names": [
+    "a",
+    "out",
+    "gn",
+    "gp",
+    "nrz",
+    "pam4",
+    "vdd",
+    "vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -135.0,
+      "w": 90,
+      "h": 270,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -81.0
+        ],
+        [
+          -45,
+          -81.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -27.0
+        ],
+        [
+          -45,
+          -27.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          27.0
+        ],
+        [
+          -45,
+          27.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          81.0
+        ],
+        [
+          -45,
+          81.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -81.0
+        ],
+        [
+          60.0,
+          -81.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -27.0
+        ],
+        [
+          60.0,
+          -27.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          27.0
+        ],
+        [
+          60.0,
+          27.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          81.0
+        ],
+        [
+          60.0,
+          81.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_z_isolated a out gn gp nrz pam4 vdd vss\nrmain a out 209\nrnrzi a nrz_in 46.0\nxnrz nrzb nrz vdd vss txh_inv_b\nmnrzn nrz_in nrz nrz_r vss nch28 W=10u L=30n\nmnrzp nrz_in nrzb nrz_r vdd pch28 W=16u L=30n\nrnrz nrz_r out 46.0\nrpam4i a pam4_in 220.0\nxpam4 pam4b pam4 vdd vss txh_inv_b\nmpam4n pam4_in pam4 pam4_r vss nch28 W=10u L=30n\nmpam4p pam4_in pam4b pam4_r vdd pch28 W=16u L=30n\nrpam4 pam4_r out 220.0\nrfi a fa 100\nmfinen fa gn fb vss nch28 W=4u L=30n\nmfinep fa gp fb vdd pch28 W=6.4u L=30n\nrfo fb out 120\n.ends txm_z_isolated",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 07f Isolated coarse and fine trim",
+    "devices": 15
+  }
+}

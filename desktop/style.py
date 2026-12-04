@@ -9,9 +9,9 @@ PANEL = "#ffffff"
 BORDER = "#e3e6ee"
 TEXT = "#1f2937"
 MUTED = "#6b7280"
-ACCENT = "#2563eb"
-ACCENT_SOFT = "#eef2ff"
-ACCENT_BORDER = "#c7d2fe"
+ACCENT = "#0d6e68"
+ACCENT_SOFT = "#e5f3ef"
+ACCENT_BORDER = "#a8d2c8"
 OK = "#047857"
 ERR = "#b91c1c"
 WARN = "#b45309"
@@ -53,6 +53,9 @@ QToolBar {{
     padding: 6px 10px;
     spacing: 6px;
 }}
+QToolBar#editorTools {{ background: #f2f7f5; border-bottom: 1px solid #d3e2dc; spacing: 3px; padding: 5px 8px; }}
+QLabel#sheetTitle {{ color: #294b45; font-weight: 600; padding: 0 8px 0 2px; }}
+QToolBar#editorTools QToolButton:checked {{ background: #d6eae3; color: #145a4e; border: 1px solid #aad0c4; }}
 QToolButton {{
     background: transparent;
     border: 1px solid transparent;
@@ -92,7 +95,7 @@ QPushButton:disabled {{ color: #a1a7b3; background: #f7f8fb; }}
 QPushButton[kind="primary"] {{
     background: {ACCENT}; border-color: {ACCENT}; color: white; font-weight: 600;
 }}
-QPushButton[kind="primary"]:hover {{ background: #1d4ed8; }}
+QPushButton[kind="primary"]:hover {{ background: #0a5954; }}
 QPushButton[kind="primary"]:disabled {{ background: #bcd0fb; border-color: #bcd0fb; color: #f8fafc; }}
 QPushButton[kind="danger"] {{ color: {ERR}; border-color: #f3c9c9; background: #fffafa; }}
 QPushButton[kind="danger"]:hover {{ background: #fef2f2; }}

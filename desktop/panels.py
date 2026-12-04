@@ -3,10 +3,10 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QFrame, QGroupBox,
+    QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox,
     QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QMessageBox,
     QPlainTextEdit, QPushButton, QScrollArea, QSpinBox, QTableWidget,
@@ -196,9 +196,12 @@ class PropertiesPanel(QWidget):
             fm.addRow("模块 id", QLabel(dev.block_module or "—"))
             fm.addRow("实例位置", QLabel(f"X={dev.layout.x:g}  Y={dev.layout.y:g}"))
             fm.addRow("封装定义", QLabel("已内嵌" if dev.block_subckt else "LOST / 未绑定"))
+            open_circuit = QPushButton("打开器件电路")
+            open_circuit.clicked.connect(lambda: self.window()._open_block(dev.id))
+            fm.addRow(open_circuit)
             hb = QHBoxLayout()
             edit = QPushButton("编辑符号…")
-            edit.clicked.connect(lambda _=False, did=dev.id: self.window()._edit_block(did))
+            edit.clicked.connect(lambda: self.window()._edit_block_symbol(dev.id))
             relink = QPushButton("重新链接…")
             relink.clicked.connect(lambda _=False, did=dev.id: self.window()._relink_block(did))
             hb.addWidget(edit)
@@ -321,7 +324,8 @@ class PropertiesPanel(QWidget):
             self.lay.addWidget(b)
 
         # 布局
-        box4 = QGroupBox("布局")
+        group = self.ws.doc.layout_group_of(dev.id)
+        box4 = QGroupBox(f"布局 · 相对位置已锁定（{len(group.device_ids)}）" if group else "布局")
         h = QHBoxLayout(box4)
         sx = QSpinBox(); sx.setRange(-20000, 20000); sx.setSingleStep(10); sx.setValue(int(dev.layout.x))
         sy = QSpinBox(); sy.setRange(-20000, 20000); sy.setSingleStep(10); sy.setValue(int(dev.layout.y))
@@ -329,10 +333,13 @@ class PropertiesPanel(QWidget):
         sy.editingFinished.connect(lambda: self._apply([{"op": "move_device", "device_id": dev.id, "y": sy.value()}]))
         h.addWidget(QLabel("X")); h.addWidget(sx)
         h.addWidget(QLabel("Y")); h.addWidget(sy)
-        rot = QPushButton("旋转 90°")
+        rot = QPushButton("整组旋转" if group else "旋转 90°")
         rot.clicked.connect(lambda: self._apply([{"op": "move_device", "device_id": dev.id,
                                                   "rot": (dev.layout.rot + 90) % 360}]))
         mir = QPushButton("镜像")
+        mir.setEnabled(group is None)
+        if group:
+            mir.setToolTip("解除相对布局锁定后可单独镜像")
         mir.clicked.connect(lambda: self._apply([{"op": "move_device", "device_id": dev.id,
                                                   "mirror": not dev.layout.mirror}]))
         h.addWidget(rot); h.addWidget(mir)
@@ -612,7 +619,10 @@ class PropertiesPanel(QWidget):
         form.addRow("阵列 / 线束 / 探针",
                     QLabel(f"{len(self.ws.doc.arrays)} / {len(self.ws.doc.bundles)} / "
                            f"{len(self.ws.doc.probes)}"))
-        form.addRow("工程目录", QLabel(str(proj.path)))
+        path = QLabel(proj.path.name)
+        path.setToolTip(str(proj.path))
+        path.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        form.addRow("工程目录", path)
         form.addRow("电气哈希", QLabel(self.ws.doc.electrical_hash()[:12]))
         self.lay.addWidget(box)
 
@@ -639,7 +649,7 @@ class PropertiesPanel(QWidget):
         self.lay.addWidget(box2)
 
         tip = QLabel("提示：点击器件/导线/标签查看属性；按 R 从引脚或导线开始走线，"
-                     "按 N 放网名，按 B 画线束，按 P 加探针。")
+                     "按 N 放网名，按 B 批量连线，按 P 加探针。")
         tip.setWordWrap(True)
         tip.setStyleSheet("color:#6b7280;font-size:11px;")
         self.lay.addWidget(tip)
@@ -1088,246 +1098,6 @@ class HistoryPanel(QWidget):
             self.restore_cb(self._picked)
 
 
-class AiPanel(QWidget):
-    def __init__(self, ws: Workspace, policy_cb, review_cb, open_review_cb=None,
-                 help_cb=None, http_cb=None, selfcheck_cb=None, log_cb=None) -> None:
-        super().__init__()
-        self.ws = ws
-        self.policy_cb = policy_cb
-        self.review_cb = review_cb
-        self.open_review_cb = open_review_cb
-        self.help_cb = help_cb
-        self.http_cb = http_cb
-        self.selfcheck_cb = selfcheck_cb
-        self.log_cb = log_cb
-
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        scroller = QScrollArea()
-        scroller.setWidgetResizable(True)
-        scroller.setFrameShape(QFrame.NoFrame)
-        inner = QWidget()
-        lay = QVBoxLayout(inner)
-        lay.setContentsMargins(10, 8, 10, 10)
-        scroller.setWidget(inner)
-        outer.addWidget(scroller)
-
-        box = QGroupBox("AI 权限策略")
-        v = QVBoxLayout(box)
-        self.cb_preview = QCheckBox("AI 改动先出对比图（不直接应用）")
-        self.cb_preview.toggled.connect(self._toggle_preview)
-        v.addWidget(self.cb_preview)
-        self.p_param = QCheckBox("参数修改自动应用")
-        self.p_topo = QCheckBox("拓扑修改自动应用（不勾选则需人工审阅）")
-        self.p_meta = QCheckBox("工程设置自动应用")
-        for cb, key in ((self.p_param, "param"), (self.p_topo, "topology"), (self.p_meta, "meta")):
-            cb.toggled.connect(lambda on, k=key: self.policy_cb(k, "auto" if on else "review"))
-            v.addWidget(cb)
-        lay.addWidget(box)
-
-        box2 = QGroupBox("待审阅修改")
-        v2 = QVBoxLayout(box2)
-        self.rev_list = QListWidget()
-        self.rev_list.setMaximumHeight(120)
-        v2.addWidget(self.rev_list)
-        h = QHBoxLayout()
-        b0 = QPushButton("打开对比审阅…")
-        b0.setProperty("kind", "primary")
-        b1 = QPushButton("直接应用")
-        b2 = QPushButton("拒绝")
-        b0.clicked.connect(self._open_selected)
-        b1.clicked.connect(lambda: self._review(True))
-        b2.clicked.connect(lambda: self._review(False))
-        h.addWidget(b0)
-        h.addWidget(b1)
-        h.addWidget(b2)
-        v2.addLayout(h)
-        lay.addWidget(box2)
-
-        box3 = QGroupBox("AI 接口（随软件自动开启，关闭软件即停）")
-        v3 = QVBoxLayout(box3)
-        txt = QPlainTextEdit()
-        txt.setReadOnly(True)
-        txt.setFont(MONO)
-        txt.setMaximumHeight(112)
-        txt.setPlainText(
-            "GET  http://127.0.0.1:8017/api/ai/circuit\n"
-            "GET  /api/ai/query?kind=devices|nets|pins|diagnostics\n"
-            "POST /api/ai/apply   {base_version, ops, author:\"ai\"}\n"
-            "POST /api/ai/simulate {analysis, settings}\n"
-            "GET  /api/ai/results/{run_id}\n\n"
-            "示例客户端：examples/ai_client.py"
-        )
-        self.http_state = QLabel("接口状态：检查中…")
-        self.http_state.setWordWrap(True)
-        self.http_state.setStyleSheet("font-size:11px;color:#6b7280;")
-        self.http_state.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.http_state.setStyleSheet(
-            "font-size:12px;background:#eef2ff;border:1px solid #c7d2fe;"
-            "border-radius:8px;padding:8px 10px;")
-        v3.addWidget(self.http_state)
-        hint = QLabel("接口细节放在「帮助」里；这里只显示 AI 名字和它用人类语言写的进展。")
-        hint.setWordWrap(True)
-        hint.setStyleSheet("color:#6b7280;font-size:11px;")
-        v3.addWidget(hint)
-
-        hb = QHBoxLayout()
-        self.btn_http = QPushButton("启动 AI 接口")
-        self.btn_http.clicked.connect(self._toggle_http)
-        b_check = QPushButton("自检")
-        b_check.setToolTip("真实请求一次 health / help / circuit，确认外部 AI 能不能连")
-        b_check.clicked.connect(lambda: self.selfcheck_cb() if self.selfcheck_cb else None)
-        b_help = QPushButton("帮助")
-        b_help.clicked.connect(lambda: self.help_cb() if self.help_cb else None)
-        hb.addWidget(self.btn_http, 2)
-        hb.addWidget(b_check, 1)
-        hb.addWidget(b_help, 1)
-        v3.addLayout(hb)
-
-        self.ai_online = QLabel("在线 AI：—")
-        self.ai_online.setWordWrap(True)
-        self.ai_online.setStyleSheet(
-            "font-size:12px;background:#ecfdf5;border:1px solid #a7f3d0;"
-            "border-radius:8px;padding:6px 8px;color:#065f46;")
-        v3.addWidget(self.ai_online)
-        self.ai_feed = QListWidget()
-        self.ai_feed.setMaximumHeight(150)
-        self.ai_feed.setStyleSheet("QListWidget{font-size:11px;}")
-        v3.addWidget(self.ai_feed)
-        self.ai_log = QPlainTextEdit()   # 仅供“详细日志”导出，不在界面显示命令行
-        self.ai_log.setVisible(False)
-        lay.insertWidget(0, box3)      # 接口状态放最上面，不用滚动就能看到
-
-        box4 = QGroupBox("把这个复制给别的 AI（它自己会找入口）")
-        v4 = QVBoxLayout(box4)
-        try:
-            from app.help import entry as _entry
-
-            _prompt = _entry()["prompt"]
-        except Exception as e:  # noqa: BLE001
-            _prompt = f"（生成失败：{e}）\n先 GET http://127.0.0.1:8017/api/ai/help"
-        self.entry_text = QPlainTextEdit()
-        self.entry_text.setReadOnly(True)
-        self.entry_text.setFont(MONO)
-        self.entry_text.setMaximumHeight(118)
-        self.entry_text.setPlainText(_prompt)
-        self._entry_base = "http://127.0.0.1:8017"
-        v4.addWidget(self.entry_text)
-        h4 = QHBoxLayout()
-        b_copy = QPushButton("复制接入说明")
-        b_copy.setProperty("kind", "primary")
-        b_copy.clicked.connect(self._copy_entry)
-        h4.addWidget(b_copy, 2)
-        h4.addStretch(1)
-        v4.addLayout(h4)
-        self.entry_tip = QLabel("也可以直接从接口取：GET /api/ai/entry")
-        self.entry_tip.setStyleSheet("color:#6b7280;font-size:11px;")
-        v4.addWidget(self.entry_tip)
-        lay.addWidget(box4)
-
-        tip = QLabel("桌面版内置了同一个 HTTP 服务，AI 可随时接入；"
-                     "版本号冲突会被拒绝，不会互相覆盖。")
-        tip.setWordWrap(True)
-        tip.setStyleSheet("color:#6b7280;font-size:11px;")
-        lay.addWidget(tip)
-        lay.addStretch(1)
-
-    def _toggle_preview(self, on: bool) -> None:
-        for k in ("param", "topology", "meta"):
-            self.policy_cb(k, "review" if on else ("review" if k == "topology" else "auto"))
-        self.refresh()
-
-    def _copy_entry(self) -> None:
-        QApplication.clipboard().setText(self.entry_text.toPlainText())
-        self.entry_tip.setText("已复制。粘给任意 AI 即可，它会先访问 /api/ai/help。")
-        self.entry_tip.setStyleSheet("color:#047857;font-size:11px;")
-
-    def _toggle_http(self) -> None:
-        if self.http_cb:
-            self.set_http_status(self.http_cb())
-
-    def set_http_status(self, st: dict) -> None:
-        """按真实状态更新按钮与提示（由主窗口定时调用）。"""
-        state = (st or {}).get("state", "off")
-        url = (st or {}).get("url", "http://127.0.0.1:8017")
-        lan = (st or {}).get("lan_url")
-        err = (st or {}).get("error", "")
-        label = {"on": "运行中", "starting": "启动中…", "stopping": "停止中…",
-                 "off": "已关闭", "error": "异常"}.get(state, state)
-        self.btn_http.setText("关闭 AI 接口" if state in ("on", "starting")
-                              else "启动 AI 接口")
-        self.btn_http.setProperty("kind", "danger" if state in ("on",) else "ghost")
-        self.btn_http.style().unpolish(self.btn_http)
-        self.btn_http.style().polish(self.btn_http)
-        color = {"on": "#047857", "starting": "#b45309",
-                 "error": "#b91c1c"}.get(state, "#6b7280")
-        text = f"接口状态：<b>{label}</b> · <span style='font-family:Consolas'>{url}</span>"
-        if lan:
-            text += f"<br>局域网：<span style='font-family:Consolas'>{lan}</span>"
-        if err:
-            text += f"<br><span style='color:#b91c1c'>{err}</span>"
-        self.http_state.setText(text)
-        self.http_state.setStyleSheet(f"font-size:11px;color:{color};")
-        target = lan or url
-        if target and getattr(self, "_entry_base", "") != target:
-            try:
-                from app.help import entry as _entry
-
-                self.entry_text.setPlainText(_entry(target)["prompt"])
-                self._entry_base = target
-            except Exception:  # noqa: BLE001
-                pass
-        if self.isVisible():
-            self.poll_presence()
-
-    def poll_presence(self) -> None:
-        """直接读同进程内的在线名单与人类语言进展（不显示命令行/状态码）。"""
-        try:
-            from app.main import AI_FEED, AI_PRESENCE
-
-            now = __import__("time").time()
-            items = sorted(AI_PRESENCE.values(), key=lambda x: x.get("last_seen", 0),
-                           reverse=True)
-            online = [x for x in items if now - float(x.get("last_seen", 0)) < 300]
-            if online:
-                self.ai_online.setText("在线 AI：" + "、".join(
-                    f"{x['name']}（{int(now - x['last_seen'])} 秒前活动）" for x in online))
-            else:
-                self.ai_online.setText("在线 AI：暂无（AI 调用 /api/ai/hello 后会显示名字）")
-            self.ai_feed.clear()
-            for entry in AI_FEED[-25:]:
-                self.ai_feed.addItem(f"{entry.get('ts', '')}  {entry.get('name', 'AI')}：{entry.get('text', '')}")
-            self.ai_feed.scrollToBottom()
-        except Exception:  # noqa: BLE001
-            pass
-
-    def _open_selected(self) -> None:
-        it = self.rev_list.currentItem()
-        if it and self.open_review_cb:
-            self.open_review_cb(it.data(Qt.UserRole))
-
-    def refresh(self) -> None:
-        pol = self.ws.policy()
-        self.cb_preview.blockSignals(True)
-        self.cb_preview.setChecked(all(pol.get(k) == "review" for k in ("param", "topology", "meta")))
-        self.cb_preview.blockSignals(False)
-        for cb, key in ((self.p_param, "param"), (self.p_topo, "topology"), (self.p_meta, "meta")):
-            cb.blockSignals(True)
-            cb.setChecked(pol.get(key) == "auto")
-            cb.blockSignals(False)
-        self.rev_list.clear()
-        for r in self.ws.reviews():
-            it = QListWidgetItem(r["summary"])
-            it.setData(Qt.UserRole, r["id"])
-            self.rev_list.addItem(it)
-
-    def _review(self, ok: bool) -> None:
-        it = self.rev_list.currentItem()
-        if not it:
-            return
-        self.review_cb(it.data(Qt.UserRole), ok)
-
-
 class NetPanel(QWidget):
     """网络浏览器：列出全部网络；点一条网络，画布只高亮该网络的引脚和导线。"""
 
@@ -1380,182 +1150,3 @@ class NetPanel(QWidget):
     def clear(self) -> None:
         self.canvas.set_highlight_net(None)
         self.list.clearSelection()
-
-
-class GlobalAiPanel(QWidget):
-    """全局 AI 控制台：不随活动工程切换，管理接口、在线状态和全局信任。"""
-
-    def __init__(self, http_cb, selfcheck_cb, help_cb, review_cb,
-                 trust_getter, trust_setter, log_cb=None, parent=None) -> None:
-        super().__init__(parent)
-        self.http_cb = http_cb
-        self.selfcheck_cb = selfcheck_cb
-        self.help_cb = help_cb
-        self.review_cb = review_cb
-        self.trust_getter = trust_getter
-        self.trust_setter = trust_setter
-        self.log_cb = log_cb
-        self._entry_base = "http://127.0.0.1:8017"
-
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        scroller = QScrollArea()
-        scroller.setWidgetResizable(True)
-        scroller.setFrameShape(QFrame.NoFrame)
-        inner = QWidget()
-        lay = QVBoxLayout(inner)
-        lay.setContentsMargins(10, 8, 10, 10)
-        scroller.setWidget(inner)
-        outer.addWidget(scroller)
-
-        box = QGroupBox("AI 接口（全局，不依赖当前工程）")
-        v = QVBoxLayout(box)
-        self.http_state = QLabel("接口状态：检查中…")
-        self.http_state.setWordWrap(True)
-        self.http_state.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.http_state.setStyleSheet(
-            "font-size:12px;background:#eef2ff;border:1px solid #c7d2fe;"
-            "border-radius:8px;padding:8px 10px;")
-        v.addWidget(self.http_state)
-        hb = QHBoxLayout()
-        self.btn_http = QPushButton("启动 AI 接口")
-        self.btn_http.clicked.connect(lambda: self.set_http_status(self.http_cb()))
-        b_check = QPushButton("自检")
-        b_check.clicked.connect(lambda: self.selfcheck_cb())
-        b_help = QPushButton("接口帮助")
-        b_help.clicked.connect(lambda: self.help_cb())
-        hb.addWidget(self.btn_http, 2)
-        hb.addWidget(b_check, 1)
-        hb.addWidget(b_help, 1)
-        v.addLayout(hb)
-        lay.addWidget(box)
-
-        trust = QGroupBox("全局 AI 信任（跨工程、跨重启保存）")
-        tv = QVBoxLayout(trust)
-        self.cb_trust = QPushButton("完全信任 AI（全局，跳过审阅）")
-        self.cb_trust.setCheckable(True)
-        self.cb_trust.setStyleSheet("font-weight:600;color:#b91c1c;padding:6px 10px;")
-        self.cb_trust.toggled.connect(self._toggle_trust)
-        tv.addWidget(self.cb_trust)
-        warn = QLabel("开启后 AI 可以删除工程、改拓扑、覆盖设置，不再弹审阅。"
-                      "只在你完全信任当前 AI 时打开。")
-        warn.setWordWrap(True)
-        warn.setStyleSheet("color:#b45309;font-size:11px;")
-        tv.addWidget(warn)
-        b_review = QPushButton("打开当前工程待审阅修改…")
-        b_review.clicked.connect(lambda: self.review_cb())
-        tv.addWidget(b_review)
-        lay.addWidget(trust)
-
-        online = QGroupBox("在线 AI 与进展")
-        ov = QVBoxLayout(online)
-        self.ai_online = QLabel("在线 AI：—")
-        self.ai_online.setWordWrap(True)
-        self.ai_online.setStyleSheet(
-            "font-size:12px;background:#ecfdf5;border:1px solid #a7f3d0;"
-            "border-radius:8px;padding:6px 8px;color:#065f46;")
-        ov.addWidget(self.ai_online)
-        self.ai_feed = QListWidget()
-        self.ai_feed.setMaximumHeight(180)
-        self.ai_feed.setStyleSheet("QListWidget{font-size:11px;}")
-        ov.addWidget(self.ai_feed)
-        lay.addWidget(online)
-
-        box4 = QGroupBox("把接入说明复制给别的 AI")
-        v4 = QVBoxLayout(box4)
-        self.entry_text = QPlainTextEdit()
-        self.entry_text.setReadOnly(True)
-        self.entry_text.setFont(MONO)
-        self.entry_text.setMaximumHeight(110)
-        try:
-            from app.help import entry as _entry
-
-            self.entry_text.setPlainText(_entry()["prompt"])
-        except Exception as e:  # noqa: BLE001
-            self.entry_text.setPlainText(f"（生成失败：{e}）")
-        v4.addWidget(self.entry_text)
-        row = QHBoxLayout()
-        b_copy = QPushButton("复制接入说明")
-        b_copy.setProperty("kind", "primary")
-        b_copy.clicked.connect(self._copy_entry)
-        row.addWidget(b_copy)
-        row.addStretch(1)
-        v4.addLayout(row)
-        lay.addWidget(box4)
-        lay.addStretch(1)
-        self.refresh_trust()
-
-    def refresh_trust(self) -> None:
-        try:
-            on = bool(self.trust_getter())
-        except Exception:  # noqa: BLE001
-            on = False
-        self.cb_trust.blockSignals(True)
-        self.cb_trust.setChecked(on)
-        self.cb_trust.setText("完全信任 AI：已开启（跳过审阅）" if on
-                              else "完全信任 AI（全局，跳过审阅）")
-        self.cb_trust.setStyleSheet(
-            "font-weight:600;padding:6px 10px;"
-            + ("background:#fee2e2;color:#991b1b;" if on else "color:#b91c1c;"))
-        self.cb_trust.blockSignals(False)
-
-    def _toggle_trust(self, on: bool) -> None:
-        self.trust_setter(bool(on))
-        self.refresh_trust()
-
-    def _copy_entry(self) -> None:
-        QApplication.clipboard().setText(self.entry_text.toPlainText())
-
-    def set_http_status(self, st: dict) -> None:
-        state = (st or {}).get("state", "off")
-        url = (st or {}).get("url", "http://127.0.0.1:8017")
-        lan = (st or {}).get("lan_url")
-        err = (st or {}).get("error", "")
-        label = {"on": "运行中", "starting": "启动中…", "stopping": "停止中…",
-                 "off": "已关闭", "error": "异常"}.get(state, state)
-        self.btn_http.setText("关闭 AI 接口" if state in ("on", "starting")
-                              else "启动 AI 接口")
-        self.btn_http.setProperty("kind", "danger" if state == "on" else "ghost")
-        self.btn_http.style().unpolish(self.btn_http)
-        self.btn_http.style().polish(self.btn_http)
-        color = {"on": "#047857", "starting": "#b45309",
-                 "error": "#b91c1c"}.get(state, "#6b7280")
-        text = f"状态：<b>{label}</b> · <span style='font-family:Consolas'>{url}</span>"
-        if lan:
-            text += f"<br>局域网：<span style='font-family:Consolas'>{lan}</span>"
-        if err:
-            text += f"<br><span style='color:#b91c1c'>{err}</span>"
-        self.http_state.setText(text)
-        self.http_state.setStyleSheet(f"font-size:11px;color:{color};")
-        target = lan or url
-        if target and self._entry_base != target:
-            try:
-                from app.help import entry as _entry
-
-                self.entry_text.setPlainText(_entry(target)["prompt"])
-                self._entry_base = target
-            except Exception:  # noqa: BLE001
-                pass
-        if self.isVisible():
-            self.poll_presence()
-
-    def poll_presence(self) -> None:
-        try:
-            from app.main import AI_FEED, AI_PRESENCE
-
-            now = __import__("time").time()
-            items = sorted(AI_PRESENCE.values(), key=lambda x: x.get("last_seen", 0),
-                           reverse=True)
-            online = [x for x in items if now - float(x.get("last_seen", 0)) < 300]
-            if online:
-                self.ai_online.setText("在线 AI：" + "、".join(
-                    f"{x['name']}（{int(now - x['last_seen'])} 秒前活动）" for x in online))
-            else:
-                self.ai_online.setText("在线 AI：暂无（AI 调用 /api/ai/hello 后会显示名字）")
-            self.ai_feed.clear()
-            for entry in AI_FEED[-25:]:
-                self.ai_feed.addItem(
-                    f"{entry.get('ts', '')}  {entry.get('name', 'AI')}：{entry.get('text', '')}")
-            self.ai_feed.scrollToBottom()
-        except Exception:  # noqa: BLE001
-            pass

@@ -1,0 +1,186 @@
+{
+  "id": "mod_txm_zshared",
+  "name": "txm_zshared",
+  "pins": [
+    {
+      "name": "a",
+      "x": -60,
+      "y": -72.0,
+      "side": "left"
+    },
+    {
+      "name": "out",
+      "x": -60,
+      "y": -24.0,
+      "side": "left"
+    },
+    {
+      "name": "nrz",
+      "x": -60,
+      "y": 24.0,
+      "side": "left"
+    },
+    {
+      "name": "pam3",
+      "x": -60,
+      "y": 72.0,
+      "side": "left"
+    },
+    {
+      "name": "pam4",
+      "x": 60,
+      "y": -60.0,
+      "side": "right"
+    },
+    {
+      "name": "vdd",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": 60.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_d18f838b66:D",
+    "net:pin:dev_b1dabe3f37:2",
+    "net:pin:dev_81c2816609:inv_b_a",
+    "net:pin:dev_ec61e68238:inv_b_a",
+    "net:pin:dev_7dddf03f4a:inv_b_a",
+    "net:pin:dev_81c2816609:inv_b_vdd",
+    "net:pin:dev_81c2816609:inv_b_vss"
+  ],
+  "port_names": [
+    "a",
+    "out",
+    "nrz",
+    "pam3",
+    "pam4",
+    "vdd",
+    "vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -120.0,
+      "w": 90,
+      "h": 240,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -72.0
+        ],
+        [
+          -45,
+          -72.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -24.0
+        ],
+        [
+          -45,
+          -24.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          24.0
+        ],
+        [
+          -45,
+          24.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          72.0
+        ],
+        [
+          -45,
+          72.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -60.0
+        ],
+        [
+          60.0,
+          -60.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          60.0
+        ],
+        [
+          60.0,
+          60.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_zshared a out nrz pam3 pam4 vdd vss\nxnrz nrzb nrz vdd vss txh_inv_b\nmnrzn a nrz nrz_r vss nch28 W=20u L=30n\nmnrzp a nrzb nrz_r vdd pch28 W=32u L=30n\nrnrz nrz_r out 25\nxpam3 pam3b pam3 vdd vss txh_inv_b\nmpam3n a pam3 pam3_r vss nch28 W=20u L=30n\nmpam3p a pam3b pam3_r vdd pch28 W=32u L=30n\nrpam3 pam3_r out 127\nxpam4 pam4b pam4 vdd vss txh_inv_b\nmpam4n a pam4 pam4_r vss nch28 W=20u L=30n\nmpam4p a pam4b pam4_r vdd pch28 W=32u L=30n\nrpam4 pam4_r out 76\n.ends txm_zshared",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 07b Shared mode impedance bank",
+    "devices": 12
+  }
+}

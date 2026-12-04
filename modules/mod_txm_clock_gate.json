@@ -1,0 +1,140 @@
+{
+  "id": "mod_txm_clock_gate",
+  "name": "txm_clock_gate",
+  "pins": [
+    {
+      "name": "ck",
+      "x": -60,
+      "y": -45.0,
+      "side": "left"
+    },
+    {
+      "name": "en",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "vdd",
+      "x": -60,
+      "y": 45.0,
+      "side": "left"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": -30.0,
+      "side": "right"
+    },
+    {
+      "name": "out",
+      "x": 60,
+      "y": 30.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_bdeb101d00:G",
+    "net:pin:dev_4b29cc19e1:G",
+    "net:pin:dev_bdeb101d00:S",
+    "net:pin:dev_dcfb63d91e:B",
+    "net:pin:dev_2983e640eb:D"
+  ],
+  "port_names": [
+    "ck",
+    "en",
+    "vdd",
+    "vss",
+    "out"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -90.0,
+      "w": 90,
+      "h": 180,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -45.0
+        ],
+        [
+          -45,
+          -45.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          45.0
+        ],
+        [
+          -45,
+          45.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -30.0
+        ],
+        [
+          60.0,
+          -30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          30.0
+        ],
+        [
+          60.0,
+          30.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_clock_gate ck en vdd vss out\nmp1 x ck vdd vdd pch28 W=12u L=30n\nmn1 x ck mid vss nch28 W=7.2u L=30n\nmp2 x en vdd vdd pch28 W=12u L=30n\nmn2 mid en vss vss nch28 W=7.2u L=30n\nmp3 out x vdd vdd pch28 W=28u L=30n\nmn3 out x vss vss nch28 W=16.8u L=30n\n.ends txm_clock_gate",
+  "dependencies": [],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 04d High-drive local clock gate",
+    "devices": 6
+  }
+}

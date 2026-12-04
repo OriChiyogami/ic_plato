@@ -100,6 +100,9 @@ def keepout_local(dev: Device) -> tuple[float, float, float, float]:
             cy = (y0 + y1) / 2
             y0, y1 = cy - 3, cy + 3
         return (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2
+    if dev.type == "BLOCK" and len(dev.block_pins) < 2:
+        # A legacy one-port symbol may have no shape; its pin is not the body center.
+        return 0., 0., 12., 18.
     pins = _pin_local(dev)
     if pins:
         x0 = min(p[0] for p in pins) + 10
@@ -163,6 +166,12 @@ def device_envelope(dev: Device) -> Rect:
     return min(xs), min(ys), max(xs), max(ys)
 
 
+def rect_overlap(a: tuple[float, float, float, float],
+                  b: tuple[float, float, float, float]) -> bool:
+    return (min(a[2], b[2]) - max(a[0], b[0]) > 1.0
+            and min(a[3], b[3]) - max(a[1], b[1]) > 1.0)
+
+
 def placement_rect(dev: Device, gap: float = DEVICE_GAP) -> Rect:
     """器件放置占位：完整外沿再向外扩 gap；与相邻器件不能相交。"""
     x0, y0, x1, y1 = device_envelope(dev)
@@ -196,6 +205,10 @@ def _seg_hits(a: tuple[float, float], b: tuple[float, float], rect: Rect,
     y0 -= clearance
     x1 += clearance
     y1 += clearance
+    if a[0] == b[0]:
+        return x0 <= a[0] <= x1 and max(a[1], b[1]) >= y0 and min(a[1], b[1]) <= y1
+    if a[1] == b[1]:
+        return y0 <= a[1] <= y1 and max(a[0], b[0]) >= x0 and min(a[0], b[0]) <= x1
     # 采样足够密即可；走线本身是正交/网格化的。
     length = math.hypot(b[0] - a[0], b[1] - a[1])
     steps = max(2, int(length / 4.0) + 2)
@@ -251,7 +264,7 @@ def _orthogonalize(points: list[list[float]]) -> list[list[float]]:
     return out
 
 
-def _simplify(points: list[list[float]]) -> list[list[float]]:
+def simplify_points(points: list[list[float]]) -> list[list[float]]:
     out: list[list[float]] = []
     for p in points:
         q = [round(p[0], 3), round(p[1], 3)]
@@ -286,16 +299,10 @@ def route_segment(p0: tuple[float, float], p1: tuple[float, float],
     wire_obs = [x for x in wire_obs
                 if not (max(x[0][0], x[1][0]) < bx0 or min(x[0][0], x[1][0]) > bx1
                         or max(x[0][1], x[1][1]) < by0 or min(x[0][1], x[1][1]) > by1)]
-    if (not any(_seg_hits(p0, p1, r, clearance) for r, _d in obs)
-            and not _parallel_conflict(p0, p1, wire_obs)):
-        # 直线不水平也不垂直时补一个拐角
-        if abs(p0[0] - p1[0]) < 1e-6 or abs(p0[1] - p1[1]) < 1e-6:
-            return [[p0[0], p0[1]], [p1[0], p1[1]]]
-        cand1 = [[p0[0], p0[1]], [p1[0], p0[1]], [p1[0], p1[1]]]
-        cand2 = [[p0[0], p0[1]], [p0[0], p1[1]], [p1[0], p1[1]]]
-        ok1 = path_clear(cand1, obs, clearance, wire_obs)
-        ok2 = path_clear(cand2, obs, clearance, wire_obs)
-        return cand1 if ok1 else cand2 if ok2 else None
+    for elbow in ([p1[0], p0[1]], [p0[0], p1[1]]):
+        path = simplify_points([list(p0), elbow, list(p1)])
+        if path_clear(path, obs, clearance, wire_obs):
+            return path
 
     step = float(step)
     xs = [p0[0], p1[0]]
@@ -319,23 +326,18 @@ def route_segment(p0: tuple[float, float], p1: tuple[float, float],
         return (x0 + ix * step, y0 + iy * step)
 
     blocked = bytearray(nx * ny)
-    for iy in range(ny):
-        cy = y0 + iy * step
-        for ix in range(nx):
-            cx = x0 + ix * step
-            for r, _d in obs:
-                if (r[0] - clearance <= cx <= r[2] + clearance
-                        and r[1] - clearance <= cy <= r[3] + clearance):
-                    blocked[iy * nx + ix] = 1
-                    break
+    for (left, top, right, bottom), _ in obs:
+        lo = max(0, math.ceil((left - clearance - x0) / step))
+        hi = min(nx, math.floor((right + clearance - x0) / step) + 1)
+        for iy in range(max(0, math.ceil((top - clearance - y0) / step)),
+                        min(ny, math.floor((bottom + clearance - y0) / step) + 1)):
+            blocked[iy * nx + lo:iy * nx + hi] = b'\x01' * (hi - lo)
     sx, sy = cell(*p0)
     ex, ey = cell(*p1)
     if not (0 <= sx < nx and 0 <= sy < ny and 0 <= ex < nx and 0 <= ey < ny):
         return None
     blocked[sy * nx + sx] = 0
     blocked[ey * nx + ex] = 0
-    if blocked[ey * nx + ex]:
-        return None
 
     def h(ix: int, iy: int) -> int:
         return abs(ix - ex) + abs(iy - ey)
@@ -381,7 +383,7 @@ def route_segment(p0: tuple[float, float], p1: tuple[float, float],
     path = list(reversed(rev))
     path[0] = [p0[0], p0[1]]
     path[-1] = [p1[0], p1[1]]
-    return _simplify(_orthogonalize(path))
+    return simplify_points(_orthogonalize(path))
 
 
 def route_points(points: list[list[float]], obs: list[tuple[Rect, str]],
@@ -399,5 +401,5 @@ def route_points(points: list[list[float]], obs: list[tuple[Rect, str]],
             out.extend(routed[1:])
         else:
             out.append([p1[0], p1[1]])
-    return _simplify(out)
+    return simplify_points(out)
 

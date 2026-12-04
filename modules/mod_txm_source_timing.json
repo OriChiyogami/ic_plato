@@ -1,0 +1,402 @@
+{
+  "id": "mod_txm_source_timing",
+  "name": "txm_source_timing",
+  "pins": [
+    {
+      "name": "en",
+      "x": -60,
+      "y": -198.3,
+      "side": "left"
+    },
+    {
+      "name": "rst",
+      "x": -60,
+      "y": -141.7,
+      "side": "left"
+    },
+    {
+      "name": "ck4",
+      "x": -60,
+      "y": -85.0,
+      "side": "left"
+    },
+    {
+      "name": "ck4n",
+      "x": -60,
+      "y": -28.3,
+      "side": "left"
+    },
+    {
+      "name": "ck2",
+      "x": -60,
+      "y": 28.3,
+      "side": "left"
+    },
+    {
+      "name": "seed0",
+      "x": -60,
+      "y": 85.0,
+      "side": "left"
+    },
+    {
+      "name": "seed1",
+      "x": -60,
+      "y": 141.7,
+      "side": "left"
+    },
+    {
+      "name": "seed2",
+      "x": -60,
+      "y": 198.3,
+      "side": "left"
+    },
+    {
+      "name": "seed3",
+      "x": 60,
+      "y": -198.3,
+      "side": "right"
+    },
+    {
+      "name": "seed4",
+      "x": 60,
+      "y": -141.7,
+      "side": "right"
+    },
+    {
+      "name": "seed5",
+      "x": 60,
+      "y": -85.0,
+      "side": "right"
+    },
+    {
+      "name": "seed6",
+      "x": 60,
+      "y": -28.3,
+      "side": "right"
+    },
+    {
+      "name": "vdd",
+      "x": 60,
+      "y": 28.3,
+      "side": "right"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": 85.0,
+      "side": "right"
+    },
+    {
+      "name": "lane0",
+      "x": 60,
+      "y": 141.7,
+      "side": "right"
+    },
+    {
+      "name": "lane1",
+      "x": 60,
+      "y": 198.3,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_c57869c9da:nand2_b_b",
+    "net:pin:dev_9ad6a5cbcc:buf_h_a",
+    "net:pin:dev_c57869c9da:nand2_b_a",
+    "net:pin:dev_6652f6c8b5:nand2_b_a",
+    "net:pin:dev_294a17240c:nand2_b_a",
+    "net:pin:dev_eeca6310b3:buf_b_a",
+    "net:pin:dev_4676e79a7b:buf_b_a",
+    "net:pin:dev_58c10a7eac:buf_b_a",
+    "net:pin:dev_2322f606f6:buf_b_a",
+    "net:pin:dev_bf900377af:buf_b_a",
+    "net:pin:dev_8fa65d0b86:buf_b_a",
+    "net:pin:dev_3f55075213:buf_b_a",
+    "net:pin:dev_c57869c9da:nand2_b_vdd",
+    "net:pin:dev_c57869c9da:nand2_b_vss",
+    "net:pin:dev_36e16d94c2:out",
+    "net:pin:dev_5485819fcb:out"
+  ],
+  "port_names": [
+    "en",
+    "rst",
+    "ck4",
+    "ck4n",
+    "ck2",
+    "seed0",
+    "seed1",
+    "seed2",
+    "seed3",
+    "seed4",
+    "seed5",
+    "seed6",
+    "vdd",
+    "vss",
+    "lane0",
+    "lane1"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -255.0,
+      "w": 90,
+      "h": 510,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -198.3
+        ],
+        [
+          -45,
+          -198.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -141.7
+        ],
+        [
+          -45,
+          -141.7
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -85.0
+        ],
+        [
+          -45,
+          -85.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -28.3
+        ],
+        [
+          -45,
+          -28.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          28.3
+        ],
+        [
+          -45,
+          28.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          85.0
+        ],
+        [
+          -45,
+          85.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          141.7
+        ],
+        [
+          -45,
+          141.7
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          198.3
+        ],
+        [
+          -45,
+          198.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -198.3
+        ],
+        [
+          60.0,
+          -198.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -141.7
+        ],
+        [
+          60.0,
+          -141.7
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -85.0
+        ],
+        [
+          60.0,
+          -85.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -28.3
+        ],
+        [
+          60.0,
+          -28.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          28.3
+        ],
+        [
+          60.0,
+          28.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          85.0
+        ],
+        [
+          60.0,
+          85.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          141.7
+        ],
+        [
+          60.0,
+          141.7
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          198.3
+        ],
+        [
+          60.0,
+          198.3
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_source_timing en rst ck4 ck4n ck2 seed0 seed1 seed2 seed3 seed4 seed5 seed6 vdd vss lane0 lane1\nxgclk0 lck0_b ck4 en vdd vss txh_nand2_b\nxgclk0i lck0 lck0_b vdd vss txh_inv_h\nxgclk1 lck1_b ck4n en vdd vss txh_nand2_b\nxgclk1i lck1 lck1_b vdd vss txh_inv_h\nxgclk2 lck2_b ck2 en vdd vss txh_nand2_b\nxgclk2i lck2 lck2_b vdd vss txh_inv_h\nxseed0 local_seed0 seed0 vdd vss txh_buf_b\nxseed1 local_seed1 seed1 vdd vss txh_buf_b\nxseed2 local_seed2 seed2 vdd vss txh_buf_b\nxseed3 local_seed3 seed3 vdd vss txh_buf_b\nxseed4 local_seed4 seed4 vdd vss txh_buf_b\nxseed5 local_seed5 seed5 vdd vss txh_buf_b\nxseed6 local_seed6 seed6 vdd vss txh_buf_b\nxprbs lck0 rst_local local_seed0 local_seed1 local_seed2 local_seed3 local_seed4 local_seed5 local_seed6 vdd vss b0 b1 b2 b3 b4 b5 b6 b7 txm_prbs8\nxmux0 b0 b2 b4 b6 lck0 lck1 lck2 lane0 laneb0 vdd vss txh_lowser\nxmux1 b1 b3 b5 b7 lck0 lck1 lck2 lane1 laneb1 vdd vss txh_lowser\nxrstlocal rst_local rst vdd vss txh_buf_h\n.ends txm_source_timing",
+  "dependencies": [
+    ".subckt txh_nand2_b nand2_b_y nand2_b_a nand2_b_b nand2_b_vdd nand2_b_vss\nmp1_nand2_b nand2_b_y nand2_b_a nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmp2_nand2_b nand2_b_y nand2_b_b nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmn1_nand2_b nand2_b_y nand2_b_a nand2_b_n1 nand2_b_vss nch28 W=2.4u L=30n\nmn2_nand2_b nand2_b_n1 nand2_b_b nand2_b_vss nand2_b_vss nch28 W=2.4u L=30n\n.ends txh_nand2_b",
+    ".subckt txh_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vss\nmp_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vdd pch28 W=12u L=30n\nmn_inv_h inv_h_y inv_h_a inv_h_vss inv_h_vss nch28 W=7.2u L=30n\n.ends txh_inv_h",
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b",
+    ".subckt txh_buf_b buf_b_y buf_b_a buf_b_vdd buf_b_vss\nx1_buf_b buf_b_n1 buf_b_a buf_b_vdd buf_b_vss txh_inv_b\nx2_buf_b buf_b_y buf_b_n1 buf_b_vdd buf_b_vss txh_inv_b\n.ends txh_buf_b",
+    ".subckt txh_inv inv_y inv_a inv_vdd inv_vss\nmp_inv inv_y inv_a inv_vdd inv_vdd pch28 W=1.0u L=30n\nmn_inv inv_y inv_a inv_vss inv_vss nch28 W=0.6u L=30n\n.ends txh_inv",
+    ".subckt txh_mux2 mux2_y mux2_a mux2_b mux2_sel mux2_vdd mux2_vss\nx0_mux2 mux2_selb mux2_sel mux2_vdd mux2_vss txh_inv\nmn1_mux2 mux2_y mux2_sel mux2_a mux2_vss nch28 W=0.6u L=30n\nmp1_mux2 mux2_y mux2_selb mux2_a mux2_vdd pch28 W=0.9u L=30n\nmn2_mux2 mux2_y mux2_selb mux2_b mux2_vss nch28 W=0.6u L=30n\nmp2_mux2 mux2_y mux2_sel mux2_b mux2_vdd pch28 W=0.9u L=30n\n.ends txh_mux2",
+    ".subckt txh_xor2 xor2_y xor2_a xor2_b xor2_vdd xor2_vss\nx0_xor2 xor2_bnb xor2_b xor2_vdd xor2_vss txh_inv\nx1_xor2 xor2_y xor2_bnb xor2_b xor2_a xor2_vdd xor2_vss txh_mux2\n.ends txh_xor2",
+    ".subckt txh_mux2s_b mux2s_b_y mux2s_b_a mux2s_b_b mux2s_b_sel mux2s_b_vdd mux2s_b_vss\nx0_mux2s_b mux2s_b_selb mux2s_b_sel mux2s_b_vdd mux2s_b_vss txh_inv_b\nx1_mux2s_b mux2s_b_n1 mux2s_b_a mux2s_b_sel mux2s_b_vdd mux2s_b_vss txh_nand2_b\nx2_mux2s_b mux2s_b_n2 mux2s_b_b mux2s_b_selb mux2s_b_vdd mux2s_b_vss txh_nand2_b\nx3_mux2s_b mux2s_b_y mux2s_b_n1 mux2s_b_n2 mux2s_b_vdd mux2s_b_vss txh_nand2_b\n.ends txh_mux2s_b",
+    ".subckt txh_tx_master_base tx_master_base_q tx_master_base_d tx_master_base_ck tx_master_base_ckb tx_master_base_vdd tx_master_base_vss\nmnin_tx_master_base tx_master_base_x tx_master_base_ck tx_master_base_d tx_master_base_vss nch28 W=2.4u L=30n\nmpin_tx_master_base tx_master_base_x tx_master_base_ckb tx_master_base_d tx_master_base_vdd pch28 W=4u L=30n\nmpo_tx_master_base tx_master_base_q tx_master_base_x tx_master_base_vdd tx_master_base_vdd pch28 W=8u L=30n\nmno_tx_master_base tx_master_base_q tx_master_base_x tx_master_base_vss tx_master_base_vss nch28 W=4.8u L=30n\nmpfb_inv_tx_master_base tx_master_base_fb tx_master_base_q tx_master_base_vdd tx_master_base_vdd pch28 W=1u L=30n\nmnfb_inv_tx_master_base tx_master_base_fb tx_master_base_q tx_master_base_vss tx_master_base_vss nch28 W=0.6u L=30n\nmnfb_tx_master_base tx_master_base_x tx_master_base_ckb tx_master_base_fb tx_master_base_vss nch28 W=1.2u L=30n\nmpfb_tx_master_base tx_master_base_x tx_master_base_ck tx_master_base_fb tx_master_base_vdd pch28 W=2u L=30n\n.ends txh_tx_master_base",
+    ".subckt txh_tx_slave_base tx_slave_base_q tx_slave_base_d tx_slave_base_ck tx_slave_base_ckb tx_slave_base_vdd tx_slave_base_vss\nmnin_tx_slave_base tx_slave_base_x tx_slave_base_ck tx_slave_base_d tx_slave_base_vss nch28 W=2.4u L=30n\nmpin_tx_slave_base tx_slave_base_x tx_slave_base_ckb tx_slave_base_d tx_slave_base_vdd pch28 W=4u L=30n\nmpo_tx_slave_base tx_slave_base_q tx_slave_base_x tx_slave_base_vdd tx_slave_base_vdd pch28 W=10u L=30n\nmno_tx_slave_base tx_slave_base_q tx_slave_base_x tx_slave_base_vss tx_slave_base_vss nch28 W=6u L=30n\nmpfb_inv_tx_slave_base tx_slave_base_fb tx_slave_base_q tx_slave_base_vdd tx_slave_base_vdd pch28 W=1u L=30n\nmnfb_inv_tx_slave_base tx_slave_base_fb tx_slave_base_q tx_slave_base_vss tx_slave_base_vss nch28 W=0.6u L=30n\nmnfb_tx_slave_base tx_slave_base_x tx_slave_base_ckb tx_slave_base_fb tx_slave_base_vss nch28 W=1.2u L=30n\nmpfb_tx_slave_base tx_slave_base_x tx_slave_base_ck tx_slave_base_fb tx_slave_base_vdd pch28 W=2u L=30n\n.ends txh_tx_slave_base",
+    ".subckt txh_tx_dff_base q d ck vdd vss\nmpci ckb ck vdd vdd pch28 W=8u L=30n\nmnci ckb ck vss vss nch28 W=4.8u L=30n\nxm m d ckb ck vdd vss txh_tx_master_base\nxs q m ck ckb vdd vss txh_tx_slave_base\n.ends txh_tx_dff_base",
+    ".subckt txm_prbs8 clk rst seed0 seed1 seed2 seed3 seed4 seed5 seed6 vdd vss b0 b1 b2 b3 b4 b5 b6 b7\nxxor7 s7 s1 s0 vdd vss txh_xor2\nxxor8 s8 s2 s1 vdd vss txh_xor2\nxxor9 s9 s3 s2 vdd vss txh_xor2\nxxor10 s10 s4 s3 vdd vss txh_xor2\nxxor11 s11 s5 s4 vdd vss txh_xor2\nxxor12 s12 s6 s5 vdd vss txh_xor2\nxxor13 s13 s7 s6 vdd vss txh_xor2\nxxor14 s14 s8 s7 vdd vss txh_xor2\nxseed0 d0 seed0 s8 rst vdd vss txh_mux2s_b\nxstate0 s0 d0 clk vdd vss txh_tx_dff_base\nxseed1 d1 seed1 s9 rst vdd vss txh_mux2s_b\nxstate1 s1 d1 clk vdd vss txh_tx_dff_base\nxseed2 d2 seed2 s10 rst vdd vss txh_mux2s_b\nxstate2 s2 d2 clk vdd vss txh_tx_dff_base\nxseed3 d3 seed3 s11 rst vdd vss txh_mux2s_b\nxstate3 s3 d3 clk vdd vss txh_tx_dff_base\nxseed4 d4 seed4 s12 rst vdd vss txh_mux2s_b\nxstate4 s4 d4 clk vdd vss txh_tx_dff_base\nxseed5 d5 seed5 s13 rst vdd vss txh_mux2s_b\nxstate5 s5 d5 clk vdd vss txh_tx_dff_base\nxseed6 d6 seed6 s14 rst vdd vss txh_mux2s_b\nxstate6 s6 d6 clk vdd vss txh_tx_dff_base\nxword0 b0 s0 vdd vss txh_buf_b\nxword1 b1 s1 vdd vss txh_buf_b\nxword2 b2 s2 vdd vss txh_buf_b\nxword3 b3 s3 vdd vss txh_buf_b\nxword4 b4 s4 vdd vss txh_buf_b\nxword5 b5 s5 vdd vss txh_buf_b\nxword6 b6 s6 vdd vss txh_buf_b\nxword7 b7 s7 vdd vss txh_buf_b\n.ends txm_prbs8",
+    ".subckt txh_buf_h buf_h_y buf_h_a buf_h_vdd buf_h_vss\nx1_buf_h buf_h_n1 buf_h_a buf_h_vdd buf_h_vss txh_inv_h\nx2_buf_h buf_h_y buf_h_n1 buf_h_vdd buf_h_vss txh_inv_h\n.ends txh_buf_h",
+    ".subckt txh_latch_b latch_b_q latch_b_d latch_b_clk latch_b_vdd latch_b_vss\nx0_latch_b latch_b_clkb latch_b_clk latch_b_vdd latch_b_vss txh_inv_b\nmn1_latch_b latch_b_q latch_b_clk latch_b_d latch_b_vss nch28 W=2.4u L=30n\nmp1_latch_b latch_b_q latch_b_clkb latch_b_d latch_b_vdd pch28 W=4.0u L=30n\nx1_latch_b latch_b_qb latch_b_q latch_b_vdd latch_b_vss txh_inv_b\nx2_latch_b latch_b_q2 latch_b_qb latch_b_vdd latch_b_vss txh_inv_b\nmn2_latch_b latch_b_q latch_b_clkb latch_b_q2 latch_b_vss nch28 W=2.4u L=30n\nmp2_latch_b latch_b_q latch_b_clk latch_b_q2 latch_b_vdd pch28 W=4.0u L=30n\n.ends txh_latch_b",
+    ".subckt txh_dff_b dff_b_q dff_b_d dff_b_clk dff_b_vdd dff_b_vss\nx0_dff_b dff_b_clkb dff_b_clk dff_b_vdd dff_b_vss txh_inv_b\nx1_dff_b dff_b_m dff_b_d dff_b_clkb dff_b_vdd dff_b_vss txh_latch_b\nx2_dff_b dff_b_q dff_b_m dff_b_clk dff_b_vdd dff_b_vss txh_latch_b\n.ends txh_dff_b",
+    ".subckt txh_thesis_mux2 thesis_mux2_y thesis_mux2_a thesis_mux2_b thesis_mux2_sel thesis_mux2_vdd thesis_mux2_vss\nx0_thesis_mux2 thesis_mux2_selb thesis_mux2_sel thesis_mux2_vdd thesis_mux2_vss txh_inv_b\nx1_thesis_mux2 thesis_mux2_n1 thesis_mux2_a thesis_mux2_sel thesis_mux2_vdd thesis_mux2_vss txh_nand2_b\nx2_thesis_mux2 thesis_mux2_n2 thesis_mux2_b thesis_mux2_selb thesis_mux2_vdd thesis_mux2_vss txh_nand2_b\nxhold_thesis_mux2 thesis_mux2_n3 thesis_mux2_a thesis_mux2_b thesis_mux2_vdd thesis_mux2_vss txh_nand2_b\nmp1_thesis_mux2 thesis_mux2_y thesis_mux2_n1 thesis_mux2_vdd thesis_mux2_vdd pch28 W=4u L=30n\nmp2_thesis_mux2 thesis_mux2_y thesis_mux2_n2 thesis_mux2_vdd thesis_mux2_vdd pch28 W=4u L=30n\nmp3_thesis_mux2 thesis_mux2_y thesis_mux2_n3 thesis_mux2_vdd thesis_mux2_vdd pch28 W=4u L=30n\nmn1_thesis_mux2 thesis_mux2_y thesis_mux2_n1 thesis_mux2_mid1 thesis_mux2_vss nch28 W=3.6u L=30n\nmn2_thesis_mux2 thesis_mux2_mid1 thesis_mux2_n2 thesis_mux2_mid2 thesis_mux2_vss nch28 W=3.6u L=30n\nmn3_thesis_mux2 thesis_mux2_mid2 thesis_mux2_n3 thesis_mux2_vss thesis_mux2_vss nch28 W=3.6u L=30n\n.ends txh_thesis_mux2",
+    ".subckt txh_thesis_ser21 y de do ck vdd vss\nx0 ckb ck vdd vss txh_inv_b\nx1 qe de ck vdd vss txh_dff_b\nx2 qo do ck vdd vss txh_dff_b\nx3 qol qo ckb vdd vss txh_latch_b\nx4 y qol qe ck vdd vss txh_thesis_mux2\n.ends txh_thesis_ser21",
+    ".subckt txh_tx_lane_buf tx_lane_buf_y tx_lane_buf_a tx_lane_buf_vdd tx_lane_buf_vss\nmp1_tx_lane_buf tx_lane_buf_n1 tx_lane_buf_a tx_lane_buf_vdd tx_lane_buf_vdd pch28 W=4u L=30n\nmn1_tx_lane_buf tx_lane_buf_n1 tx_lane_buf_a tx_lane_buf_vss tx_lane_buf_vss nch28 W=2.4u L=30n\nmp2_tx_lane_buf tx_lane_buf_y tx_lane_buf_n1 tx_lane_buf_vdd tx_lane_buf_vdd pch28 W=12u L=30n\nmn2_tx_lane_buf tx_lane_buf_y tx_lane_buf_n1 tx_lane_buf_vss tx_lane_buf_vss nch28 W=7.2u L=30n\n.ends txh_tx_lane_buf",
+    ".subckt txh_lowser b0 b1 b2 b3 ck175 ck175s ck35 out outb vdd vss\nxc1 ck35a ck35 vdd vss txh_buf_b\nxc2 ck35b ck35a vdd vss txh_buf_h\nxc2a ck35_1 ck35b vdd vss txh_buf_h\nxc2b ck35_2 ck35b vdd vss txh_buf_h\nxc3 ck175a ck175 vdd vss txh_buf_b\nxc4 ck175b ck175a vdd vss txh_buf_h\nxc4a ck175_1 ck175b vdd vss txh_buf_h\nxc4b ck175_2 ck175b vdd vss txh_buf_h\nxcs1 ck175sa ck175s vdd vss txh_buf_b\nxcs2 ck175sb ck175sa vdd vss txh_buf_h\nxcs2a ck175s_1 ck175sb vdd vss txh_buf_h\nxcs2b ck175s_2 ck175sb vdd vss txh_buf_h\nxs1 s01 b0 b2 ck175s_1 vdd vss txh_thesis_ser21\nxs2 s23 b1 b3 ck175s_2 vdd vss txh_thesis_ser21\nxm out s01 s23 ck35_1 vdd vss txh_thesis_ser21\nxb outb out vdd vss txh_tx_lane_buf\n.ends txh_lowser"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 04b Clock-enabled PRBS and 4:1 MUX",
+    "devices": 17
+  }
+}

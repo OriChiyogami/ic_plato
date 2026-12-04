@@ -9,9 +9,10 @@ import type {
   SymbolDef,
   Wire,
 } from "./types";
+import { api } from "./api";
 import { SymbolShape } from "./SymbolView";
 import {
-  distToPolyline,
+  distToPolyline, orthoLeg,
   fmtSI,
   hitDevice,
   pinPositions,
@@ -27,6 +28,12 @@ export type Tool =
   | { kind: "wire" }
   | { kind: "label" };
 
+export const tools = [
+  { kind: "select", label: "选择", key: "S" },
+  { kind: "wire", label: "走线", key: "R" },
+  { kind: "label", label: "网名", key: "N" },
+] as const;
+
 export type Selection =
   | { kind: "device"; id: string }
   | { kind: "wire"; id: string }
@@ -34,6 +41,7 @@ export type Selection =
   | null;
 
 interface Props {
+  project: { id: string; version: number };
   doc: CircuitDoc;
   view: CircuitView;
   symbols: Record<string, SymbolDef>;
@@ -56,22 +64,71 @@ interface DragState {
   startY: number;
   origX: number;
   origY: number;
-  moved: boolean;
+  pointer: number;
+  version: number;
 }
 
 export function Canvas(props: Props) {
   const {
-    doc, view, symbols, tool, setTool, selection, setSelection,
+    symbols, tool, setTool, selection, setSelection,
     transform, setTransform, apply, showOp, op, onMessage,
   } = props;
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ w: 900, h: 600 });
-  const [drag, setDrag] = useState<DragState | null>(null);
-  const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
+  const drag = useRef<DragState | null>(null);
+  const [preview, setPreview] = useState<CircuitView | null>(null);
+  const [dragHint, setDragHint] = useState("");
+  const view = preview ?? props.view;
+  const doc = preview?.doc ?? props.doc;
+  const queued = useRef<{ x: number; y: number } | null>(null);
+  const lastPoint = useRef("");
+  const busy = useRef(false);
+  const cancelDrag = useCallback(() => {
+    drag.current = null;
+    queued.current = null;
+    lastPoint.current = "";
+    setPreview(null);
+    setDragHint("");
+  }, []);
+  useEffect(() => {
+    cancelDrag();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") cancelDrag(); };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("blur", cancelDrag);
+    return () => {
+      drag.current = null;
+      queued.current = null;
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("blur", cancelDrag);
+    };
+  }, [props.project.version, tool.kind, cancelDrag]);
+
+  // One request in flight. Keep the newest pointer position for the next frame.
+  const previewAt = async (x: number, y: number) => {
+    if (lastPoint.current === `${x},${y}`) return;
+    lastPoint.current = `${x},${y}`;
+    queued.current = { x, y };
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      while (queued.current && drag.current) {
+        const session = drag.current;
+        const point = queued.current;
+        queued.current = null;
+        try {
+          const frame = await api.previewMove(props.project.id, session.version, session.id, point.x, point.y);
+          if (drag.current === session) { setPreview(frame); setDragHint("Esc 取消移动"); }
+        } catch (error) {
+          if (drag.current === session) setDragHint((error as Error).message);
+        }
+      }
+    } finally { busy.current = false; }
+  };
   const [pan, setPan] = useState<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
   const [wirePts, setWirePts] = useState<number[][]>([]);
+  useEffect(() => { if (tool.kind !== "wire") { setWirePts([]); setHoverPin(null); } }, [tool.kind]);
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const [hoverPin, setHoverPin] = useState<{ x: number; y: number } | null>(null);
 
@@ -115,6 +172,9 @@ export function Canvas(props: Props) {
         setTool({ kind: "select" });
       } else if (e.key === "Enter") {
         void finishWire();
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        setWirePts((points) => points.slice(0, -1));
       }
     };
     window.addEventListener("keydown", onKey);
@@ -200,7 +260,7 @@ export function Canvas(props: Props) {
     if (e.button === 1 || (e.button === 0 && e.altKey)) {
       e.preventDefault();
       setPan({ sx: e.clientX, sy: e.clientY, ox: transform.x, oy: transform.y });
-      (e.target as Element).setPointerCapture?.(e.pointerId);
+      e.currentTarget.setPointerCapture(e.pointerId);
       return;
     }
     if (e.button !== 0) return;
@@ -230,22 +290,8 @@ export function Canvas(props: Props) {
       const pin = nearestPin(w.x, w.y);
       const px = pin ? pin.x : snap(w.x);
       const py = pin ? pin.y : snap(w.y);
-      const pts = [...wirePts];
-      if (pts.length === 0) {
-        pts.push([px, py]);
-      } else {
-        const last = pts[pts.length - 1];
-        if (Math.abs(last[0] - px) > 1e-6 && Math.abs(last[1] - py) > 1e-6) {
-          // 自动插入折点，保持正交走线
-          if (Math.abs(px - last[0]) >= Math.abs(py - last[1])) pts.push([px, last[1]]);
-          else pts.push([last[0], py]);
-        }
-        if (Math.abs(pts[pts.length - 1][0] - px) > 1e-6 || Math.abs(pts[pts.length - 1][1] - py) > 1e-6) {
-          pts.push([px, py]);
-        }
-      }
-      // 落在引脚上则结束本段
-      if (pin && pts.length >= 2) {
+      const pts = orthoLeg(wirePts, px, py);
+      if ((pin || hitWireAt(px, py)) && pts.length >= 2) {
         void commitWire(pts);
       } else {
         setWirePts(pts);
@@ -265,10 +311,11 @@ export function Canvas(props: Props) {
     if (dev) {
       setSelection({ kind: "device", id: dev.id });
       if (!dev.locked) {
-        setDrag({
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = {
           id: dev.id, startX: w.x, startY: w.y,
-          origX: dev.layout.x, origY: dev.layout.y, moved: false,
-        });
+          origX: dev.layout.x, origY: dev.layout.y, pointer: e.pointerId, version: props.project.version,
+        };
       }
       return;
     }
@@ -300,32 +347,25 @@ export function Canvas(props: Props) {
       const pin = nearestPin(w.x, w.y);
       setHoverPin(pin ? { x: pin.x, y: pin.y } : null);
     }
-    if (drag) {
-      const dx = w.x - drag.startX;
-      const dy = w.y - drag.startY;
-      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
-        setDrag({ ...drag, moved: true });
-        setDragPos({ x: snap(drag.origX + dx), y: snap(drag.origY + dy) });
-      }
+    const session = drag.current;
+    if (session && session.pointer === e.pointerId) {
+      void previewAt(snap(session.origX + w.x - session.startX), snap(session.origY + w.y - session.startY));
     }
   };
 
   const onPointerUp = async (e: React.PointerEvent<SVGSVGElement>) => {
-    if (pan) {
-      setPan(null);
-      return;
+    if (pan) { setPan(null); return; }
+    const session = drag.current;
+    if (!session || session.pointer !== e.pointerId) return;
+    const w = screenToWorld(e);
+    const x = snap(session.origX + w.x - session.startX);
+    const y = snap(session.origY + w.y - session.startY);
+    drag.current = null;
+    queued.current = null;
+    if (session.version === props.project.version && (x !== session.origX || y !== session.origY)) {
+      await apply([{ op: "move_device", device_id: session.id, x, y }]);
     }
-    if (drag && drag.moved && dragPos) {
-      const id = drag.id;
-      const x = dragPos.x;
-      const y = dragPos.y;
-      setDrag(null);
-      setDragPos(null);
-      await apply([{ op: "move_device", device_id: id, x, y }]);
-      return;
-    }
-    setDrag(null);
-    setDragPos(null);
+    if (!drag.current) cancelDrag();
   };
 
   const placeDevice = async (type: string, x: number, y: number) => {
@@ -405,28 +445,22 @@ export function Canvas(props: Props) {
   }, [allPins, doc.wires, size, setTransform]);
 
   useEffect(() => {
-    if (doc.devices.length || doc.wires.length) {
-      // 初次加载自动适配
-      fit();
-    } else {
-      setTransform({ x: size.w / 2, y: size.h / 2, k: 1 });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc.name]);
+    fit();
+    // A new project remounts the canvas. Edits (including live drag frames) must not refit it.
+  }, [size.w, size.h]);
 
   // ---- 网格 ----
-  const gridLines = useMemo(() => {
-    const step = transform.k > 1.4 ? 10 : transform.k > 0.6 ? 50 : 100;
-    const x0 = -transform.x / transform.k;
-    const y0 = -transform.y / transform.k;
-    const x1 = x0 + size.w / transform.k;
-    const y1 = y0 + size.h / transform.k;
-    const vx: number[] = [];
-    const vy: number[] = [];
-    for (let x = Math.floor(x0 / step) * step; x < x1; x += step) vx.push(x);
-    for (let y = Math.floor(y0 / step) * step; y < y1; y += step) vy.push(y);
-    return { vx, vy, x0, y0, x1, y1, step };
-  }, [transform, size]);
+  let spacing = 10 * transform.k;
+  while (spacing < 9) spacing *= 5;
+  const previewLeg = cursor ? orthoLeg(wirePts, hoverPin?.x ?? snap(cursor.x), hoverPin?.y ?? snap(cursor.y)) : wirePts;
+  useEffect(() => {
+    const onFit = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === "f" && !e.ctrlKey && !e.metaKey && !e.altKey &&
+          !(e.target as HTMLElement)?.matches("input,textarea,select,[contenteditable=true]")) fit();
+    };
+    window.addEventListener("keydown", onFit);
+    return () => window.removeEventListener("keydown", onFit);
+  }, [fit]);
 
   const selId = selection?.id;
 
@@ -451,23 +485,21 @@ export function Canvas(props: Props) {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={() => { setPan(null); cancelDrag(); }}
+        onLostPointerCapture={() => { if (drag.current) cancelDrag(); setPan(null); }}
         onPointerLeave={() => { setCursor(null); setHoverPin(null); }}
         onDoubleClick={() => { if (tool.kind === "wire") void finishWire(); }}
         onContextMenu={(e) => { e.preventDefault(); setWirePts([]); }}
-        style={{ cursor: pan ? "grabbing" : tool.kind === "select" ? "default" : "crosshair" }}
+        style={{ touchAction: "none", cursor: pan ? "grabbing" : tool.kind === "select" ? "default" : "crosshair" }}
       >
-        <rect x={0} y={0} width={size.w} height={size.h} fill="#fbfbfd" />
+        <defs>
+          <pattern id="sheet-grid" width={spacing} height={spacing} x={transform.x} y={transform.y} patternUnits="userSpaceOnUse">
+            <circle cx={1} cy={1} r={0.9} fill="#c7d7d0" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="#fafcfb" />
+        <rect width="100%" height="100%" fill="url(#sheet-grid)" />
         <g transform={`translate(${transform.x},${transform.y}) scale(${transform.k})`}>
-          {/* 网格 */}
-          <g stroke={gridLines.step === 10 ? "#e8eaf0" : "#dfe3ec"} strokeWidth={1}>
-            {gridLines.vx.map((x) => (
-              <line key={`vx${x}`} x1={x} y1={gridLines.y0} x2={x} y2={gridLines.y1} vectorEffect="non-scaling-stroke" />
-            ))}
-            {gridLines.vy.map((y) => (
-              <line key={`vy${y}`} x1={gridLines.x0} y1={y} x2={gridLines.x1} y2={y} vectorEffect="non-scaling-stroke" />
-            ))}
-          </g>
-
           {/* 导线 */}
           {doc.wires.map((w) => {
             const sel = selection?.kind === "wire" && selId === w.id;
@@ -496,11 +528,9 @@ export function Canvas(props: Props) {
             const def = symbols[d.type];
             if (!def) return null;
             const sel = selection?.kind === "device" && selId === d.id;
-            const isDrag = drag?.id === d.id && dragPos;
-            const x = isDrag ? dragPos!.x : d.layout.x;
-            const y = isDrag ? dragPos!.y : d.layout.y;
-            const lp = deviceLabel({ ...d, layout: { ...d.layout, x, y } }, def);
-            const p0 = d.type === "K" ? {} : pinPositions({ ...d, layout: { ...d.layout, x, y } }, def);
+            const { x, y } = d.layout;
+            const lp = deviceLabel(d, def);
+            const p0 = d.type === "K" ? {} : pinPositions(d, def);
             return (
               <g key={d.id}>
                 <g transform={`translate(${x},${y}) rotate(${d.layout.rot}) scale(${d.layout.mirror ? -1 : 1},1)`}>
@@ -591,7 +621,7 @@ export function Canvas(props: Props) {
           {tool.kind === "wire" && wirePts.length > 0 && (
             <>
               <polyline
-                points={[...wirePts, ...(cursor ? [[cursor.x, cursor.y]] : [])].map((p) => p.join(",")).join(" ")}
+                points={previewLeg.map((p) => p.join(",")).join(" ")}
                 fill="none" stroke="#0ea5e9" strokeWidth={2} strokeDasharray="5 4"
                 vectorEffect="non-scaling-stroke"
               />
@@ -612,6 +642,7 @@ export function Canvas(props: Props) {
         </g>
       </svg>
 
+      {dragHint && <div className="drag-hint" role="status">{dragHint}</div>}
       <div className="canvas-tools">
         <button onClick={fit} title="适应窗口 (F)">适应</button>
         <span className="zoom-label">{Math.round(transform.k * 100)}%</span>

@@ -1,0 +1,429 @@
+{
+  "id": "mod_txm_release",
+  "name": "txm_release",
+  "pins": [
+    {
+      "name": "en",
+      "x": -60,
+      "y": -228.0,
+      "side": "left"
+    },
+    {
+      "name": "bank_reset",
+      "x": -60,
+      "y": -171.0,
+      "side": "left"
+    },
+    {
+      "name": "rst",
+      "x": -60,
+      "y": -114.0,
+      "side": "left"
+    },
+    {
+      "name": "calgn",
+      "x": -60,
+      "y": -57.0,
+      "side": "left"
+    },
+    {
+      "name": "calgp",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "fixgn",
+      "x": -60,
+      "y": 57.0,
+      "side": "left"
+    },
+    {
+      "name": "fixgp",
+      "x": -60,
+      "y": 114.0,
+      "side": "left"
+    },
+    {
+      "name": "nrz",
+      "x": -60,
+      "y": 171.0,
+      "side": "left"
+    },
+    {
+      "name": "pam3",
+      "x": -60,
+      "y": 228.0,
+      "side": "left"
+    },
+    {
+      "name": "pam4",
+      "x": 60,
+      "y": -228.0,
+      "side": "right"
+    },
+    {
+      "name": "vdd",
+      "x": 60,
+      "y": -171.0,
+      "side": "right"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": -114.0,
+      "side": "right"
+    },
+    {
+      "name": "tx_nrz",
+      "x": 60,
+      "y": -57.0,
+      "side": "right"
+    },
+    {
+      "name": "tx_pam3",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "tx_pam4",
+      "x": 60,
+      "y": 57.0,
+      "side": "right"
+    },
+    {
+      "name": "gen_rst",
+      "x": 60,
+      "y": 114.0,
+      "side": "right"
+    },
+    {
+      "name": "use_gn",
+      "x": 60,
+      "y": 171.0,
+      "side": "right"
+    },
+    {
+      "name": "use_gp",
+      "x": 60,
+      "y": 228.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_3d12e142ef:inv_b_a",
+    "net:pin:dev_18aeba6de5:nand2_b_b",
+    "net:pin:dev_ac195049da:inv_b_a",
+    "net:pin:dev_24dc25b4c2:D",
+    "net:pin:dev_6827501b59:D",
+    "net:pin:dev_98bac1922e:D",
+    "net:pin:dev_0bc679481f:D",
+    "net:pin:dev_e62c33c27b:nand2_b_a",
+    "net:pin:dev_5aa1386236:nand2_b_a",
+    "net:pin:dev_f87fc97822:nand2_b_a",
+    "net:pin:dev_3d12e142ef:inv_b_vdd",
+    "net:pin:dev_3d12e142ef:inv_b_vss",
+    "net:pin:dev_e2ba4ff0bd:inv_b_y",
+    "net:pin:dev_79dd171c92:inv_b_y",
+    "net:pin:dev_959f6da47f:inv_b_y",
+    "net:pin:dev_a99fc635cb:nand2_b_y",
+    "net:pin:dev_24dc25b4c2:S",
+    "net:pin:dev_6827501b59:S"
+  ],
+  "port_names": [
+    "en",
+    "bank_reset",
+    "rst",
+    "calgn",
+    "calgp",
+    "fixgn",
+    "fixgp",
+    "nrz",
+    "pam3",
+    "pam4",
+    "vdd",
+    "vss",
+    "tx_nrz",
+    "tx_pam3",
+    "tx_pam4",
+    "gen_rst",
+    "use_gn",
+    "use_gp"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -285.0,
+      "w": 90,
+      "h": 570,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -228.0
+        ],
+        [
+          -45,
+          -228.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -171.0
+        ],
+        [
+          -45,
+          -171.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -114.0
+        ],
+        [
+          -45,
+          -114.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -57.0
+        ],
+        [
+          -45,
+          -57.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          57.0
+        ],
+        [
+          -45,
+          57.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          114.0
+        ],
+        [
+          -45,
+          114.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          171.0
+        ],
+        [
+          -45,
+          171.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          228.0
+        ],
+        [
+          -45,
+          228.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -228.0
+        ],
+        [
+          60.0,
+          -228.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -171.0
+        ],
+        [
+          60.0,
+          -171.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -114.0
+        ],
+        [
+          60.0,
+          -114.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -57.0
+        ],
+        [
+          60.0,
+          -57.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          57.0
+        ],
+        [
+          60.0,
+          57.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          114.0
+        ],
+        [
+          60.0,
+          114.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          171.0
+        ],
+        [
+          60.0,
+          171.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          228.0
+        ],
+        [
+          60.0,
+          228.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_release en bank_reset rst calgn calgp fixgn fixgp nrz pam3 pam4 vdd vss tx_nrz tx_pam3 tx_pam4 gen_rst use_gn use_gp\nxeninv dis en vdd vss txh_inv_b\nxmute muted_b en bank_reset vdd vss txh_nand2_b\nxmutei muted muted_b vdd vss txh_inv_b\nxlive live muted vdd vss txh_inv_b\nxrsta gen_rst_an muted vdd vss txh_inv_b\nxrstb gen_rst_bn rst vdd vss txh_inv_b\nxrst gen_rst gen_rst_an gen_rst_bn vdd vss txh_nand2_b\nxnrz tx_nrz_b nrz live vdd vss txh_nand2_b\nxnrzi tx_nrz tx_nrz_b vdd vss txh_inv_b\nxpam3 tx_pam3_b pam3 live vdd vss txh_nand2_b\nxpam3i tx_pam3 tx_pam3_b vdd vss txh_inv_b\nxpam4 tx_pam4_b pam4 live vdd vss txh_nand2_b\nxpam4i tx_pam4 tx_pam4_b vdd vss txh_inv_b\nmgnauton calgn en use_gn vss nch28 W=6u L=30n\nmgnautop calgn dis use_gn vdd pch28 W=10u L=30n\nmgntestn fixgn dis use_gn vss nch28 W=6u L=30n\nmgntestp fixgn en use_gn vdd pch28 W=10u L=30n\nmgpauton calgp en use_gp vss nch28 W=6u L=30n\nmgpautop calgp dis use_gp vdd pch28 W=10u L=30n\nmgptestn fixgp dis use_gp vss nch28 W=6u L=30n\nmgptestp fixgp en use_gp vdd pch28 W=10u L=30n\n.ends txm_release",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b",
+    ".subckt txh_nand2_b nand2_b_y nand2_b_a nand2_b_b nand2_b_vdd nand2_b_vss\nmp1_nand2_b nand2_b_y nand2_b_a nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmp2_nand2_b nand2_b_y nand2_b_b nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmn1_nand2_b nand2_b_y nand2_b_a nand2_b_n1 nand2_b_vss nch28 W=2.4u L=30n\nmn2_nand2_b nand2_b_n1 nand2_b_b nand2_b_vss nand2_b_vss nch28 W=2.4u L=30n\n.ends txh_nand2_b"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 15 Output mute and calibration selection",
+    "devices": 21
+  }
+}

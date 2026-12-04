@@ -1,0 +1,391 @@
+{
+  "id": "mod_txh_clock",
+  "name": "txh_clock",
+  "pins": [
+    {
+      "name": "ck_src_p",
+      "x": -60,
+      "y": -198.3,
+      "side": "left"
+    },
+    {
+      "name": "ck_src_n",
+      "x": -60,
+      "y": -141.7,
+      "side": "left"
+    },
+    {
+      "name": "dcc_bias",
+      "x": -60,
+      "y": -85.0,
+      "side": "left"
+    },
+    {
+      "name": "vdd",
+      "x": -60,
+      "y": -28.3,
+      "side": "left"
+    },
+    {
+      "name": "vss",
+      "x": -60,
+      "y": 28.3,
+      "side": "left"
+    },
+    {
+      "name": "ck4",
+      "x": -60,
+      "y": 85.0,
+      "side": "left"
+    },
+    {
+      "name": "ck4n",
+      "x": -60,
+      "y": 141.7,
+      "side": "left"
+    },
+    {
+      "name": "ck2",
+      "x": -60,
+      "y": 198.3,
+      "side": "left"
+    },
+    {
+      "name": "tx_i",
+      "x": 60,
+      "y": -198.3,
+      "side": "right"
+    },
+    {
+      "name": "tx_q",
+      "x": 60,
+      "y": -141.7,
+      "side": "right"
+    },
+    {
+      "name": "tx_in",
+      "x": 60,
+      "y": -85.0,
+      "side": "right"
+    },
+    {
+      "name": "tx_qn",
+      "x": 60,
+      "y": -28.3,
+      "side": "right"
+    },
+    {
+      "name": "rttrunk0_4",
+      "x": 60,
+      "y": 28.3,
+      "side": "right"
+    },
+    {
+      "name": "rttrunk1_4",
+      "x": 60,
+      "y": 85.0,
+      "side": "right"
+    },
+    {
+      "name": "rttrunk2_4",
+      "x": 60,
+      "y": 141.7,
+      "side": "right"
+    },
+    {
+      "name": "rttrunk3_4",
+      "x": 60,
+      "y": 198.3,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_5a0384710c:clock_input_ck_src_p",
+    "net:pin:dev_5a0384710c:clock_input_ck_src_n",
+    "net:pin:dev_c7f7027b41:dcc_qec_dcc_bias",
+    "net:pin:dev_244429d234:div_d7_vdd",
+    "net:pin:dev_244429d234:div_d7_vss",
+    "net:pin:dev_bad3c68c97:div_d175_ck4",
+    "net:pin:dev_bad3c68c97:div_d175_ck4n",
+    "net:pin:dev_8074386a32:div_d35_ck2",
+    "net:pin:dev_8074386a32:div_d35_tx_i",
+    "net:pin:dev_c7f7027b41:dcc_qec_tx_q",
+    "net:pin:dev_8074386a32:div_d35_tx_in",
+    "net:pin:dev_c7f7027b41:dcc_qec_tx_qn",
+    "net:pin:dev_3cb8e70585:clock_fanout_rttrunk0_4",
+    "net:pin:dev_3cb8e70585:clock_fanout_rttrunk1_4",
+    "net:pin:dev_3cb8e70585:clock_fanout_rttrunk2_4",
+    "net:pin:dev_3cb8e70585:clock_fanout_rttrunk3_4"
+  ],
+  "port_names": [
+    "ck_src_p",
+    "ck_src_n",
+    "dcc_bias",
+    "vdd",
+    "vss",
+    "ck4",
+    "ck4n",
+    "ck2",
+    "tx_i",
+    "tx_q",
+    "tx_in",
+    "tx_qn",
+    "rttrunk0_4",
+    "rttrunk1_4",
+    "rttrunk2_4",
+    "rttrunk3_4"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -255.0,
+      "w": 90,
+      "h": 510,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -198.3
+        ],
+        [
+          -45,
+          -198.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -141.7
+        ],
+        [
+          -45,
+          -141.7
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -85.0
+        ],
+        [
+          -45,
+          -85.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -28.3
+        ],
+        [
+          -45,
+          -28.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          28.3
+        ],
+        [
+          -45,
+          28.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          85.0
+        ],
+        [
+          -45,
+          85.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          141.7
+        ],
+        [
+          -45,
+          141.7
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          198.3
+        ],
+        [
+          -45,
+          198.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -198.3
+        ],
+        [
+          60.0,
+          -198.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -141.7
+        ],
+        [
+          60.0,
+          -141.7
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -85.0
+        ],
+        [
+          60.0,
+          -85.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -28.3
+        ],
+        [
+          60.0,
+          -28.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          28.3
+        ],
+        [
+          60.0,
+          28.3
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          85.0
+        ],
+        [
+          60.0,
+          85.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          141.7
+        ],
+        [
+          60.0,
+          141.7
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          198.3
+        ],
+        [
+          60.0,
+          198.3
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_clock ck_src_p ck_src_n dcc_bias vdd vss ck4 ck4n ck2 tx_i tx_q tx_in tx_qn rttrunk0_4 rttrunk1_4 rttrunk2_4 rttrunk3_4\nxdiv_d7 vdd vss cbp cbn d7_i d7_in d7_qout d7_qnout txh_div_d7\nxdiv_d35 vdd vss tx_i tx_in ck2 ck2n txh_div_d35\nxdiv_d175 vdd vss ck2 ck2n ck4 ck4n txh_div_d175\nxclock_input ck_src_p ck_src_n vdd vss cbp cbn txh_clock_input\nxdcc_qec dcc_bias vdd vss tx_i tx_q tx_in tx_qn d7_i d7_qout d7_in d7_qnout txh_dcc_qec\nxclock_fanout tx_i tx_q tx_in tx_qn vdd vss rttrunk0_4 rttrunk1_4 rttrunk2_4 rttrunk3_4 txh_clock_fanout\n.ends txh_clock",
+  "dependencies": [
+    ".subckt txh_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vss\nmp_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vdd pch28 W=12u L=30n\nmn_inv_h inv_h_y inv_h_a inv_h_vss inv_h_vss nch28 W=7.2u L=30n\n.ends txh_inv_h",
+    ".subckt txh_buf_h buf_h_y buf_h_a buf_h_vdd buf_h_vss\nx1_buf_h buf_h_n1 buf_h_a buf_h_vdd buf_h_vss txh_inv_h\nx2_buf_h buf_h_y buf_h_n1 buf_h_vdd buf_h_vss txh_inv_h\n.ends txh_buf_h",
+    ".subckt txh_div_d7 div_d7_vdd div_d7_vss div_d7_cbp div_d7_cbn div_d7_d7_i div_d7_d7_in div_d7_d7_qout div_d7_d7_qnout\nmpd7im0_div_d7 div_d7_d7_mi div_d7_d7_min div_d7_vdd div_d7_vdd pch28 W=4u L=30n\nmpd7im1_div_d7 div_d7_d7_min div_d7_d7_mi div_d7_vdd div_d7_vdd pch28 W=4u L=30n\nmnd7im0_div_d7 div_d7_d7_mi div_d7_d7_qn div_d7_d7im_tail div_d7_vss nch28 W=8u L=30n\nmnd7im1_div_d7 div_d7_d7_min div_d7_d7_q div_d7_d7im_tail div_d7_vss nch28 W=8u L=30n\nmnd7imt_div_d7 div_d7_d7im_tail div_d7_cbp div_d7_vss div_d7_vss nch28 W=14u L=30n\nmpd7is0_div_d7 div_d7_d7_q div_d7_d7_qn div_d7_vdd div_d7_vdd pch28 W=4u L=30n\nmpd7is1_div_d7 div_d7_d7_qn div_d7_d7_q div_d7_vdd div_d7_vdd pch28 W=4u L=30n\nmnd7is0_div_d7 div_d7_d7_q div_d7_d7_mi div_d7_d7is_tail div_d7_vss nch28 W=8u L=30n\nmnd7is1_div_d7 div_d7_d7_qn div_d7_d7_min div_d7_d7is_tail div_d7_vss nch28 W=8u L=30n\nmnd7ist_div_d7 div_d7_d7is_tail div_d7_cbn div_d7_vss div_d7_vss nch28 W=14u L=30n\nxd7ib_div_d7 div_d7_d7_i div_d7_d7_q div_d7_vdd div_d7_vss txh_buf_h\nxd7ibn_div_d7 div_d7_d7_in div_d7_d7_qn div_d7_vdd div_d7_vss txh_buf_h\nxd7qb_div_d7 div_d7_d7_qout div_d7_d7_mi div_d7_vdd div_d7_vss txh_buf_h\nxd7qbn_div_d7 div_d7_d7_qnout div_d7_d7_min div_d7_vdd div_d7_vss txh_buf_h\n.ic v(div_d7_d7_mi)=0.1 v(div_d7_d7_min)=0.9 v(div_d7_d7_q)=0.9 v(div_d7_d7_qn)=0.1\n.ends txh_div_d7",
+    ".subckt txh_div_d35 div_d35_vdd div_d35_vss div_d35_tx_i div_d35_tx_in div_d35_ck2 div_d35_ck2n\nmpd35m0_div_d35 div_d35_d35_mi div_d35_d35_min div_d35_vdd div_d35_vdd pch28 W=4u L=30n\nmpd35m1_div_d35 div_d35_d35_min div_d35_d35_mi div_d35_vdd div_d35_vdd pch28 W=4u L=30n\nmnd35m0_div_d35 div_d35_d35_mi div_d35_d35_qn div_d35_d35m_tail div_d35_vss nch28 W=8u L=30n\nmnd35m1_div_d35 div_d35_d35_min div_d35_d35_q div_d35_d35m_tail div_d35_vss nch28 W=8u L=30n\nmnd35mt_div_d35 div_d35_d35m_tail div_d35_tx_i div_d35_vss div_d35_vss nch28 W=14u L=30n\nmpd35s0_div_d35 div_d35_d35_q div_d35_d35_qn div_d35_vdd div_d35_vdd pch28 W=4u L=30n\nmpd35s1_div_d35 div_d35_d35_qn div_d35_d35_q div_d35_vdd div_d35_vdd pch28 W=4u L=30n\nmnd35s0_div_d35 div_d35_d35_q div_d35_d35_mi div_d35_d35s_tail div_d35_vss nch28 W=8u L=30n\nmnd35s1_div_d35 div_d35_d35_qn div_d35_d35_min div_d35_d35s_tail div_d35_vss nch28 W=8u L=30n\nmnd35st_div_d35 div_d35_d35s_tail div_d35_tx_in div_d35_vss div_d35_vss nch28 W=14u L=30n\nxd35bp_div_d35 div_d35_ck2 div_d35_d35_q div_d35_vdd div_d35_vss txh_buf_h\nxd35bn_div_d35 div_d35_ck2n div_d35_d35_qn div_d35_vdd div_d35_vss txh_buf_h\n.ic v(div_d35_d35_mi)=0.1 v(div_d35_d35_min)=0.9 v(div_d35_d35_q)=0.9 v(div_d35_d35_qn)=0.1\n.ends txh_div_d35",
+    ".subckt txh_div_d175 div_d175_vdd div_d175_vss div_d175_ck2 div_d175_ck2n div_d175_ck4 div_d175_ck4n\nmpd175m0_div_d175 div_d175_d175_mi div_d175_d175_min div_d175_vdd div_d175_vdd pch28 W=4u L=30n\nmpd175m1_div_d175 div_d175_d175_min div_d175_d175_mi div_d175_vdd div_d175_vdd pch28 W=4u L=30n\nmnd175m0_div_d175 div_d175_d175_mi div_d175_d175_qn div_d175_d175m_tail div_d175_vss nch28 W=8u L=30n\nmnd175m1_div_d175 div_d175_d175_min div_d175_d175_q div_d175_d175m_tail div_d175_vss nch28 W=8u L=30n\nmnd175mt_div_d175 div_d175_d175m_tail div_d175_ck2 div_d175_vss div_d175_vss nch28 W=14u L=30n\nmpd175s0_div_d175 div_d175_d175_q div_d175_d175_qn div_d175_vdd div_d175_vdd pch28 W=4u L=30n\nmpd175s1_div_d175 div_d175_d175_qn div_d175_d175_q div_d175_vdd div_d175_vdd pch28 W=4u L=30n\nmnd175s0_div_d175 div_d175_d175_q div_d175_d175_mi div_d175_d175s_tail div_d175_vss nch28 W=8u L=30n\nmnd175s1_div_d175 div_d175_d175_qn div_d175_d175_min div_d175_d175s_tail div_d175_vss nch28 W=8u L=30n\nmnd175st_div_d175 div_d175_d175s_tail div_d175_ck2n div_d175_vss div_d175_vss nch28 W=14u L=30n\nxd175bp_div_d175 div_d175_ck4 div_d175_d175_q div_d175_vdd div_d175_vss txh_buf_h\nxd175bn_div_d175 div_d175_ck4n div_d175_d175_qn div_d175_vdd div_d175_vss txh_buf_h\n.ic v(div_d175_d175_mi)=0.1 v(div_d175_d175_min)=0.9 v(div_d175_d175_q)=0.9 v(div_d175_d175_qn)=0.1\n.ends txh_div_d175",
+    ".subckt txh_clock_input clock_input_ck_src_p clock_input_ck_src_n clock_input_vdd clock_input_vss clock_input_cbp clock_input_cbn\nrsrc_p_clock_input clock_input_ck_src_p clock_input_clk_in_p 10\ncac_p_clock_input clock_input_clk_in_p clock_input_clk_gate_p 340f\nrfb_p_clock_input clock_input_clk_gate_p clock_input_cbp 2k\nmpclk_p_clock_input clock_input_cbp clock_input_clk_gate_p clock_input_vdd clock_input_vdd pch28 W=40u L=60n\nmnclk_p_clock_input clock_input_cbp clock_input_clk_gate_p clock_input_vss clock_input_vss nch28 W=24u L=60n\ncload_p_clock_input clock_input_cbp clock_input_vss 15f\nrsrc_n_clock_input clock_input_ck_src_n clock_input_clk_in_n 10\ncac_n_clock_input clock_input_clk_in_n clock_input_clk_gate_n 340f\nrfb_n_clock_input clock_input_clk_gate_n clock_input_cbn 2k\nmpclk_n_clock_input clock_input_cbn clock_input_clk_gate_n clock_input_vdd clock_input_vdd pch28 W=40u L=60n\nmnclk_n_clock_input clock_input_cbn clock_input_clk_gate_n clock_input_vss clock_input_vss nch28 W=24u L=60n\ncload_n_clock_input clock_input_cbn clock_input_vss 15f\n.ends txh_clock_input",
+    ".subckt txh_dcc_qec dcc_qec_dcc_bias dcc_qec_vdd dcc_qec_vss dcc_qec_tx_i dcc_qec_tx_q dcc_qec_tx_in dcc_qec_tx_qn dcc_qec_d7_i dcc_qec_d7_qout dcc_qec_d7_in dcc_qec_d7_qnout\nmpcondia_dcc_qec dcc_qec_tx_ib dcc_qec_d7_i dcc_qec_vdd dcc_qec_vdd pch28 W=4.0800u L=30n\nmncondia_dcc_qec dcc_qec_tx_ib dcc_qec_d7_i dcc_qec_vss dcc_qec_vss nch28 W=2.4000u L=30n\nmpcondib_dcc_qec dcc_qec_tx_i dcc_qec_tx_ib dcc_qec_vdd dcc_qec_vdd pch28 W=20.4000u L=30n\nmncondib_dcc_qec dcc_qec_tx_i dcc_qec_tx_ib dcc_qec_vss dcc_qec_vss nch28 W=12.0000u L=30n\nmndcci_dcc_qec dcc_qec_tx_ib dcc_qec_dcc_bias dcc_qec_vss dcc_qec_vss nch28 W=20.000000u L=60n\nmpcondqa_dcc_qec dcc_qec_tx_qb dcc_qec_d7_qout dcc_qec_vdd dcc_qec_vdd pch28 W=4.0800u L=30n\nmncondqa_dcc_qec dcc_qec_tx_qb dcc_qec_d7_qout dcc_qec_vss dcc_qec_vss nch28 W=2.4000u L=30n\nmpcondqb_dcc_qec dcc_qec_tx_q dcc_qec_tx_qb dcc_qec_vdd dcc_qec_vdd pch28 W=20.4000u L=30n\nmncondqb_dcc_qec dcc_qec_tx_q dcc_qec_tx_qb dcc_qec_vss dcc_qec_vss nch28 W=12.0000u L=30n\nmndccq_dcc_qec dcc_qec_tx_qb dcc_qec_dcc_bias dcc_qec_vss dcc_qec_vss nch28 W=20.000000u L=60n\ncqecq_dcc_qec dcc_qec_tx_qb dcc_qec_vss 4.000000f\nmpcondina_dcc_qec dcc_qec_tx_inb dcc_qec_d7_in dcc_qec_vdd dcc_qec_vdd pch28 W=4.0800u L=30n\nmncondina_dcc_qec dcc_qec_tx_inb dcc_qec_d7_in dcc_qec_vss dcc_qec_vss nch28 W=2.4000u L=30n\nmpcondinb_dcc_qec dcc_qec_tx_in dcc_qec_tx_inb dcc_qec_vdd dcc_qec_vdd pch28 W=20.4000u L=30n\nmncondinb_dcc_qec dcc_qec_tx_in dcc_qec_tx_inb dcc_qec_vss dcc_qec_vss nch28 W=12.0000u L=30n\nmndccin_dcc_qec dcc_qec_tx_inb dcc_qec_dcc_bias dcc_qec_vss dcc_qec_vss nch28 W=20.000000u L=60n\nmpcondqna_dcc_qec dcc_qec_tx_qnb dcc_qec_d7_qnout dcc_qec_vdd dcc_qec_vdd pch28 W=4.0800u L=30n\nmncondqna_dcc_qec dcc_qec_tx_qnb dcc_qec_d7_qnout dcc_qec_vss dcc_qec_vss nch28 W=2.4000u L=30n\nmpcondqnb_dcc_qec dcc_qec_tx_qn dcc_qec_tx_qnb dcc_qec_vdd dcc_qec_vdd pch28 W=20.4000u L=30n\nmncondqnb_dcc_qec dcc_qec_tx_qn dcc_qec_tx_qnb dcc_qec_vss dcc_qec_vss nch28 W=12.0000u L=30n\nmndccqn_dcc_qec dcc_qec_tx_qnb dcc_qec_dcc_bias dcc_qec_vss dcc_qec_vss nch28 W=20.000000u L=60n\ncqecqn_dcc_qec dcc_qec_tx_qnb dcc_qec_vss 4.000000f\nmpcrossi_dcc_qec dcc_qec_tx_i dcc_qec_tx_in dcc_qec_vdd dcc_qec_vdd pch28 W=4u L=30n\nmncrossi_dcc_qec dcc_qec_tx_i dcc_qec_tx_in dcc_qec_vss dcc_qec_vss nch28 W=2.4u L=30n\nmpcrossin_dcc_qec dcc_qec_tx_in dcc_qec_tx_i dcc_qec_vdd dcc_qec_vdd pch28 W=4u L=30n\nmncrossin_dcc_qec dcc_qec_tx_in dcc_qec_tx_i dcc_qec_vss dcc_qec_vss nch28 W=2.4u L=30n\nmpcrossq_dcc_qec dcc_qec_tx_q dcc_qec_tx_qn dcc_qec_vdd dcc_qec_vdd pch28 W=4u L=30n\nmncrossq_dcc_qec dcc_qec_tx_q dcc_qec_tx_qn dcc_qec_vss dcc_qec_vss nch28 W=2.4u L=30n\nmpcrossqn_dcc_qec dcc_qec_tx_qn dcc_qec_tx_q dcc_qec_vdd dcc_qec_vdd pch28 W=4u L=30n\nmncrossqn_dcc_qec dcc_qec_tx_qn dcc_qec_tx_q dcc_qec_vss dcc_qec_vss nch28 W=2.4u L=30n\n.ends txh_dcc_qec",
+    ".subckt txh_clock_fanout clock_fanout_tx_i clock_fanout_tx_q clock_fanout_tx_in clock_fanout_tx_qn clock_fanout_vdd clock_fanout_vss clock_fanout_rttrunk0_4 clock_fanout_rttrunk1_4 clock_fanout_rttrunk2_4 clock_fanout_rttrunk3_4\nxrttrunk0_0_clock_fanout clock_fanout_rttrunk0_0 clock_fanout_tx_i clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk0_1_clock_fanout clock_fanout_rttrunk0_1 clock_fanout_rttrunk0_0 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk0_2_clock_fanout clock_fanout_rttrunk0_2 clock_fanout_rttrunk0_1 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk0_3_clock_fanout clock_fanout_rttrunk0_3 clock_fanout_rttrunk0_2 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk0_4_clock_fanout clock_fanout_rttrunk0_4 clock_fanout_rttrunk0_3 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk1_0_clock_fanout clock_fanout_rttrunk1_0 clock_fanout_tx_q clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk1_1_clock_fanout clock_fanout_rttrunk1_1 clock_fanout_rttrunk1_0 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk1_2_clock_fanout clock_fanout_rttrunk1_2 clock_fanout_rttrunk1_1 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk1_3_clock_fanout clock_fanout_rttrunk1_3 clock_fanout_rttrunk1_2 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk1_4_clock_fanout clock_fanout_rttrunk1_4 clock_fanout_rttrunk1_3 clock_fanout_vdd clock_fanout_vss txh_buf_h\ncrtphase1_clock_fanout clock_fanout_rttrunk1_4 clock_fanout_vss 50f\nxrttrunk2_0_clock_fanout clock_fanout_rttrunk2_0 clock_fanout_tx_in clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk2_1_clock_fanout clock_fanout_rttrunk2_1 clock_fanout_rttrunk2_0 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk2_2_clock_fanout clock_fanout_rttrunk2_2 clock_fanout_rttrunk2_1 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk2_3_clock_fanout clock_fanout_rttrunk2_3 clock_fanout_rttrunk2_2 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk2_4_clock_fanout clock_fanout_rttrunk2_4 clock_fanout_rttrunk2_3 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk3_0_clock_fanout clock_fanout_rttrunk3_0 clock_fanout_tx_qn clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk3_1_clock_fanout clock_fanout_rttrunk3_1 clock_fanout_rttrunk3_0 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk3_2_clock_fanout clock_fanout_rttrunk3_2 clock_fanout_rttrunk3_1 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk3_3_clock_fanout clock_fanout_rttrunk3_3 clock_fanout_rttrunk3_2 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk3_4_clock_fanout clock_fanout_rttrunk3_4 clock_fanout_rttrunk3_3 clock_fanout_vdd clock_fanout_vss txh_buf_h\ncrtphase3_clock_fanout clock_fanout_rttrunk3_4 clock_fanout_vss 50f\n.ends txh_clock_fanout"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 02 Clock tree",
+    "devices": 6
+  }
+}

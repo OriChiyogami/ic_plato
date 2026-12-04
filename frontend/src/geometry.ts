@@ -112,3 +112,12 @@ export function fmtSI(v: number | undefined | null, unit = "", digits = 4): stri
   }
   return `${v.toExponential(3)} ${unit}`.trim();
 }
+
+/** Same elbow for the rubber band and its committed waypoint. */
+export function orthoLeg(points: number[][], x: number, y: number): number[][] {
+  if (!points.length) return [[x, y]];
+  const [a, b] = points[points.length - 1];
+  if (a === x && b === y) return points;
+  if (a === x || b === y) return [...points, [x, y]];
+  return [...points, Math.abs(x - a) >= Math.abs(y - b) ? [x, b] : [a, y], [x, y]];
+}

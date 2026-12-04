@@ -1,0 +1,140 @@
+{
+  "id": "mod_txh_sst_slice",
+  "name": "txh_sst_slice",
+  "pins": [
+    {
+      "name": "sst_slice_u0out",
+      "x": -60,
+      "y": -45.0,
+      "side": "left"
+    },
+    {
+      "name": "sst_slice_d0out",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "sst_slice_vdd",
+      "x": -60,
+      "y": 45.0,
+      "side": "left"
+    },
+    {
+      "name": "sst_slice_vss",
+      "x": 60,
+      "y": -30.0,
+      "side": "right"
+    },
+    {
+      "name": "sst_slice_drv_p",
+      "x": 60,
+      "y": 30.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_d92c06d315:n",
+    "net:pin:dev_3d57594ffc:n",
+    "net:pin:dev_08c4827350:S",
+    "net:pin:dev_78ef9f15b1:S",
+    "net:pin:dev_08c4827350:D"
+  ],
+  "port_names": [
+    "sst_slice_u0out",
+    "sst_slice_d0out",
+    "sst_slice_vdd",
+    "sst_slice_vss",
+    "sst_slice_drv_p"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -90.0,
+      "w": 90,
+      "h": 180,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -45.0
+        ],
+        [
+          -45,
+          -45.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          45.0
+        ],
+        [
+          -45,
+          45.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -30.0
+        ],
+        [
+          60.0,
+          -30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          30.0
+        ],
+        [
+          60.0,
+          30.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_sst_slice sst_slice_u0out sst_slice_d0out sst_slice_vdd sst_slice_vss sst_slice_drv_p\nvpg_p0_sst_slice sst_slice_pg_p0 sst_slice_u0out DC 0\nvng_p0_sst_slice sst_slice_ng_p0 sst_slice_d0out DC 0\nmpmain_p0_sst_slice sst_slice_drv_p sst_slice_pg_p0 sst_slice_vdd sst_slice_vdd pch28 W=30.100u L=30n\nmnmain_p0_sst_slice sst_slice_drv_p sst_slice_ng_p0 sst_slice_vss sst_slice_vss nch28 W=17.500u L=30n\n.ends txh_sst_slice",
+  "dependencies": [],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 18 SST and T-coil cells",
+    "devices": 4
+  }
+}

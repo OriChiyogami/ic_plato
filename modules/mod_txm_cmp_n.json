@@ -1,0 +1,143 @@
+{
+  "id": "mod_txm_cmp_n",
+  "name": "txm_cmp_n",
+  "pins": [
+    {
+      "name": "a",
+      "x": -60,
+      "y": -45.0,
+      "side": "left"
+    },
+    {
+      "name": "b",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "vdd",
+      "x": -60,
+      "y": 45.0,
+      "side": "left"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": -30.0,
+      "side": "right"
+    },
+    {
+      "name": "decision",
+      "x": 60,
+      "y": 30.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_97e1fb6b0b:G",
+    "net:pin:dev_4b72759be0:G",
+    "net:pin:dev_69a01ed7d3:p",
+    "net:pin:dev_72b63ba9f9:S",
+    "net:pin:dev_b7f9cb7ad7:buf_b_y"
+  ],
+  "port_names": [
+    "a",
+    "b",
+    "vdd",
+    "vss",
+    "decision"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -90.0,
+      "w": 90,
+      "h": 180,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -45.0
+        ],
+        [
+          -45,
+          -45.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          45.0
+        ],
+        [
+          -45,
+          45.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -30.0
+        ],
+        [
+          60.0,
+          -30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          30.0
+        ],
+        [
+          60.0,
+          30.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_cmp_n a b vdd vss decision\ni1 vdd bias DC 10u\nmbias bias bias vss vss nch28 W=2u L=120n\nmptail pt bias vss vss nch28 W=2u L=120n\nmpa pd a pt vss nch28 W=5u L=120n\nmpb xp b pt vss nch28 W=5u L=120n\nmpl pd pd vdd vdd pch28 W=4u L=120n\nmpr xp pd vdd vdd pch28 W=4u L=120n\nmmtail mt bias vss vss nch28 W=2u L=120n\nmma md b mt vss nch28 W=5u L=120n\nmmb xm a mt vss nch28 W=5u L=120n\nmml md md vdd vdd pch28 W=4u L=120n\nmmr xm md vdd vdd pch28 W=4u L=120n\nmztail zt bias vss vss nch28 W=2u L=120n\nmza zd xp zt vss nch28 W=5u L=120n\nmzb pre xm zt vss nch28 W=5u L=120n\nmzl zd zd vdd vdd pch28 W=4u L=120n\nmzr pre zd vdd vdd pch28 W=4u L=120n\nxout decision pre vdd vss txh_buf_b\n.ends txm_cmp_n",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b",
+    ".subckt txh_buf_b buf_b_y buf_b_a buf_b_vdd buf_b_vss\nx1_buf_b buf_b_n1 buf_b_a buf_b_vdd buf_b_vss txh_inv_b\nx2_buf_b buf_b_y buf_b_n1 buf_b_vdd buf_b_vss txh_inv_b\n.ends txh_buf_b"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 12 Comparator N input pair",
+    "devices": 18
+  }
+}

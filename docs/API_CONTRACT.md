@@ -15,7 +15,7 @@
 | POST | `/api/projects` | 新建工程 `{name}` |
 | POST | `/api/projects/{pid}/open` | 打开工程 |
 | DELETE | `/api/projects/{pid}` | 删除工程 |
-| GET | `/api/project` | 当前活动工程 |
+| GET | `/api/project?project_id=...` | 指定工程；省略 ID 为当前活动工程 |
 | POST | `/api/project/save` | 保存草稿 |
 | POST | `/api/project/check` | 检查，不标记 checked |
 | POST | `/api/project/check-and-save` | 检查通过后标记 checked |
@@ -50,13 +50,29 @@ Worktree 切换遇到引脚差异返回 409：
 | GET | `/api/ai/circuit?project_id=...` | 电路 + view + hierarchy |
 | GET | `/api/ai/query?project_id=...&kind=...` | device/nets/diagnostics/pins/hierarchy |
 | POST | `/api/circuit/apply` | 原子提交 `{project_id, base_version, ops, author, dry_run}` |
-| GET | `/api/netlist` | 当前工程网表 |
-| GET | `/api/circuit/history` | 历史 |
-| POST | `/api/circuit/undo|redo` | 撤销/重做 |
+| POST | `/api/circuit/preview-move` | 只读预览 `{project_id,base_version,device_id,x,y}`，返回 `CircuitView` |
+| GET | `/api/netlist?project_id=...` | 指定工程网表 |
+| GET | `/api/circuit/history?project_id=...` | 指定工程历史；`diff` 也接受 `project_id` |
+| POST | `/api/circuit/undo`、`/api/circuit/redo` | 撤销/重做，body 可带 `{project_id,base_version}` |
 | GET | `/api/circuit/bundles/orphans?project_id=...` | 未连接/自动线束候选 |
 | POST | `/api/circuit/bundles/cleanup` | `{project_id,bundle_ids,base_version}` |
 
-`/api/circuit/apply` 必须使用请求里的 `project_id`；`base_version` 不匹配返回 409。
+**批量连线：**通过 `/api/circuit/apply` 提交 `connect_bus`，推荐先用 `dry_run: true` 查看响应的 `summary`。
+
+```json
+{
+  "op": "connect_bus",
+  "bus": "DATA[7:0]",
+  "from": {"array_id": "arr_source", "pin": "1", "indices": "7:0"},
+  "to": {"device_id": "dev_receiver", "pins": "D[0:7]"}
+}
+```
+
+各组按书写顺序逐位对应（上例 `DATA[7]` 对应阵列成员 7 和 `D[0]`）。`pins` 也接受有序的标量引脚名列表；省略 `to` 时接入命名总线。位宽不匹配、两位共用一个网络或已有网名冲突时整批失败。该操作生成锚定在引脚上的标量网名，参与仿真及拓扑审阅，不生成 `Bundle` 或 `BUSTAP`。旧图形标注和分线器定义保持兼容。
+
+多客户端请显式传 `project_id`，避免依赖全局活动工程。`base_version` 不匹配返回 409，非法落点返回 422。`preview-move` 不更新电路、版本或历史；确认后，用同坐标的 `move_device` 提交。桌面框选使用单个 `move_selection`，例如 `{"op":"move_selection","device_ids":["R1","R2"],"wire_ids":["w1"],"dx":40,"dy":20}`（使用实际对象 ID）。切换工作树也产生新的工程版本，在原树上开始的编辑应重新读取后再提交。
+
+`arrange_sheet` 可传 `device_ids` 仅重排选中器件；省略时重排整图。`lock_layout` 接受至少两个尚未分组的 `device_ids`，在当前工作树保存相对布局；`unlock_layout` 接受目标组任意成员的 ID。移动一个组成员会带动整组；`move_selection` 可用 `rotate: 90` 对每个选中组绕共同锚点旋转一次。全局重排将锁定组作为一个单元布局，局部重排不拆组。
 
 ## 3. 封装 / 工程树
 

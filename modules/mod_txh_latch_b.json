@@ -1,0 +1,142 @@
+{
+  "id": "mod_txh_latch_b",
+  "name": "txh_latch_b",
+  "pins": [
+    {
+      "name": "latch_b_q",
+      "x": -60,
+      "y": -45.0,
+      "side": "left"
+    },
+    {
+      "name": "latch_b_d",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "latch_b_clk",
+      "x": -60,
+      "y": 45.0,
+      "side": "left"
+    },
+    {
+      "name": "latch_b_vdd",
+      "x": 60,
+      "y": -30.0,
+      "side": "right"
+    },
+    {
+      "name": "latch_b_vss",
+      "x": 60,
+      "y": 30.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_0850d8c25c:D",
+    "net:pin:dev_0850d8c25c:S",
+    "net:pin:dev_3ea34de1bd:inv_b_a",
+    "net:pin:dev_3ea34de1bd:inv_b_vdd",
+    "net:pin:dev_3ea34de1bd:inv_b_vss"
+  ],
+  "port_names": [
+    "latch_b_q",
+    "latch_b_d",
+    "latch_b_clk",
+    "latch_b_vdd",
+    "latch_b_vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -90.0,
+      "w": 90,
+      "h": 180,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -45.0
+        ],
+        [
+          -45,
+          -45.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          45.0
+        ],
+        [
+          -45,
+          45.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -30.0
+        ],
+        [
+          60.0,
+          -30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          30.0
+        ],
+        [
+          60.0,
+          30.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_latch_b latch_b_q latch_b_d latch_b_clk latch_b_vdd latch_b_vss\nx0_latch_b latch_b_clkb latch_b_clk latch_b_vdd latch_b_vss txh_inv_b\nmn1_latch_b latch_b_q latch_b_clk latch_b_d latch_b_vss nch28 W=2.4u L=30n\nmp1_latch_b latch_b_q latch_b_clkb latch_b_d latch_b_vdd pch28 W=4.0u L=30n\nx1_latch_b latch_b_qb latch_b_q latch_b_vdd latch_b_vss txh_inv_b\nx2_latch_b latch_b_q2 latch_b_qb latch_b_vdd latch_b_vss txh_inv_b\nmn2_latch_b latch_b_q latch_b_clkb latch_b_q2 latch_b_vss nch28 W=2.4u L=30n\nmp2_latch_b latch_b_q latch_b_clk latch_b_q2 latch_b_vdd pch28 W=4.0u L=30n\n.ends txh_latch_b",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 10 Standard cells",
+    "devices": 7
+  }
+}

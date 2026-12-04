@@ -6,7 +6,7 @@ from typing import Any
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
-    QDialog, QHBoxLayout, QHeaderView, QLabel, QPushButton, QSplitter,
+    QDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QPushButton, QSplitter,
     QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -97,6 +97,7 @@ class ReviewDialog(QDialog):
         super().__init__(parent)
         self.ws = ws
         self.review = review
+        self.project_id = ws.project.id
         self.setWindowTitle("AI 修改审阅")
         self.resize(1420, 860)
 
@@ -244,7 +245,10 @@ class ReviewDialog(QDialog):
 
     # ---------- 结束 ----------
     def _close(self, ok: bool) -> None:
-        msg = self.ws.approve(self.review["id"], ok)
-        self.accepted = ok
-        self.result_msg = msg
+        try:
+            self.ws.approve(self.review["id"], ok, self.project_id)
+        except ValueError as exc:
+            QMessageBox.warning(self, "审阅未生效", str(exc))
+            self.reject()
+            return
         self.accept() if ok else self.reject()

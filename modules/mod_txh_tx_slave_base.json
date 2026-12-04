@@ -1,0 +1,162 @@
+{
+  "id": "mod_txh_tx_slave_base",
+  "name": "txh_tx_slave_base",
+  "pins": [
+    {
+      "name": "tx_slave_base_q",
+      "x": -60,
+      "y": -52.5,
+      "side": "left"
+    },
+    {
+      "name": "tx_slave_base_d",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "tx_slave_base_ck",
+      "x": -60,
+      "y": 52.5,
+      "side": "left"
+    },
+    {
+      "name": "tx_slave_base_ckb",
+      "x": 60,
+      "y": -52.5,
+      "side": "right"
+    },
+    {
+      "name": "tx_slave_base_vdd",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "tx_slave_base_vss",
+      "x": 60,
+      "y": 52.5,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_2d8419223e:D",
+    "net:pin:dev_eea97922a1:S",
+    "net:pin:dev_eea97922a1:G",
+    "net:pin:dev_b57a36a98c:G",
+    "net:pin:dev_b57a36a98c:B",
+    "net:pin:dev_eea97922a1:B"
+  ],
+  "port_names": [
+    "tx_slave_base_q",
+    "tx_slave_base_d",
+    "tx_slave_base_ck",
+    "tx_slave_base_ckb",
+    "tx_slave_base_vdd",
+    "tx_slave_base_vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -105.0,
+      "w": 90,
+      "h": 210,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -52.5
+        ],
+        [
+          -45,
+          -52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          52.5
+        ],
+        [
+          -45,
+          52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -52.5
+        ],
+        [
+          60.0,
+          -52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          52.5
+        ],
+        [
+          60.0,
+          52.5
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_tx_slave_base tx_slave_base_q tx_slave_base_d tx_slave_base_ck tx_slave_base_ckb tx_slave_base_vdd tx_slave_base_vss\nmnin_tx_slave_base tx_slave_base_x tx_slave_base_ck tx_slave_base_d tx_slave_base_vss nch28 W=2.4u L=30n\nmpin_tx_slave_base tx_slave_base_x tx_slave_base_ckb tx_slave_base_d tx_slave_base_vdd pch28 W=4u L=30n\nmpo_tx_slave_base tx_slave_base_q tx_slave_base_x tx_slave_base_vdd tx_slave_base_vdd pch28 W=10u L=30n\nmno_tx_slave_base tx_slave_base_q tx_slave_base_x tx_slave_base_vss tx_slave_base_vss nch28 W=6u L=30n\nmpfb_inv_tx_slave_base tx_slave_base_fb tx_slave_base_q tx_slave_base_vdd tx_slave_base_vdd pch28 W=1u L=30n\nmnfb_inv_tx_slave_base tx_slave_base_fb tx_slave_base_q tx_slave_base_vss tx_slave_base_vss nch28 W=0.6u L=30n\nmnfb_tx_slave_base tx_slave_base_x tx_slave_base_ckb tx_slave_base_fb tx_slave_base_vss nch28 W=1.2u L=30n\nmpfb_tx_slave_base tx_slave_base_x tx_slave_base_ck tx_slave_base_fb tx_slave_base_vdd pch28 W=2u L=30n\n.ends txh_tx_slave_base",
+  "dependencies": [],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 09 CMOS gates (base)",
+    "devices": 8
+  }
+}

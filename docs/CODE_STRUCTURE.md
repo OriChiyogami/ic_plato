@@ -22,6 +22,7 @@ D:/ic_plato
 | `backend/app/main.py` | FastAPI 入口；项目、电路、仿真、结果、AI、UI、论文 API 都堆在这里（约 2270 行） | **最高优先级拆分**；按 project/circuit/sim/result/ui/paper 路由拆分 |
 | `backend/app/model.py` | CircuitDoc / Device / Wire / Bundle / Label / Probe / SimSettings | 持久化 schema，任何字段变化要 migration |
 | `backend/app/ops.py` | 所有电路 ops；几何、线束、阵列、移动、封装实例更新 | 与画布几何共享；改动必须跑几何回归 |
+| `backend/app/editor_move.py` | 移动预览与提交共用的只读场景和几何规划 | 不能用鼠标命中半径推断电气接点；失败不能写回 |
 | `backend/app/keepout.py` | 器件本体/完整外沿、禁布区、A* 正交避障 | `placement_rect` 用于器件间距；`keepout_rect` 用于走线 |
 | `backend/app/connectivity.py` | 网表/网络/引脚映射和诊断 | 连接性判定几何推导 |
 | `backend/app/netlist.py` | SPICE deck、pre_control、measures、保存向量 | 前置命令必须在分析语句之前 |
@@ -46,10 +47,12 @@ D:/ic_plato
 
 | 文件 | 责任 | 重构注意 |
 |---|---|---|
-| `desktop/app.py` | 主窗口、菜单/工具栏、事件连接、API UI 队列（约 1704 行） | **第二优先拆分**：项目/菜单/仿真/结果/命令行分离 |
-| `desktop/canvas.py` | 画布绘制、选择、拖拽、布线、标签（约 2232 行） | 几何/绘制/交互混在一起；优先拆 renderer / interaction |
+| `desktop/app.py` | 主窗口、菜单/工具栏、事件连接、API UI 队列 | **第二优先拆分**：项目/菜单/仿真/结果/命令行分离 |
+| `desktop/canvas.py` | 画布绘制、选择、拖拽、布线、标签 | 几何/绘制/交互混在一起；优先拆 renderer / interaction |
 | `desktop/core.py` | 桌面 Workspace 适配层，共享 backend store | 不要在这里复制业务逻辑 |
-| `desktop/panels.py` | 属性/网络/仿真/历史/AI 面板 | AiPanel 旧类仍存在但已被 GlobalAiPanel 取代 |
+| `desktop/panels.py` | 属性/网络/仿真/历史检查器 | 不维护第二套 AI 权限或移动逻辑 |
+| `desktop/drag.py` / `editor_tools.py` | 手势状态 / 画布工具定义 | 不修改工程 |
+| `desktop/ai_console.py` | 独立 AI 控制台 | 协作动态、接口与权限、接入说明 |
 | `desktop/analysis_ui.py` | 眼图/频谱/统计窗口 | 必须与 API 共用 `postproc` 参数和窗口 |
 | `desktop/project_mindmap_ui.py` | 封装层次思维导图 | 当前卡片布局/折叠；动画和孤儿节点需完善 |
 | `desktop/project_tree_ui.py` | 旧列表树 | **已不使用**，应在重构时删除或迁移 |
@@ -103,7 +106,7 @@ modules/*.json source_project_id
 1. `main.py` 路由与业务逻辑耦合，project_id 已修但其他旧接口仍可能读 active。
 2. `store.py` 的 worktree/checked 状态与历史/版本是后加的，迁移和副作用需要审计。
 3. `ops.py` 器件间距/连线/阵列/模块更新相互影响。
-4. `canvas.py` 拖拽预览与最终 op 存在两套坐标路径。
+4. `editor_move.py` 每个新网格位置都需验证连通性；复杂工程的交互性能需单独实测。
 5. `repackage.py` 跨工程写父电路，必须 dry-run + 备份。
 6. `project_tree.py` 旧模块缺少 source 信息，节点可能没有 project_id。
 7. `actions.py`/`help.py` 与真实路由可能再次漂移，需要自动生成而不是手维护。

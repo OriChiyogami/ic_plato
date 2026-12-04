@@ -1,0 +1,165 @@
+{
+  "id": "mod_txh_thesis_mux2",
+  "name": "txh_thesis_mux2",
+  "pins": [
+    {
+      "name": "thesis_mux2_y",
+      "x": -60,
+      "y": -52.5,
+      "side": "left"
+    },
+    {
+      "name": "thesis_mux2_a",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "thesis_mux2_b",
+      "x": -60,
+      "y": 52.5,
+      "side": "left"
+    },
+    {
+      "name": "thesis_mux2_sel",
+      "x": 60,
+      "y": -52.5,
+      "side": "right"
+    },
+    {
+      "name": "thesis_mux2_vdd",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "thesis_mux2_vss",
+      "x": 60,
+      "y": 52.5,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_8c56ee2aa2:D",
+    "net:pin:dev_f6f9cc41a0:nand2_b_a",
+    "net:pin:dev_3f6a992331:nand2_b_a",
+    "net:pin:dev_c9fb464ab7:inv_b_a",
+    "net:pin:dev_c9fb464ab7:inv_b_vdd",
+    "net:pin:dev_c9fb464ab7:inv_b_vss"
+  ],
+  "port_names": [
+    "thesis_mux2_y",
+    "thesis_mux2_a",
+    "thesis_mux2_b",
+    "thesis_mux2_sel",
+    "thesis_mux2_vdd",
+    "thesis_mux2_vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -105.0,
+      "w": 90,
+      "h": 210,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -52.5
+        ],
+        [
+          -45,
+          -52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          52.5
+        ],
+        [
+          -45,
+          52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -52.5
+        ],
+        [
+          60.0,
+          -52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          52.5
+        ],
+        [
+          60.0,
+          52.5
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_thesis_mux2 thesis_mux2_y thesis_mux2_a thesis_mux2_b thesis_mux2_sel thesis_mux2_vdd thesis_mux2_vss\nx0_thesis_mux2 thesis_mux2_selb thesis_mux2_sel thesis_mux2_vdd thesis_mux2_vss txh_inv_b\nx1_thesis_mux2 thesis_mux2_n1 thesis_mux2_a thesis_mux2_sel thesis_mux2_vdd thesis_mux2_vss txh_nand2_b\nx2_thesis_mux2 thesis_mux2_n2 thesis_mux2_b thesis_mux2_selb thesis_mux2_vdd thesis_mux2_vss txh_nand2_b\nxhold_thesis_mux2 thesis_mux2_n3 thesis_mux2_a thesis_mux2_b thesis_mux2_vdd thesis_mux2_vss txh_nand2_b\nmp1_thesis_mux2 thesis_mux2_y thesis_mux2_n1 thesis_mux2_vdd thesis_mux2_vdd pch28 W=4u L=30n\nmp2_thesis_mux2 thesis_mux2_y thesis_mux2_n2 thesis_mux2_vdd thesis_mux2_vdd pch28 W=4u L=30n\nmp3_thesis_mux2 thesis_mux2_y thesis_mux2_n3 thesis_mux2_vdd thesis_mux2_vdd pch28 W=4u L=30n\nmn1_thesis_mux2 thesis_mux2_y thesis_mux2_n1 thesis_mux2_mid1 thesis_mux2_vss nch28 W=3.6u L=30n\nmn2_thesis_mux2 thesis_mux2_mid1 thesis_mux2_n2 thesis_mux2_mid2 thesis_mux2_vss nch28 W=3.6u L=30n\nmn3_thesis_mux2 thesis_mux2_mid2 thesis_mux2_n3 thesis_mux2_vss thesis_mux2_vss nch28 W=3.6u L=30n\n.ends txh_thesis_mux2",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b",
+    ".subckt txh_nand2_b nand2_b_y nand2_b_a nand2_b_b nand2_b_vdd nand2_b_vss\nmp1_nand2_b nand2_b_y nand2_b_a nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmp2_nand2_b nand2_b_y nand2_b_b nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmn1_nand2_b nand2_b_y nand2_b_a nand2_b_n1 nand2_b_vss nch28 W=2.4u L=30n\nmn2_nand2_b nand2_b_n1 nand2_b_b nand2_b_vss nand2_b_vss nch28 W=2.4u L=30n\n.ends txh_nand2_b"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 10 Standard cells",
+    "devices": 10
+  }
+}

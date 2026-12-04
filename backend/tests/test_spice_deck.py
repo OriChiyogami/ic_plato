@@ -511,7 +511,7 @@ XU1 in out cell
         self.assertEqual(doc.devices[-1].layout.x, 100.0)
         self.assertEqual(doc.wires[-1].points[0], [100.0, 20.0])
 
-    def test_moving_ground_follows_wire_with_one_grid_rounding(self):
+    def test_moving_ground_leaves_one_grid_gap_disconnected(self):
         from app.model import CircuitDoc, Device, Layout, Wire
 
         doc = CircuitDoc(name="gnd", devices=[
@@ -519,7 +519,9 @@ XU1 in out cell
         ], wires=[Wire(id="w", points=[[0, 50], [200, 50], [200, 210]])])
         moved = apply_ops(doc, [{"op": "move_device", "device_id": "g",
                                  "x": 240, "y": 260}], FakeRegistry()).doc
-        self.assertEqual(moved.wires[0].points[-1], [240.0, 260.0])
+        # The original endpoint is one full grid short of ground. Moving the
+        # symbol must not quietly turn this floating wire into SPICE node 0.
+        self.assertEqual(moved.wires[0].points, doc.wires[0].points)
 
     def test_moving_mos_slides_t_junctions_and_keeps_branches_straight(self):
         from app.model import CircuitDoc, Device, Layout

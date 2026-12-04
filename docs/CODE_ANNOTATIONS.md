@@ -59,9 +59,9 @@
 - `_prepare_wire_points`
   - 端点吸附、正交化、拒绝穿过器件本体；
   - UI 和 API 共用。
-- `_move_device`
-  - 保存旧 placement 面积，允许向外挪；
-  - 线端点 remap / 拓扑修复。
+- `move_device` / `move_selection`
+  - `MoveScene.plan` 从移动前的接点图求整组落位；预览与提交同源，不修补原来悬空的线。
+
 - `_add_block/_update_block/_relink_block`
   - 要把 `block_source_project_id/worktree/version/hash` 从 module 复制到实例。
 
@@ -73,9 +73,9 @@
 - `_draw_pin_nets`
   - BLOCK 灰字在引脚上方，net 蓝字移到下方；
   - 仍是固定偏移，不是通用碰撞布局。
-- `_finish_drag`
-  - 接在选中器件引脚上的线不单独 update，交给 move_device remap；
-  - 预览阶段目前仍可能显示偏移，需要进一步统一。
+- `mouseReleaseEvent` 的拖动分支
+  - 校验原文档，使用实际松手位置。无有效移动则不提交，否则只发一个 `move_selection`。
+
 - `_draw_devices`
   - BLOCK 端口组线只存在于卡片内部；
   - 历史 Bundle 是 `doc.bundles`，与端口展开无关。

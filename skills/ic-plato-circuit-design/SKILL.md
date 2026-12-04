@@ -130,7 +130,7 @@ GET /api/ai/query?kind=pins
 | 放置模块 | 左侧模块双击 | `POST /api/ai/apply`，`op=add_block`，可只传 `module_id` |
 | 删除模块库条目 | 模块列表删除 | `DELETE /api/modules/{id}` |
 | 规则阵列 | 编辑 → 批量生成阵列 | `op=create_array` / `op=update_array` |
-| 线束 | `B` 线束工具 | `op=add_bundle`；分线器 `type=BUSTAP` |
+| 数组批量连线 | `B` 批量连线，预览逐位对应 | `op=connect_bus`，先 `dry_run` 检查 `summary`；`add_bundle` 仅是旧图形标注 |
 | 探针 | `P` 探针工具 | `op=add_probe` |
 | 仿真 | 仿真页 | `POST /api/ai/simulate` |
 
@@ -368,7 +368,7 @@ POST /api/ai/simulate             需要时再仿真
 
 - 409：版本冲突。重新 `GET /api/ai/circuit`，不要重放旧 `base_version`。
 - `status=pending_review`：修改进入人工审阅，不是失败。
-- 拓扑改动默认需要审阅；不要绕过，等用户在「AI」页通过。
+- 拓扑改动默认需要审阅；不要绕过，等用户在 AI 控制台的待审阅修改里通过。
 - 任何“删器件/删线”的操作，先 `dry_run`，确认端口和网络没有丢。
 
 ## 8. 命名与布局

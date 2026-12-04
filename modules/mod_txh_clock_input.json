@@ -1,0 +1,162 @@
+{
+  "id": "mod_txh_clock_input",
+  "name": "txh_clock_input",
+  "pins": [
+    {
+      "name": "clock_input_ck_src_p",
+      "x": -60,
+      "y": -52.5,
+      "side": "left"
+    },
+    {
+      "name": "clock_input_ck_src_n",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "clock_input_vdd",
+      "x": -60,
+      "y": 52.5,
+      "side": "left"
+    },
+    {
+      "name": "clock_input_vss",
+      "x": 60,
+      "y": -52.5,
+      "side": "right"
+    },
+    {
+      "name": "clock_input_cbp",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "clock_input_cbn",
+      "x": 60,
+      "y": 52.5,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_f391efb979:1",
+    "net:pin:dev_f8cc64a344:1",
+    "net:pin:dev_4f94df495d:S",
+    "net:pin:dev_b322693a73:S",
+    "net:pin:dev_f212260a1c:2",
+    "net:pin:dev_1b7a0cd495:2"
+  ],
+  "port_names": [
+    "clock_input_ck_src_p",
+    "clock_input_ck_src_n",
+    "clock_input_vdd",
+    "clock_input_vss",
+    "clock_input_cbp",
+    "clock_input_cbn"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -105.0,
+      "w": 90,
+      "h": 210,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -52.5
+        ],
+        [
+          -45,
+          -52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          52.5
+        ],
+        [
+          -45,
+          52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -52.5
+        ],
+        [
+          60.0,
+          -52.5
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          52.5
+        ],
+        [
+          60.0,
+          52.5
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_clock_input clock_input_ck_src_p clock_input_ck_src_n clock_input_vdd clock_input_vss clock_input_cbp clock_input_cbn\nrsrc_p_clock_input clock_input_ck_src_p clock_input_clk_in_p 10\ncac_p_clock_input clock_input_clk_in_p clock_input_clk_gate_p 340f\nrfb_p_clock_input clock_input_clk_gate_p clock_input_cbp 2k\nmpclk_p_clock_input clock_input_cbp clock_input_clk_gate_p clock_input_vdd clock_input_vdd pch28 W=40u L=60n\nmnclk_p_clock_input clock_input_cbp clock_input_clk_gate_p clock_input_vss clock_input_vss nch28 W=24u L=60n\ncload_p_clock_input clock_input_cbp clock_input_vss 15f\nrsrc_n_clock_input clock_input_ck_src_n clock_input_clk_in_n 10\ncac_n_clock_input clock_input_clk_in_n clock_input_clk_gate_n 340f\nrfb_n_clock_input clock_input_clk_gate_n clock_input_cbn 2k\nmpclk_n_clock_input clock_input_cbn clock_input_clk_gate_n clock_input_vdd clock_input_vdd pch28 W=40u L=60n\nmnclk_n_clock_input clock_input_cbn clock_input_clk_gate_n clock_input_vss clock_input_vss nch28 W=24u L=60n\ncload_n_clock_input clock_input_cbn clock_input_vss 15f\n.ends txh_clock_input",
+  "dependencies": [],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 13 Clock cells",
+    "devices": 12
+  }
+}

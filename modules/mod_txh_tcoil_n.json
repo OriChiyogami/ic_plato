@@ -1,0 +1,72 @@
+{
+  "id": "mod_txh_tcoil_n",
+  "name": "txh_tcoil_n",
+  "pins": [
+    {
+      "name": "tcoil_n_outn",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "tcoil_n_padn",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_1691c9e3c1:1",
+    "net:pin:dev_17f77cf4f0:2"
+  ],
+  "port_names": [
+    "tcoil_n_outn",
+    "tcoil_n_padn"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -45.0,
+      "w": 90,
+      "h": 90,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_tcoil_n tcoil_n_outn tcoil_n_padn\ncdrv_n_tcoil_n tcoil_n_outn 0 80.000f\nl1_n_tcoil_n tcoil_n_outn tcoil_n_tcoil_n_l1out 154.000p\nr1_n_tcoil_n tcoil_n_tcoil_n_l1out tcoil_n_tcoil_n_mid 1.290147\nl2_n_tcoil_n tcoil_n_tcoil_n_mid tcoil_n_tcoil_n_l2out 151.000p\nr2_n_tcoil_n tcoil_n_tcoil_n_l2out tcoil_n_padn 1.265015\nk_n_tcoil_n l1_n_tcoil_n l2_n_tcoil_n 0.178000\ncesd_n_tcoil_n tcoil_n_tcoil_n_mid 0 100.000f\ncpad_n_tcoil_n tcoil_n_padn 0 100.000f\n.ends txh_tcoil_n",
+  "dependencies": [],
+  "libs": [],
+  "source": {
+    "project": "TXH 18 SST and T-coil cells",
+    "devices": 8
+  }
+}

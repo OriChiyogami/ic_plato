@@ -1,0 +1,118 @@
+{
+  "id": "mod_txh_inv",
+  "name": "txh_inv",
+  "pins": [
+    {
+      "name": "inv_y",
+      "x": -60,
+      "y": -25.0,
+      "side": "left"
+    },
+    {
+      "name": "inv_a",
+      "x": -60,
+      "y": 25.0,
+      "side": "left"
+    },
+    {
+      "name": "inv_vdd",
+      "x": 60,
+      "y": -25.0,
+      "side": "right"
+    },
+    {
+      "name": "inv_vss",
+      "x": 60,
+      "y": 25.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_3dab1ef031:D",
+    "net:pin:dev_3dab1ef031:G",
+    "net:pin:dev_3dab1ef031:S",
+    "net:pin:dev_bec283a5ff:S"
+  ],
+  "port_names": [
+    "inv_y",
+    "inv_a",
+    "inv_vdd",
+    "inv_vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -75.0,
+      "w": 90,
+      "h": 150,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -25.0
+        ],
+        [
+          -45,
+          -25.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          25.0
+        ],
+        [
+          -45,
+          25.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -25.0
+        ],
+        [
+          60.0,
+          -25.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          25.0
+        ],
+        [
+          60.0,
+          25.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_inv inv_y inv_a inv_vdd inv_vss\nmp_inv inv_y inv_a inv_vdd inv_vdd pch28 W=1.0u L=30n\nmn_inv inv_y inv_a inv_vss inv_vss nch28 W=0.6u L=30n\n.ends txh_inv",
+  "dependencies": [],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 09 CMOS gates",
+    "devices": 2
+  }
+}

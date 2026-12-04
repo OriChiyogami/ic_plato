@@ -1,0 +1,253 @@
+{
+  "id": "mod_txm_mode",
+  "name": "txm_mode",
+  "pins": [
+    {
+      "name": "m0",
+      "x": -60,
+      "y": -110.0,
+      "side": "left"
+    },
+    {
+      "name": "m1",
+      "x": -60,
+      "y": -55.0,
+      "side": "left"
+    },
+    {
+      "name": "run",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "vdd",
+      "x": -60,
+      "y": 55.0,
+      "side": "left"
+    },
+    {
+      "name": "vss",
+      "x": -60,
+      "y": 110.0,
+      "side": "left"
+    },
+    {
+      "name": "nrz",
+      "x": 60,
+      "y": -110.0,
+      "side": "right"
+    },
+    {
+      "name": "pam3",
+      "x": 60,
+      "y": -55.0,
+      "side": "right"
+    },
+    {
+      "name": "pam4",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "active",
+      "x": 60,
+      "y": 55.0,
+      "side": "right"
+    },
+    {
+      "name": "xtwo",
+      "x": 60,
+      "y": 110.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_0507cbfffd:inv_b_a",
+    "net:pin:dev_4836f00db3:inv_b_a",
+    "net:pin:dev_e2ad154069:nand2_b_b",
+    "net:pin:dev_0507cbfffd:inv_b_vdd",
+    "net:pin:dev_0507cbfffd:inv_b_vss",
+    "net:pin:dev_3b72aaf164:inv_b_y",
+    "net:pin:dev_a55b021997:inv_b_y",
+    "net:pin:dev_d383e7da3b:inv_b_y",
+    "net:pin:dev_a003a70aab:nand2_b_y",
+    "net:pin:dev_4b58b91e9d:nand2_b_y"
+  ],
+  "port_names": [
+    "m0",
+    "m1",
+    "run",
+    "vdd",
+    "vss",
+    "nrz",
+    "pam3",
+    "pam4",
+    "active",
+    "xtwo"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -165.0,
+      "w": 90,
+      "h": 330,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -110.0
+        ],
+        [
+          -45,
+          -110.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -55.0
+        ],
+        [
+          -45,
+          -55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          55.0
+        ],
+        [
+          -45,
+          55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          110.0
+        ],
+        [
+          -45,
+          110.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -110.0
+        ],
+        [
+          60.0,
+          -110.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -55.0
+        ],
+        [
+          60.0,
+          -55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          55.0
+        ],
+        [
+          60.0,
+          55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          110.0
+        ],
+        [
+          60.0,
+          110.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_mode m0 m1 run vdd vss nrz pam3 pam4 active xtwo\nxm0inv m0b m0 vdd vss txh_inv_b\nxm1inv m1b m1 vdd vss txh_inv_b\nxdec0 decode0_b m0b m1b vdd vss txh_nand2_b\nxdec0i decode0 decode0_b vdd vss txh_inv_b\nxnrz nrz_b decode0 run vdd vss txh_nand2_b\nxnrzi nrz nrz_b vdd vss txh_inv_b\nxdec1 decode1_b m0 m1b vdd vss txh_nand2_b\nxdec1i decode1 decode1_b vdd vss txh_inv_b\nxpam3 pam3_b decode1 run vdd vss txh_nand2_b\nxpam3i pam3 pam3_b vdd vss txh_inv_b\nxdec2 decode2_b m0b m1 vdd vss txh_nand2_b\nxdec2i decode2 decode2_b vdd vss txh_inv_b\nxpam4 pam4_b decode2 run vdd vss txh_nand2_b\nxpam4i pam4 pam4_b vdd vss txh_inv_b\nxxtwoa xtwo_an pam3 vdd vss txh_inv_b\nxxtwob xtwo_bn pam4 vdd vss txh_inv_b\nxxtwo xtwo xtwo_an xtwo_bn vdd vss txh_nand2_b\nxactivea active_an nrz vdd vss txh_inv_b\nxactiveb active_bn xtwo vdd vss txh_inv_b\nxactive active active_an active_bn vdd vss txh_nand2_b\n.ends txm_mode",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b",
+    ".subckt txh_nand2_b nand2_b_y nand2_b_a nand2_b_b nand2_b_vdd nand2_b_vss\nmp1_nand2_b nand2_b_y nand2_b_a nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmp2_nand2_b nand2_b_y nand2_b_b nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmn1_nand2_b nand2_b_y nand2_b_a nand2_b_n1 nand2_b_vss nch28 W=2.4u L=30n\nmn2_nand2_b nand2_b_n1 nand2_b_b nand2_b_vss nand2_b_vss nch28 W=2.4u L=30n\n.ends txh_nand2_b"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 02 Mode control",
+    "devices": 20
+  }
+}

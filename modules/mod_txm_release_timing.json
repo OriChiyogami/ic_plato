@@ -1,0 +1,431 @@
+{
+  "id": "mod_txm_release_timing",
+  "name": "txm_release_timing",
+  "pins": [
+    {
+      "name": "en",
+      "x": -60,
+      "y": -228.0,
+      "side": "left"
+    },
+    {
+      "name": "bank_reset",
+      "x": -60,
+      "y": -171.0,
+      "side": "left"
+    },
+    {
+      "name": "rst",
+      "x": -60,
+      "y": -114.0,
+      "side": "left"
+    },
+    {
+      "name": "calgn",
+      "x": -60,
+      "y": -57.0,
+      "side": "left"
+    },
+    {
+      "name": "calgp",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "fixgn",
+      "x": -60,
+      "y": 57.0,
+      "side": "left"
+    },
+    {
+      "name": "fixgp",
+      "x": -60,
+      "y": 114.0,
+      "side": "left"
+    },
+    {
+      "name": "nrz",
+      "x": -60,
+      "y": 171.0,
+      "side": "left"
+    },
+    {
+      "name": "pam3",
+      "x": -60,
+      "y": 228.0,
+      "side": "left"
+    },
+    {
+      "name": "pam4",
+      "x": 60,
+      "y": -228.0,
+      "side": "right"
+    },
+    {
+      "name": "vdd",
+      "x": 60,
+      "y": -171.0,
+      "side": "right"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": -114.0,
+      "side": "right"
+    },
+    {
+      "name": "tx_nrz",
+      "x": 60,
+      "y": -57.0,
+      "side": "right"
+    },
+    {
+      "name": "tx_pam3",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "tx_pam4",
+      "x": 60,
+      "y": 57.0,
+      "side": "right"
+    },
+    {
+      "name": "gen_rst",
+      "x": 60,
+      "y": 114.0,
+      "side": "right"
+    },
+    {
+      "name": "use_gn",
+      "x": 60,
+      "y": 171.0,
+      "side": "right"
+    },
+    {
+      "name": "use_gp",
+      "x": 60,
+      "y": 228.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_d28f75483e:inv_b_a",
+    "net:pin:dev_0ca5ed7f68:nand2_b_b",
+    "net:pin:dev_bb9e16f6ec:inv_b_a",
+    "net:pin:dev_29e0ee96a6:D",
+    "net:pin:dev_7c1b94baa9:D",
+    "net:pin:dev_dd242aa45d:D",
+    "net:pin:dev_0747456373:D",
+    "net:pin:dev_2f4b6f5c8b:nand2_b_a",
+    "net:pin:dev_c45e7c8cb1:nand2_b_a",
+    "net:pin:dev_a8a14fb81b:nand2_b_a",
+    "net:pin:dev_d28f75483e:inv_b_vdd",
+    "net:pin:dev_d28f75483e:inv_b_vss",
+    "net:pin:dev_90993e74b7:inv_b_y",
+    "net:pin:dev_b0f09672a8:inv_b_y",
+    "net:pin:dev_866c39cdfa:inv_b_y",
+    "net:pin:dev_a3d7582e56:buf_h_y",
+    "net:pin:dev_29e0ee96a6:S",
+    "net:pin:dev_7c1b94baa9:S"
+  ],
+  "port_names": [
+    "en",
+    "bank_reset",
+    "rst",
+    "calgn",
+    "calgp",
+    "fixgn",
+    "fixgp",
+    "nrz",
+    "pam3",
+    "pam4",
+    "vdd",
+    "vss",
+    "tx_nrz",
+    "tx_pam3",
+    "tx_pam4",
+    "gen_rst",
+    "use_gn",
+    "use_gp"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -285.0,
+      "w": 90,
+      "h": 570,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -228.0
+        ],
+        [
+          -45,
+          -228.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -171.0
+        ],
+        [
+          -45,
+          -171.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -114.0
+        ],
+        [
+          -45,
+          -114.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -57.0
+        ],
+        [
+          -45,
+          -57.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          57.0
+        ],
+        [
+          -45,
+          57.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          114.0
+        ],
+        [
+          -45,
+          114.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          171.0
+        ],
+        [
+          -45,
+          171.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          228.0
+        ],
+        [
+          -45,
+          228.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -228.0
+        ],
+        [
+          60.0,
+          -228.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -171.0
+        ],
+        [
+          60.0,
+          -171.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -114.0
+        ],
+        [
+          60.0,
+          -114.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -57.0
+        ],
+        [
+          60.0,
+          -57.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          57.0
+        ],
+        [
+          60.0,
+          57.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          114.0
+        ],
+        [
+          60.0,
+          114.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          171.0
+        ],
+        [
+          60.0,
+          171.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          228.0
+        ],
+        [
+          60.0,
+          228.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_release_timing en bank_reset rst calgn calgp fixgn fixgp nrz pam3 pam4 vdd vss tx_nrz tx_pam3 tx_pam4 gen_rst use_gn use_gp\nxeninv dis en vdd vss txh_inv_b\nxmute muted_b en bank_reset vdd vss txh_nand2_b\nxmutei muted muted_b vdd vss txh_inv_b\nxlive live muted vdd vss txh_inv_b\nxrsta gen_rst_an muted vdd vss txh_inv_b\nxrstb gen_rst_bn rst vdd vss txh_inv_b\nxrst rst_int gen_rst_an gen_rst_bn vdd vss txh_nand2_b\nxnrz tx_nrz_b nrz live vdd vss txh_nand2_b\nxnrzi tx_nrz tx_nrz_b vdd vss txh_inv_b\nxpam3 tx_pam3_b pam3 live vdd vss txh_nand2_b\nxpam3i tx_pam3 tx_pam3_b vdd vss txh_inv_b\nxpam4 tx_pam4_b pam4 live vdd vss txh_nand2_b\nxpam4i tx_pam4 tx_pam4_b vdd vss txh_inv_b\nmgnauton calgn en use_gn vss nch28 W=6u L=30n\nmgnautop calgn dis use_gn vdd pch28 W=10u L=30n\nmgntestn fixgn dis use_gn vss nch28 W=6u L=30n\nmgntestp fixgn en use_gn vdd pch28 W=10u L=30n\nmgpauton calgp en use_gp vss nch28 W=6u L=30n\nmgpautop calgp dis use_gp vdd pch28 W=10u L=30n\nmgptestn fixgp dis use_gp vss nch28 W=6u L=30n\nmgptestp fixgp en use_gp vdd pch28 W=10u L=30n\nxrstbuf gen_rst rst_int vdd vss txh_buf_h\n.ends txm_release_timing",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b",
+    ".subckt txh_nand2_b nand2_b_y nand2_b_a nand2_b_b nand2_b_vdd nand2_b_vss\nmp1_nand2_b nand2_b_y nand2_b_a nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmp2_nand2_b nand2_b_y nand2_b_b nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmn1_nand2_b nand2_b_y nand2_b_a nand2_b_n1 nand2_b_vss nch28 W=2.4u L=30n\nmn2_nand2_b nand2_b_n1 nand2_b_b nand2_b_vss nand2_b_vss nch28 W=2.4u L=30n\n.ends txh_nand2_b",
+    ".subckt txh_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vss\nmp_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vdd pch28 W=12u L=30n\nmn_inv_h inv_h_y inv_h_a inv_h_vss inv_h_vss nch28 W=7.2u L=30n\n.ends txh_inv_h",
+    ".subckt txh_buf_h buf_h_y buf_h_a buf_h_vdd buf_h_vss\nx1_buf_h buf_h_n1 buf_h_a buf_h_vdd buf_h_vss txh_inv_h\nx2_buf_h buf_h_y buf_h_n1 buf_h_vdd buf_h_vss txh_inv_h\n.ends txh_buf_h"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 15b Buffered shift register reset",
+    "devices": 22
+  }
+}

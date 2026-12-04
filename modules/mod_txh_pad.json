@@ -1,0 +1,119 @@
+{
+  "id": "mod_txh_pad",
+  "name": "txh_pad",
+  "pins": [
+    {
+      "name": "outp",
+      "x": -60,
+      "y": -25.0,
+      "side": "left"
+    },
+    {
+      "name": "outn",
+      "x": -60,
+      "y": 25.0,
+      "side": "left"
+    },
+    {
+      "name": "padp",
+      "x": 60,
+      "y": -25.0,
+      "side": "right"
+    },
+    {
+      "name": "padn",
+      "x": 60,
+      "y": 25.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_604c878458:tcoil_p_outp",
+    "net:pin:dev_ee44b50f00:tcoil_n_outn",
+    "net:pin:dev_b5261212c0:1",
+    "net:pin:dev_b5261212c0:2"
+  ],
+  "port_names": [
+    "outp",
+    "outn",
+    "padp",
+    "padn"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -75.0,
+      "w": 90,
+      "h": 150,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -25.0
+        ],
+        [
+          -45,
+          -25.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          25.0
+        ],
+        [
+          -45,
+          25.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -25.0
+        ],
+        [
+          60.0,
+          -25.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          25.0
+        ],
+        [
+          60.0,
+          25.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_pad outp outn padp padn\nrterm padp padn 100.000\nxtcoil_p outp padp txh_tcoil_p\nxtcoil_n outn padn txh_tcoil_n\n.ends txh_pad",
+  "dependencies": [
+    ".subckt txh_tcoil_p tcoil_p_outp tcoil_p_padp\ncdrv_p_tcoil_p tcoil_p_outp 0 80.000f\nl1_p_tcoil_p tcoil_p_outp tcoil_p_tcoil_p_l1out 154.000p\nr1_p_tcoil_p tcoil_p_tcoil_p_l1out tcoil_p_tcoil_p_mid 1.290147\nl2_p_tcoil_p tcoil_p_tcoil_p_mid tcoil_p_tcoil_p_l2out 151.000p\nr2_p_tcoil_p tcoil_p_tcoil_p_l2out tcoil_p_padp 1.265015\nk_p_tcoil_p l1_p_tcoil_p l2_p_tcoil_p 0.178000\ncesd_p_tcoil_p tcoil_p_tcoil_p_mid 0 100.000f\ncpad_p_tcoil_p tcoil_p_padp 0 100.000f\n.ends txh_tcoil_p",
+    ".subckt txh_tcoil_n tcoil_n_outn tcoil_n_padn\ncdrv_n_tcoil_n tcoil_n_outn 0 80.000f\nl1_n_tcoil_n tcoil_n_outn tcoil_n_tcoil_n_l1out 154.000p\nr1_n_tcoil_n tcoil_n_tcoil_n_l1out tcoil_n_tcoil_n_mid 1.290147\nl2_n_tcoil_n tcoil_n_tcoil_n_mid tcoil_n_tcoil_n_l2out 151.000p\nr2_n_tcoil_n tcoil_n_tcoil_n_l2out tcoil_n_padn 1.265015\nk_n_tcoil_n l1_n_tcoil_n l2_n_tcoil_n 0.178000\ncesd_n_tcoil_n tcoil_n_tcoil_n_mid 0 100.000f\ncpad_n_tcoil_n tcoil_n_padn 0 100.000f\n.ends txh_tcoil_n"
+  ],
+  "libs": [],
+  "source": {
+    "project": "TXH 08 T-coil, ESD and load",
+    "devices": 3
+  }
+}

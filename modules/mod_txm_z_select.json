@@ -1,0 +1,230 @@
+{
+  "id": "mod_txm_z_select",
+  "name": "txm_z_select",
+  "pins": [
+    {
+      "name": "a",
+      "x": -60,
+      "y": -100.0,
+      "side": "left"
+    },
+    {
+      "name": "out",
+      "x": -60,
+      "y": -50.0,
+      "side": "left"
+    },
+    {
+      "name": "gn",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "gp",
+      "x": -60,
+      "y": 50.0,
+      "side": "left"
+    },
+    {
+      "name": "nrz",
+      "x": -60,
+      "y": 100.0,
+      "side": "left"
+    },
+    {
+      "name": "pam3",
+      "x": 60,
+      "y": -90.0,
+      "side": "right"
+    },
+    {
+      "name": "pam4",
+      "x": 60,
+      "y": -30.0,
+      "side": "right"
+    },
+    {
+      "name": "vdd",
+      "x": 60,
+      "y": 30.0,
+      "side": "right"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": 90.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_c372504589:1",
+    "net:pin:dev_b35bf5b01a:2",
+    "net:pin:dev_483377abe5:D",
+    "net:pin:dev_c6bdb3afa2:D",
+    "net:pin:dev_be66bb76d2:inv_b_a",
+    "net:pin:dev_b3eaaab0e6:inv_b_a",
+    "net:pin:dev_e02ab62c37:inv_b_a",
+    "net:pin:dev_be66bb76d2:inv_b_vdd",
+    "net:pin:dev_be66bb76d2:inv_b_vss"
+  ],
+  "port_names": [
+    "a",
+    "out",
+    "gn",
+    "gp",
+    "nrz",
+    "pam3",
+    "pam4",
+    "vdd",
+    "vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -150.0,
+      "w": 90,
+      "h": 300,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -100.0
+        ],
+        [
+          -45,
+          -100.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -50.0
+        ],
+        [
+          -45,
+          -50.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          50.0
+        ],
+        [
+          -45,
+          50.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          100.0
+        ],
+        [
+          -45,
+          100.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -90.0
+        ],
+        [
+          60.0,
+          -90.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -30.0
+        ],
+        [
+          60.0,
+          -30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          30.0
+        ],
+        [
+          60.0,
+          30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          90.0
+        ],
+        [
+          60.0,
+          90.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_z_select a out gn gp nrz pam3 pam4 vdd vss\nxnrz nrzb nrz vdd vss txh_inv_b\nmnrzbnn gn nrz nrz_gn vss nch28 W=2.4u L=30n\nmnrzbnp gn nrzb nrz_gn vdd pch28 W=4u L=30n\nmnrzbpn gp nrz nrz_gp vss nch28 W=2.4u L=30n\nmnrzbpp gp nrzb nrz_gp vdd pch28 W=4u L=30n\nmnrzcn nrz_gn nrzb vss vss nch28 W=1.2u L=30n\nmnrzcp nrz_gp nrz vdd vdd pch28 W=2u L=30n\nrnrzballast a nrz_in 10\nmnrzn nrz_in nrz_gn nrz_out vss nch28 W=5u L=30n\nmnrzp nrz_in nrz_gp nrz_out vdd pch28 W=8.4u L=30n\nrnrz nrz_out out 55\nxpam3 pam3b pam3 vdd vss txh_inv_b\nmpam3bnn gn pam3 pam3_gn vss nch28 W=2.4u L=30n\nmpam3bnp gn pam3b pam3_gn vdd pch28 W=4u L=30n\nmpam3bpn gp pam3 pam3_gp vss nch28 W=2.4u L=30n\nmpam3bpp gp pam3b pam3_gp vdd pch28 W=4u L=30n\nmpam3cn pam3_gn pam3b vss vss nch28 W=1.2u L=30n\nmpam3cp pam3_gp pam3 vdd vdd pch28 W=2u L=30n\nrpam3ballast a pam3_in 10\nmpam3n pam3_in pam3_gn pam3_out vss nch28 W=5u L=30n\nmpam3p pam3_in pam3_gp pam3_out vdd pch28 W=8.4u L=30n\nrpam3 pam3_out out 155\nxpam4 pam4b pam4 vdd vss txh_inv_b\nmpam4bnn gn pam4 pam4_gn vss nch28 W=2.4u L=30n\nmpam4bnp gn pam4b pam4_gn vdd pch28 W=4u L=30n\nmpam4bpn gp pam4 pam4_gp vss nch28 W=2.4u L=30n\nmpam4bpp gp pam4b pam4_gp vdd pch28 W=4u L=30n\nmpam4cn pam4_gn pam4b vss vss nch28 W=1.2u L=30n\nmpam4cp pam4_gp pam4 vdd vdd pch28 W=2u L=30n\nrpam4ballast a pam4_in 10\nmpam4n pam4_in pam4_gn pam4_out vss nch28 W=5u L=30n\nmpam4p pam4_in pam4_gp pam4_out vdd pch28 W=8.4u L=30n\nrpam4 pam4_out out 105\n.ends txm_z_select",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 07h Mode selection at trim gates",
+    "devices": 33
+  }
+}

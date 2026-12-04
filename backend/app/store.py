@@ -21,6 +21,7 @@ import os
 import re
 import shutil
 import time
+import threading
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -45,6 +46,10 @@ def _atomic_write(path: Path, text: str) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(text, encoding="utf-8")
     os.replace(tmp, path)
+
+
+class VersionConflict(ValueError):
+    pass
 
 
 @dataclass
@@ -87,9 +92,7 @@ class Project:
 
     @property
     def worktrees_dir(self) -> Path:
-        d = self.path / "worktrees"
-        d.mkdir(parents=True, exist_ok=True)
-        return d
+        return self.path / "worktrees"
 
     def worktree_file(self, wid: str) -> Path:
         return self.worktrees_dir / f"{_safe_name(wid)}.json"
@@ -176,11 +179,13 @@ class Project:
         wt = self.worktrees[self.active_worktree_id]
         wt.update({"id": self.active_worktree_id,
                    "name": wt.get("name") or self.active_worktree_id,
+                   "geometry_version": 1,
                    "version": self.version,
                    "checked_version": self.checked_version,
                    "checked_hash": self.checked_hash,
                    "checked_at": self.checked_at,
                    "check_errors": list(self.check_errors)})
+        self.worktrees_dir.mkdir(exist_ok=True)
         _atomic_write(self.worktree_file(self.active_worktree_id),
                       self.doc.model_dump_json(indent=2))
         _atomic_write(self.circuit_file, self.doc.model_dump_json(indent=2))
@@ -267,42 +272,12 @@ class Project:
 
 class Store:
     def __init__(self, root: Path) -> None:
+        self._edit_lock = threading.RLock()
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
         self.projects: dict[str, Project] = {}
         self.active: Project | None = None
         self._bootstrap_examples()
-        self._dedupe_project_names()
-
-    def _dedupe_project_names(self) -> None:
-        """把历史遗留的重名工程改成 name_1、name_2…（保留第一个）。"""
-        seen: set[str] = set()
-        for pdir in sorted(self.root.iterdir()):
-            if not pdir.is_dir() or not (pdir / "project.json").exists():
-                continue
-            try:
-                meta = json.loads((pdir / "project.json").read_text(encoding="utf-8"))
-            except Exception:  # noqa: BLE001
-                continue
-            name = str(meta.get("name") or pdir.name).strip() or pdir.name
-            base = name
-            candidate = name
-            n = 1
-            while candidate.lower() in seen:
-                candidate = f"{base}_{n}"
-                n += 1
-            if candidate != name:
-                meta["name"] = candidate
-                _atomic_write(pdir / "project.json", json.dumps(meta, indent=2, ensure_ascii=False))
-                cf = pdir / "circuit.json"
-                if cf.exists():
-                    try:
-                        doc = CircuitDoc.model_validate_json(cf.read_text(encoding="utf-8"))
-                        doc.name = candidate
-                        _atomic_write(cf, doc.model_dump_json(indent=2))
-                    except Exception:  # noqa: BLE001
-                        pass
-            seen.add(candidate.lower())
 
     # ---- 创建/打开 ----
     def create(self, name: str) -> Project:
@@ -343,7 +318,7 @@ class Store:
     # Worktree 迁移与切换
     # - 旧工程没有 worktrees 元数据时，自动建 main；
     # - 读 project_for 时只加载 active 的完整副本；
-    # - 这里的写盘是迁移例外，重构时应改成独立 migrate 命令，读操作不写。
+    # - 旧格式兼容只作用于内存；保存时才写工作树并标记当前几何格式。
     # ------------------------------------------------------------------
     @staticmethod
     def _init_worktrees(proj: Project, meta: dict[str, Any], fallback_doc: CircuitDoc) -> None:
@@ -367,7 +342,7 @@ class Store:
             proj.checked_at = wt.get("checked_at", "")
             proj.check_errors = list(wt.get("check_errors") or [])
             return
-        # 首次迁移：旧工程自动获得一个 main worktree，不复制/丢失原 circuit.json。
+        # 旧工程在内存中获得 main，首次显式保存时再写入工作树。
         proj.active_worktree_id = "main"
         proj.worktrees = {"main": {
             "id": "main", "name": "main", "version": proj.version,
@@ -377,7 +352,6 @@ class Store:
             "check_errors": list(proj.check_errors),
             "created": proj.created,
         }}
-        proj.save_doc()
 
     def project_for(self, pid: str) -> Project:
         """显式按 id 取工程，不切换 active；供 API 的 project_id 参数使用。"""
@@ -399,15 +373,7 @@ class Store:
         proj.checked_at = meta.get("checked_at", "")
         proj.check_errors = list(meta.get("check_errors") or [])
         self._init_worktrees(proj, meta, doc)
-        try:
-            _migrate_mos_pins(proj.doc)
-            from .ops import _orthogonalize_wire
-            for w in proj.doc.wires:
-                if any(abs(a[0] - b[0]) > 0.5 and abs(a[1] - b[1]) > 0.5
-                       for a, b in zip(w.points, w.points[1:])):
-                    _orthogonalize_wire(w)
-        except Exception:  # noqa: BLE001
-            pass
+        self._load_legacy_geometry(proj)
         hf = p / "history.jsonl"
         if hf.exists():
             for line in hf.read_text(encoding="utf-8").splitlines():
@@ -419,6 +385,17 @@ class Store:
                     ))
         self.projects[pid] = proj
         return proj
+
+    @staticmethod
+    def _load_legacy_geometry(proj: Project) -> None:
+        if proj.active_worktree().get("geometry_version", 0) >= 1:
+            return
+        from .ops import _orthogonalize_wire
+        _migrate_mos_pins(proj.doc)
+        for w in proj.doc.wires:
+            if any(abs(a[0] - b[0]) > 0.5 and abs(a[1] - b[1]) > 0.5
+                   for a, b in zip(w.points, w.points[1:])):
+                _orthogonalize_wire(w)
 
     def open(self, pid: str) -> Project:
         proj = self.project_for(pid)
@@ -440,7 +417,7 @@ class Store:
         if wid in proj.worktrees:
             raise ValueError(f"Worktree {wid} 已存在")
         proj.save_doc()
-        wt = {"id": wid, "name": name or wid, "version": proj.version,
+        wt = {"id": wid, "name": name or wid, "version": proj.version, "geometry_version": 1,
               "checked_version": proj.checked_version,
               "checked_hash": proj.checked_hash, "checked_at": proj.checked_at,
               "check_errors": list(proj.check_errors), "created": _now()}
@@ -478,6 +455,10 @@ class Store:
                 "before": old.get("pins"), "after": new.get("pins")}
 
     def switch_worktree(self, pid: str, wid: str, *, force: bool = False) -> Project:
+        with self._edit_lock:
+            return self._switch_worktree(pid, wid, force)
+
+    def _switch_worktree(self, pid: str, wid: str, force: bool) -> Project:
         proj = self.project_for(pid)
         wid = _safe_name(wid)
         if wid not in proj.worktrees:
@@ -493,13 +474,20 @@ class Store:
             raise ValueError(f"Worktree 文件缺失：{target}")
         proj.doc = CircuitDoc.model_validate_json(target.read_text(encoding="utf-8"))
         proj.active_worktree_id = wid
+        self._load_legacy_geometry(proj)
+        proj.undo_stack.clear()
+        proj.redo_stack.clear()
         wt = proj.worktrees[wid]
-        proj.version = int(wt.get("version", proj.version))
-        proj.checked_version = wt.get("checked_version")
+        proj.version = self._next_version(proj)
+        # A checked copy stays checked; the switch itself gets a new project revision.
+        proj.checked_version = proj.version if wt.get("checked_version") == wt.get("version") else wt.get("checked_version")
         proj.checked_hash = wt.get("checked_hash", "")
         proj.checked_at = wt.get("checked_at", "")
         proj.check_errors = list(wt.get("check_errors") or [])
+        proj.modified = _now()
         proj.save_doc()
+        proj.append_history(Revision(proj.version, proj.modified, "system", f"切换工作树：{wid}",
+                                     [], proj.doc.content_hash()))
         return proj
 
     def list(self) -> list[dict[str, Any]]:
@@ -528,9 +516,25 @@ class Store:
         return sorted(out, key=lambda x: x["modified"], reverse=True)
 
     # ---- 提交 ----
-    def commit(self, new_doc: CircuitDoc, *, author: str, summary: str,
-               ops: list[dict[str, Any]], project: Project | None = None) -> Project:
+    def commit(self, new_doc: CircuitDoc, *, author: str, summary: str, ops: list[dict[str, Any]],
+               project: Project | None = None, expected_version: int | None = None) -> Project:
         proj = project or self.require()
+        with self._edit_lock:
+            self._expect_version(proj, expected_version)
+            return self._commit(proj, new_doc, author, summary, ops)
+
+    @staticmethod
+    def _expect_version(proj: Project, expected: int | None) -> None:
+        if expected is not None and expected != proj.version:
+            raise VersionConflict(f"版本已从 {expected} 更新到 {proj.version}，请重新读取电路")
+
+    @staticmethod
+    def _next_version(proj: Project) -> int:
+        # Older projects kept independent counters per worktree, but a shared revisions directory.
+        return 1 + max(proj.version, max((r.version for r in proj.history), default=0),
+                       max((int(w.get("version", 0)) for w in proj.worktrees.values()), default=0))
+
+    def _commit(self, proj, new_doc, author, summary, ops):
         new_name = str(new_doc.name or "").strip()
         if new_name and new_name.lower() != proj.name.strip().lower():
             if any(str(p.get("id")) != proj.id
@@ -542,7 +546,7 @@ class Store:
         proj.undo_stack = proj.undo_stack[-50:]
         proj.redo_stack.clear()
         proj.doc = new_doc
-        proj.version += 1
+        proj.version = self._next_version(proj)
         proj.modified = _now()
         proj.save_doc()
         proj.append_history(Revision(proj.version, proj.modified, author, summary, ops,
@@ -553,42 +557,38 @@ class Store:
             self.active = proj
         return proj
 
-    def undo(self, author: str = "human") -> Project:
-        proj = self.require()
-        if not proj.undo_stack:
-            raise ValueError("没有可撤销的操作")
-        proj.redo_stack.append(proj.doc)
-        proj.doc = proj.undo_stack.pop()
-        proj.version += 1
-        proj.modified = _now()
-        proj.save_doc()
-        proj.append_history(Revision(proj.version, proj.modified, author, "撤销", [],
-                                     proj.doc.content_hash()))
-        proj.log(author, f"v{proj.version} 撤销")
-        return proj
+    def undo(self, author="human", *, project=None, expected_version=None) -> Project:
+        return self._step_history(project or self.require(), False, author, expected_version)
 
-    def redo(self, author: str = "human") -> Project:
-        proj = self.require()
-        if not proj.redo_stack:
-            raise ValueError("没有可重做的操作")
-        proj.undo_stack.append(proj.doc)
-        proj.doc = proj.redo_stack.pop()
-        proj.version += 1
-        proj.modified = _now()
-        proj.save_doc()
-        proj.append_history(Revision(proj.version, proj.modified, author, "重做", [],
-                                     proj.doc.content_hash()))
-        proj.log(author, f"v{proj.version} 重做")
-        return proj
+    def redo(self, author="human", *, project=None, expected_version=None) -> Project:
+        return self._step_history(project or self.require(), True, author, expected_version)
 
-    def restore(self, version: int, author: str = "human") -> Project:
+    def _step_history(self, proj: Project, redo: bool, author: str, expected: int | None) -> Project:
+        with self._edit_lock:
+            self._expect_version(proj, expected)
+            src, dst = (proj.redo_stack, proj.undo_stack) if redo else (proj.undo_stack, proj.redo_stack)
+            action = "重做" if redo else "撤销"
+            if not src:
+                raise ValueError(f"没有可{action}的操作")
+            dst.append(proj.doc)
+            proj.doc = src.pop()
+            proj.version = self._next_version(proj)
+            proj.modified = _now()
+            proj.save_doc()
+            proj.append_history(Revision(proj.version, proj.modified, author, action, [], proj.doc.content_hash()))
+            proj.log(author, f"v{proj.version} {action}")
+            return proj
+
+    def restore(self, version: int, author: str = "human", *, project: Project | None = None,
+                expected_version: int | None = None) -> Project:
         """恢复到某个历史版本（生成新版本，不删除历史）。"""
-        proj = self.require()
+        proj = project or self.require()
         f = proj.path / "revisions" / f"{version:06d}.json"
         if not f.exists():
             raise FileNotFoundError(f"版本 {version} 的快照不存在")
         doc = CircuitDoc.model_validate_json(f.read_text(encoding="utf-8"))
-        return self.commit(doc, author=author, summary=f"恢复到版本 {version}", ops=[])
+        return self.commit(doc, author=author, summary=f"恢复到版本 {version}", ops=[], project=proj,
+                           expected_version=expected_version)
 
     def require(self) -> Project:
         if self.active is None:

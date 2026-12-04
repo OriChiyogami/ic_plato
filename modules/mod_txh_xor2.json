@@ -1,0 +1,143 @@
+{
+  "id": "mod_txh_xor2",
+  "name": "txh_xor2",
+  "pins": [
+    {
+      "name": "xor2_y",
+      "x": -60,
+      "y": -45.0,
+      "side": "left"
+    },
+    {
+      "name": "xor2_a",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "xor2_b",
+      "x": -60,
+      "y": 45.0,
+      "side": "left"
+    },
+    {
+      "name": "xor2_vdd",
+      "x": 60,
+      "y": -30.0,
+      "side": "right"
+    },
+    {
+      "name": "xor2_vss",
+      "x": 60,
+      "y": 30.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_0553565ea0:mux2_y",
+    "net:pin:dev_0553565ea0:mux2_sel",
+    "net:pin:dev_e9fe11e9d6:inv_a",
+    "net:pin:dev_e9fe11e9d6:inv_vdd",
+    "net:pin:dev_e9fe11e9d6:inv_vss"
+  ],
+  "port_names": [
+    "xor2_y",
+    "xor2_a",
+    "xor2_b",
+    "xor2_vdd",
+    "xor2_vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -90.0,
+      "w": 90,
+      "h": 180,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -45.0
+        ],
+        [
+          -45,
+          -45.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          45.0
+        ],
+        [
+          -45,
+          45.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -30.0
+        ],
+        [
+          60.0,
+          -30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          30.0
+        ],
+        [
+          60.0,
+          30.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_xor2 xor2_y xor2_a xor2_b xor2_vdd xor2_vss\nx0_xor2 xor2_bnb xor2_b xor2_vdd xor2_vss txh_inv\nx1_xor2 xor2_y xor2_bnb xor2_b xor2_a xor2_vdd xor2_vss txh_mux2\n.ends txh_xor2",
+  "dependencies": [
+    ".subckt txh_inv inv_y inv_a inv_vdd inv_vss\nmp_inv inv_y inv_a inv_vdd inv_vdd pch28 W=1.0u L=30n\nmn_inv inv_y inv_a inv_vss inv_vss nch28 W=0.6u L=30n\n.ends txh_inv",
+    ".subckt txh_mux2 mux2_y mux2_a mux2_b mux2_sel mux2_vdd mux2_vss\nx0_mux2 mux2_selb mux2_sel mux2_vdd mux2_vss txh_inv\nmn1_mux2 mux2_y mux2_sel mux2_a mux2_vss nch28 W=0.6u L=30n\nmp1_mux2 mux2_y mux2_selb mux2_a mux2_vdd pch28 W=0.9u L=30n\nmn2_mux2 mux2_y mux2_selb mux2_b mux2_vss nch28 W=0.6u L=30n\nmp2_mux2 mux2_y mux2_sel mux2_b mux2_vdd pch28 W=0.9u L=30n\n.ends txh_mux2"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 11 XOR and serialization cells",
+    "devices": 2
+  }
+}

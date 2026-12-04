@@ -50,6 +50,7 @@ def main() -> None:
     ]
     rid = "rev_test_1"
     proj.pending_reviews[rid] = {
+        "worktree_id": proj.active_worktree_id,
         "id": rid, "author": "ai", "ops": ops, "summary": "调宽 MN，并在输出加 10k 负载",
         "base_version": proj.version, "created": "now", "classes": ["param", "topology"],
     }

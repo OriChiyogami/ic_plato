@@ -1,0 +1,206 @@
+{
+  "id": "mod_txh_tx_ffe_controls_post_phase",
+  "name": "txh_tx_ffe_controls_post_phase",
+  "pins": [
+    {
+      "name": "tx_ffe_controls_post_phase_cq",
+      "x": -60,
+      "y": -81.0,
+      "side": "left"
+    },
+    {
+      "name": "tx_ffe_controls_post_phase_cib",
+      "x": -60,
+      "y": -27.0,
+      "side": "left"
+    },
+    {
+      "name": "tx_ffe_controls_post_phase_cqb",
+      "x": -60,
+      "y": 27.0,
+      "side": "left"
+    },
+    {
+      "name": "tx_ffe_controls_post_phase_ci",
+      "x": -60,
+      "y": 81.0,
+      "side": "left"
+    },
+    {
+      "name": "tx_ffe_controls_post_phase_vdd",
+      "x": 60,
+      "y": -81.0,
+      "side": "right"
+    },
+    {
+      "name": "tx_ffe_controls_post_phase_vss",
+      "x": 60,
+      "y": -27.0,
+      "side": "right"
+    },
+    {
+      "name": "tx_ffe_controls_post_phase_phi0",
+      "x": 60,
+      "y": 27.0,
+      "side": "right"
+    },
+    {
+      "name": "tx_ffe_controls_post_phase_phi0b",
+      "x": 60,
+      "y": 81.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_41013c53c2:G",
+    "net:pin:dev_31971eecf3:G",
+    "net:pin:dev_56e040dc08:G",
+    "net:pin:dev_da726e66e3:G",
+    "net:pin:dev_41013c53c2:S",
+    "net:pin:dev_fc42091b7e:S",
+    "net:pin:dev_31971eecf3:D",
+    "net:pin:dev_56e040dc08:D"
+  ],
+  "port_names": [
+    "tx_ffe_controls_post_phase_cq",
+    "tx_ffe_controls_post_phase_cib",
+    "tx_ffe_controls_post_phase_cqb",
+    "tx_ffe_controls_post_phase_ci",
+    "tx_ffe_controls_post_phase_vdd",
+    "tx_ffe_controls_post_phase_vss",
+    "tx_ffe_controls_post_phase_phi0",
+    "tx_ffe_controls_post_phase_phi0b"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -135.0,
+      "w": 90,
+      "h": 270,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -81.0
+        ],
+        [
+          -45,
+          -81.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -27.0
+        ],
+        [
+          -45,
+          -27.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          27.0
+        ],
+        [
+          -45,
+          27.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          81.0
+        ],
+        [
+          -45,
+          81.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -81.0
+        ],
+        [
+          60.0,
+          -81.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -27.0
+        ],
+        [
+          60.0,
+          -27.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          27.0
+        ],
+        [
+          60.0,
+          27.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          81.0
+        ],
+        [
+          60.0,
+          81.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_tx_ffe_controls_post_phase tx_ffe_controls_post_phase_cq tx_ffe_controls_post_phase_cib tx_ffe_controls_post_phase_cqb tx_ffe_controls_post_phase_ci tx_ffe_controls_post_phase_vdd tx_ffe_controls_post_phase_vss tx_ffe_controls_post_phase_phi0 tx_ffe_controls_post_phase_phi0b\nmpph0a_tx_ffe_controls_post_phase tx_ffe_controls_post_phase_ph0_p tx_ffe_controls_post_phase_cq tx_ffe_controls_post_phase_vdd tx_ffe_controls_post_phase_vdd pch28 W=4u L=30n\nmpph0b_tx_ffe_controls_post_phase tx_ffe_controls_post_phase_phi0 tx_ffe_controls_post_phase_cib tx_ffe_controls_post_phase_ph0_p tx_ffe_controls_post_phase_vdd pch28 W=4u L=30n\nmnph0a_tx_ffe_controls_post_phase tx_ffe_controls_post_phase_phi0 tx_ffe_controls_post_phase_cq tx_ffe_controls_post_phase_vss tx_ffe_controls_post_phase_vss nch28 W=1.2u L=30n\nmnph0b_tx_ffe_controls_post_phase tx_ffe_controls_post_phase_phi0 tx_ffe_controls_post_phase_cib tx_ffe_controls_post_phase_vss tx_ffe_controls_post_phase_vss nch28 W=1.2u L=30n\nmpphb0a_tx_ffe_controls_post_phase tx_ffe_controls_post_phase_phi0b tx_ffe_controls_post_phase_cqb tx_ffe_controls_post_phase_vdd tx_ffe_controls_post_phase_vdd pch28 W=2u L=30n\nmpphb0b_tx_ffe_controls_post_phase tx_ffe_controls_post_phase_phi0b tx_ffe_controls_post_phase_ci tx_ffe_controls_post_phase_vdd tx_ffe_controls_post_phase_vdd pch28 W=2u L=30n\nmnphb0a_tx_ffe_controls_post_phase tx_ffe_controls_post_phase_phi0b tx_ffe_controls_post_phase_cqb tx_ffe_controls_post_phase_ph0_n tx_ffe_controls_post_phase_vss nch28 W=2.4u L=30n\nmnphb0b_tx_ffe_controls_post_phase tx_ffe_controls_post_phase_ph0_n tx_ffe_controls_post_phase_ci tx_ffe_controls_post_phase_vss tx_ffe_controls_post_phase_vss nch28 W=2.4u L=30n\n.ends txh_tx_ffe_controls_post_phase",
+  "dependencies": [],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 16 FFE phase cells",
+    "devices": 8
+  }
+}

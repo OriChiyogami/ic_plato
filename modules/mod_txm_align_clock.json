@@ -1,0 +1,429 @@
+{
+  "id": "mod_txm_align_clock",
+  "name": "txm_align_clock",
+  "pins": [
+    {
+      "name": "tx_i",
+      "x": -60,
+      "y": -228.0,
+      "side": "left"
+    },
+    {
+      "name": "tx_q",
+      "x": -60,
+      "y": -171.0,
+      "side": "left"
+    },
+    {
+      "name": "tx_in",
+      "x": -60,
+      "y": -114.0,
+      "side": "left"
+    },
+    {
+      "name": "tx_qn",
+      "x": -60,
+      "y": -57.0,
+      "side": "left"
+    },
+    {
+      "name": "rttrunk0_4",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "rttrunk1_4",
+      "x": -60,
+      "y": 57.0,
+      "side": "left"
+    },
+    {
+      "name": "rttrunk2_4",
+      "x": -60,
+      "y": 114.0,
+      "side": "left"
+    },
+    {
+      "name": "rttrunk3_4",
+      "x": -60,
+      "y": 171.0,
+      "side": "left"
+    },
+    {
+      "name": "vdd",
+      "x": -60,
+      "y": 228.0,
+      "side": "left"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": -228.0,
+      "side": "right"
+    },
+    {
+      "name": "tx_i_aligned",
+      "x": 60,
+      "y": -171.0,
+      "side": "right"
+    },
+    {
+      "name": "tx_q_aligned",
+      "x": 60,
+      "y": -114.0,
+      "side": "right"
+    },
+    {
+      "name": "tx_in_aligned",
+      "x": 60,
+      "y": -57.0,
+      "side": "right"
+    },
+    {
+      "name": "tx_qn_aligned",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "rttrunk0_4_aligned",
+      "x": 60,
+      "y": 57.0,
+      "side": "right"
+    },
+    {
+      "name": "rttrunk1_4_aligned",
+      "x": 60,
+      "y": 114.0,
+      "side": "right"
+    },
+    {
+      "name": "rttrunk2_4_aligned",
+      "x": 60,
+      "y": 171.0,
+      "side": "right"
+    },
+    {
+      "name": "rttrunk3_4_aligned",
+      "x": 60,
+      "y": 228.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_cae36974c5:G",
+    "net:pin:dev_d675dbc5e4:G",
+    "net:pin:dev_3ae9316fbf:G",
+    "net:pin:dev_e92d49c555:G",
+    "net:pin:dev_e9d43eedd3:buf_h_a",
+    "net:pin:dev_cf5879def7:buf_h_a",
+    "net:pin:dev_b43118af99:buf_h_a",
+    "net:pin:dev_f4bbf03f70:buf_h_a",
+    "net:pin:dev_cae36974c5:S",
+    "net:pin:dev_1c686f39bc:S",
+    "net:pin:dev_d4b6ec8b31:D",
+    "net:pin:dev_c5ec7d3cb0:D",
+    "net:pin:dev_b877fcba4c:D",
+    "net:pin:dev_9451557adc:D",
+    "net:pin:dev_42bcfcb88f:buf_h_y",
+    "net:pin:dev_261768b4ef:buf_h_y",
+    "net:pin:dev_dd178a3585:buf_h_y",
+    "net:pin:dev_cc14292693:buf_h_y"
+  ],
+  "port_names": [
+    "tx_i",
+    "tx_q",
+    "tx_in",
+    "tx_qn",
+    "rttrunk0_4",
+    "rttrunk1_4",
+    "rttrunk2_4",
+    "rttrunk3_4",
+    "vdd",
+    "vss",
+    "tx_i_aligned",
+    "tx_q_aligned",
+    "tx_in_aligned",
+    "tx_qn_aligned",
+    "rttrunk0_4_aligned",
+    "rttrunk1_4_aligned",
+    "rttrunk2_4_aligned",
+    "rttrunk3_4_aligned"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -285.0,
+      "w": 90,
+      "h": 570,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -228.0
+        ],
+        [
+          -45,
+          -228.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -171.0
+        ],
+        [
+          -45,
+          -171.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -114.0
+        ],
+        [
+          -45,
+          -114.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -57.0
+        ],
+        [
+          -45,
+          -57.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          57.0
+        ],
+        [
+          -45,
+          57.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          114.0
+        ],
+        [
+          -45,
+          114.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          171.0
+        ],
+        [
+          -45,
+          171.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          228.0
+        ],
+        [
+          -45,
+          228.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -228.0
+        ],
+        [
+          60.0,
+          -228.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -171.0
+        ],
+        [
+          60.0,
+          -171.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -114.0
+        ],
+        [
+          60.0,
+          -114.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -57.0
+        ],
+        [
+          60.0,
+          -57.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          57.0
+        ],
+        [
+          60.0,
+          57.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          114.0
+        ],
+        [
+          60.0,
+          114.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          171.0
+        ],
+        [
+          60.0,
+          171.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          228.0
+        ],
+        [
+          60.0,
+          228.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_align_clock tx_i tx_q tx_in tx_qn rttrunk0_4 rttrunk1_4 rttrunk2_4 rttrunk3_4 vdd vss tx_i_aligned tx_q_aligned tx_in_aligned tx_qn_aligned rttrunk0_4_aligned rttrunk1_4_aligned rttrunk2_4_aligned rttrunk3_4_aligned\nmp0_0 b0 tx_i vdd vdd pch28 W=24u L=30n\nmn0_0 b0 tx_i vss vss nch28 W=14.4u L=30n\nmp0_1 tx_i_aligned b0 vdd vdd pch28 W=24u L=30n\nmn0_1 tx_i_aligned b0 vss vss nch28 W=14.4u L=30n\nc0 b0 vss 20f\nmp1_0 b1 tx_q vdd vdd pch28 W=24u L=30n\nmn1_0 b1 tx_q vss vss nch28 W=14.4u L=30n\nmp1_1 tx_q_aligned b1 vdd vdd pch28 W=24u L=30n\nmn1_1 tx_q_aligned b1 vss vss nch28 W=14.4u L=30n\nc1 b1 vss 20f\nmp2_0 b2 tx_in vdd vdd pch28 W=24u L=30n\nmn2_0 b2 tx_in vss vss nch28 W=14.4u L=30n\nmp2_1 tx_in_aligned b2 vdd vdd pch28 W=24u L=30n\nmn2_1 tx_in_aligned b2 vss vss nch28 W=14.4u L=30n\nc2 b2 vss 20f\nmp3_0 b3 tx_qn vdd vdd pch28 W=24u L=30n\nmn3_0 b3 tx_qn vss vss nch28 W=14.4u L=30n\nmp3_1 tx_qn_aligned b3 vdd vdd pch28 W=24u L=30n\nmn3_1 tx_qn_aligned b3 vss vss nch28 W=14.4u L=30n\nc3 b3 vss 20f\nxbuf_a4 b4 rttrunk0_4 vdd vss txh_buf_h\nxbuf_b4 rttrunk0_4_aligned b4 vdd vss txh_buf_h\nxbuf_a5 b5 rttrunk1_4 vdd vss txh_buf_h\nxbuf_b5 rttrunk1_4_aligned b5 vdd vss txh_buf_h\nxbuf_a6 b6 rttrunk2_4 vdd vss txh_buf_h\nxbuf_b6 rttrunk2_4_aligned b6 vdd vss txh_buf_h\nxbuf_a7 b7 rttrunk3_4 vdd vss txh_buf_h\nxbuf_b7 rttrunk3_4_aligned b7 vdd vss txh_buf_h\n.ends txm_align_clock",
+  "dependencies": [
+    ".subckt txh_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vss\nmp_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vdd pch28 W=12u L=30n\nmn_inv_h inv_h_y inv_h_a inv_h_vss inv_h_vss nch28 W=7.2u L=30n\n.ends txh_inv_h",
+    ".subckt txh_buf_h buf_h_y buf_h_a buf_h_vdd buf_h_vss\nx1_buf_h buf_h_n1 buf_h_a buf_h_vdd buf_h_vss txh_inv_h\nx2_buf_h buf_h_y buf_h_n1 buf_h_vdd buf_h_vss txh_inv_h\n.ends txh_buf_h"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 04f Matched TX clock alignment",
+    "devices": 28
+  }
+}

@@ -1,0 +1,209 @@
+{
+  "id": "mod_txh_div_d7",
+  "name": "txh_div_d7",
+  "pins": [
+    {
+      "name": "div_d7_vdd",
+      "x": -60,
+      "y": -81.0,
+      "side": "left"
+    },
+    {
+      "name": "div_d7_vss",
+      "x": -60,
+      "y": -27.0,
+      "side": "left"
+    },
+    {
+      "name": "div_d7_cbp",
+      "x": -60,
+      "y": 27.0,
+      "side": "left"
+    },
+    {
+      "name": "div_d7_cbn",
+      "x": -60,
+      "y": 81.0,
+      "side": "left"
+    },
+    {
+      "name": "div_d7_d7_i",
+      "x": 60,
+      "y": -81.0,
+      "side": "right"
+    },
+    {
+      "name": "div_d7_d7_in",
+      "x": 60,
+      "y": -27.0,
+      "side": "right"
+    },
+    {
+      "name": "div_d7_d7_qout",
+      "x": 60,
+      "y": 27.0,
+      "side": "right"
+    },
+    {
+      "name": "div_d7_d7_qnout",
+      "x": 60,
+      "y": 81.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_0ebf02cce3:S",
+    "net:pin:dev_d4c272d3b3:B",
+    "net:pin:dev_eff899329f:G",
+    "net:pin:dev_a97ea81e7d:G",
+    "net:pin:dev_894f1c5a69:buf_h_y",
+    "net:pin:dev_328124fbf7:buf_h_y",
+    "net:pin:dev_892d425e14:buf_h_y",
+    "net:pin:dev_dd36d0db0b:buf_h_y"
+  ],
+  "port_names": [
+    "div_d7_vdd",
+    "div_d7_vss",
+    "div_d7_cbp",
+    "div_d7_cbn",
+    "div_d7_d7_i",
+    "div_d7_d7_in",
+    "div_d7_d7_qout",
+    "div_d7_d7_qnout"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -135.0,
+      "w": 90,
+      "h": 270,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -81.0
+        ],
+        [
+          -45,
+          -81.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -27.0
+        ],
+        [
+          -45,
+          -27.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          27.0
+        ],
+        [
+          -45,
+          27.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          81.0
+        ],
+        [
+          -45,
+          81.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -81.0
+        ],
+        [
+          60.0,
+          -81.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -27.0
+        ],
+        [
+          60.0,
+          -27.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          27.0
+        ],
+        [
+          60.0,
+          27.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          81.0
+        ],
+        [
+          60.0,
+          81.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_div_d7 div_d7_vdd div_d7_vss div_d7_cbp div_d7_cbn div_d7_d7_i div_d7_d7_in div_d7_d7_qout div_d7_d7_qnout\nmpd7im0_div_d7 div_d7_d7_mi div_d7_d7_min div_d7_vdd div_d7_vdd pch28 W=4u L=30n\nmpd7im1_div_d7 div_d7_d7_min div_d7_d7_mi div_d7_vdd div_d7_vdd pch28 W=4u L=30n\nmnd7im0_div_d7 div_d7_d7_mi div_d7_d7_qn div_d7_d7im_tail div_d7_vss nch28 W=8u L=30n\nmnd7im1_div_d7 div_d7_d7_min div_d7_d7_q div_d7_d7im_tail div_d7_vss nch28 W=8u L=30n\nmnd7imt_div_d7 div_d7_d7im_tail div_d7_cbp div_d7_vss div_d7_vss nch28 W=14u L=30n\nmpd7is0_div_d7 div_d7_d7_q div_d7_d7_qn div_d7_vdd div_d7_vdd pch28 W=4u L=30n\nmpd7is1_div_d7 div_d7_d7_qn div_d7_d7_q div_d7_vdd div_d7_vdd pch28 W=4u L=30n\nmnd7is0_div_d7 div_d7_d7_q div_d7_d7_mi div_d7_d7is_tail div_d7_vss nch28 W=8u L=30n\nmnd7is1_div_d7 div_d7_d7_qn div_d7_d7_min div_d7_d7is_tail div_d7_vss nch28 W=8u L=30n\nmnd7ist_div_d7 div_d7_d7is_tail div_d7_cbn div_d7_vss div_d7_vss nch28 W=14u L=30n\nxd7ib_div_d7 div_d7_d7_i div_d7_d7_q div_d7_vdd div_d7_vss txh_buf_h\nxd7ibn_div_d7 div_d7_d7_in div_d7_d7_qn div_d7_vdd div_d7_vss txh_buf_h\nxd7qb_div_d7 div_d7_d7_qout div_d7_d7_mi div_d7_vdd div_d7_vss txh_buf_h\nxd7qbn_div_d7 div_d7_d7_qnout div_d7_d7_min div_d7_vdd div_d7_vss txh_buf_h\n.ends txh_div_d7",
+  "dependencies": [
+    ".subckt txh_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vss\nmp_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vdd pch28 W=12u L=30n\nmn_inv_h inv_h_y inv_h_a inv_h_vss inv_h_vss nch28 W=7.2u L=30n\n.ends txh_inv_h",
+    ".subckt txh_buf_h buf_h_y buf_h_a buf_h_vdd buf_h_vss\nx1_buf_h buf_h_n1 buf_h_a buf_h_vdd buf_h_vss txh_inv_h\nx2_buf_h buf_h_y buf_h_n1 buf_h_vdd buf_h_vss txh_inv_h\n.ends txh_buf_h"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 13 Clock cells",
+    "devices": 14
+  }
+}

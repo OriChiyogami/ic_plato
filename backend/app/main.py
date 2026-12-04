@@ -24,6 +24,7 @@ import time
 from collections import Counter
 from pathlib import Path
 from typing import Any, Literal
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -44,15 +45,16 @@ from .modules import (
 from .netlist import build_deck
 from .ops import OpError, apply_ops
 from . import actions, capabilities, channel, dac, pam, pll, pnoise, postproc, project_tree, recipes, repackage, results
+from .editor_move import MoveScene
 from .sim import SimManager
-from .store import Store, diff_docs
+from .store import Store, VersionConflict, diff_docs
 from .symbols import symbols_payload
 
 # 允许被桌面版/打包后的 exe 指定数据目录（默认是仓库根目录）
 ROOT = Path(os.environ.get("ICPLATO_HOME") or Path(__file__).resolve().parents[2])
 PROJECTS_DIR = ROOT / "projects"
 LIB_DIR = ROOT / "libraries"
-FRONTEND_DIST = ROOT / "frontend" / "dist"
+FRONTEND_DIST = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2])) / "frontend" / "dist"
 
 app = FastAPI(title="ic_plato — schematic + ngspice platform", version="0.1.0")
 
@@ -230,8 +232,8 @@ _open_latest()
 # 工具
 # ---------------------------------------------------------------------------
 
-def _project_payload() -> dict[str, Any]:
-    proj = store.require()
+def _project_payload(proj=None) -> dict[str, Any]:
+    proj = proj or store.require()
     view = build_view(proj.doc)
     return {
         "project": {
@@ -342,10 +344,10 @@ class NewProject(BaseModel):
 @app.post("/api/projects")
 def create_project(body: NewProject) -> dict[str, Any]:
     try:
-        store.create(body.name or "untitled")
+        proj = store.create(body.name or "untitled")
     except ValueError as e:
         raise _bad(str(e), 409, {"code": "project_exists"}) from None
-    return _project_payload()
+    return _project_payload(proj)
 
 
 @app.delete("/api/projects/{pid}")
@@ -360,10 +362,10 @@ def delete_project(pid: str) -> dict[str, Any]:
 @app.post("/api/projects/{pid}/open")
 def open_project(pid: str) -> dict[str, Any]:
     try:
-        store.open(pid)
+        proj = store.open(pid)
     except FileNotFoundError:
         raise _bad(f"工程 {pid} 不存在", 404) from None
-    return _project_payload()
+    return _project_payload(proj)
 
 
 @app.get("/api/projects/{pid}/worktrees")
@@ -398,11 +400,16 @@ def worktree_switch(pid: str, wid: str, force: bool = False) -> dict[str, Any]:
 
 
 @app.get("/api/project")
-def get_project() -> dict[str, Any]:
-    return _project_payload()
+def get_project(project_id: str | None = None) -> dict[str, Any]:
+    return _project_payload(_project_scoped(project_id))
 
 
-class SaveProject(BaseModel):
+class EditScope(BaseModel):
+    project_id: str | None = None
+    base_version: int | None = None
+
+
+class SaveProject(EditScope):
     name: str | None = None
 
 
@@ -462,7 +469,7 @@ def project_status(project_id: str | None = None) -> dict[str, Any]:
 
 @app.post("/api/project/save")
 def save_project(body: SaveProject) -> dict[str, Any]:
-    proj = store.require()
+    proj = _edit_project(body)
     if body.name:
         proj.name = body.name
         proj.doc.name = body.name
@@ -485,13 +492,11 @@ class ApplyBody(BaseModel):
     ai_name: str = ""
 
 
-@app.post("/api/circuit/apply")
-def circuit_apply(body: ApplyBody) -> dict[str, Any]:
-    proj = _project_scoped(body.project_id)
-    if body.base_version != proj.version:
+def _check_edit_version(proj, base_version: int) -> None:
+    if base_version != proj.version:
         view = build_view(proj.doc)
         raise _bad(
-            f"版本冲突：请求基于版本 {body.base_version}，当前已是 {proj.version}"
+            f"版本冲突：请求基于版本 {base_version}，当前已是 {proj.version}"
             "（可能有人/另一个 AI 刚改过）。请重新读取电路后再提交。",
             409,
             {"code": "version_conflict", "current_version": proj.version,
@@ -499,6 +504,36 @@ def circuit_apply(body: ApplyBody) -> dict[str, Any]:
              "diagnostics": [d.model_dump() for d in view.diagnostics if d.level == "error"]},
         )
 
+def _edit_project(scope: EditScope | None):
+    proj = _project_scoped(scope.project_id if scope else None)
+    if scope and scope.base_version is not None:
+        _check_edit_version(proj, scope.base_version)
+    return proj
+
+
+class PreviewMoveBody(BaseModel):
+    project_id: str
+    base_version: int
+    device_id: str
+    x: float
+    y: float
+
+
+@app.post("/api/circuit/preview-move")
+def preview_move(body: PreviewMoveBody):
+    proj = _project_scoped(body.project_id)
+    _check_edit_version(proj, body.base_version)
+    try:
+        return MoveScene(proj.doc).plan({"op": "move_device", "device_id": body.device_id,
+                                         "x": body.x, "y": body.y})
+    except ValueError as exc:
+        raise _bad(str(exc), 422) from None
+
+
+@app.post("/api/circuit/apply")
+def circuit_apply(body: ApplyBody) -> dict[str, Any]:
+    proj = _project_scoped(body.project_id)
+    _check_edit_version(proj, body.base_version)
     try:
         applied = apply_ops(proj.doc, body.ops, registry, strict=body.strict)
     except OpError as e:
@@ -510,7 +545,7 @@ def circuit_apply(body: ApplyBody) -> dict[str, Any]:
 
     if body.dry_run:
         return {"status": "dry_run", "version": proj.version,
-                "diff": diff, "created": applied.created,
+                "diff": diff, "created": applied.created, "summary": applied.summary,
                 "diagnostics": [d.model_dump() for d in view.diagnostics],
                 "netlist_errors": _deck_errors(applied.doc)}
 
@@ -518,11 +553,12 @@ def circuit_apply(body: ApplyBody) -> dict[str, Any]:
         proj.policy.get(c) == "review" for c in applied.classes
     ))
     if need_review:
-        rid = "rev_" + str(int(time.time() * 1000))
+        rid = "rev_" + uuid4().hex
         proj.pending_reviews[rid] = {
             "id": rid, "author": body.author, "ops": body.ops,
             "summary": diff["summary"], "created": time.strftime("%Y-%m-%d %H:%M:%S"),
             "base_version": body.base_version,
+            "worktree_id": proj.active_worktree_id,
             "classes": sorted(applied.classes),
         }
         if body.author == "ai":
@@ -532,8 +568,11 @@ def circuit_apply(body: ApplyBody) -> dict[str, Any]:
                 "message": "该修改包含需要人工审阅的操作，等待确认后才会生效"}
 
     summary = body.note or diff["summary"] or "修改电路"
-    store.commit(applied.doc, author=body.author, summary=summary,
-                 ops=body.ops, project=proj)
+    try:
+        store.commit(applied.doc, author=body.author, summary=summary,
+                     ops=body.ops, project=proj, expected_version=body.base_version)
+    except VersionConflict as e:
+        raise _bad(str(e), 409, {"code": "version_conflict", "current_version": proj.version}) from None
     try:
         deck = build_deck(applied.doc, registry)
         if deck.text and not deck.errors:
@@ -544,7 +583,7 @@ def circuit_apply(body: ApplyBody) -> dict[str, Any]:
         _ai_say(body.ai_name or "AI", f"已修改：{summary}", "done")
     return {"status": "applied", "version": proj.version,
             "diff": diff, "created": applied.created,
-            "payload": _project_payload()}
+            "payload": _project_payload(proj)}
 
 
 def _module_summary(mod: dict[str, Any]) -> dict[str, Any]:
@@ -720,25 +759,26 @@ def bundle_cleanup(body: BundleCleanupBody) -> dict[str, Any]:
 
 
 @app.get("/api/reviews")
-def list_reviews() -> dict[str, Any]:
-    proj = store.require()
+def list_reviews(project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
     return {"reviews": [{"id": k, **v} for k, v in proj.pending_reviews.items()]}
 
 
 class ReviewAction(BaseModel):
     approve: bool = True
+    project_id: str | None = None
 
 
 @app.post("/api/reviews/{rid}")
 def review(rid: str, body: ReviewAction) -> dict[str, Any]:
-    proj = store.require()
+    proj = _project_scoped(body.project_id)
     r = proj.pending_reviews.get(rid)
     if not r:
         raise _bad("审阅请求不存在或已处理", 404)
     if not body.approve:
         proj.pending_reviews.pop(rid, None)
         return {"status": "rejected"}
-    if r["base_version"] != proj.version:
+    if r["base_version"] != proj.version or r["worktree_id"] != proj.active_worktree_id:
         proj.pending_reviews.pop(rid, None)
         raise _bad("电路已被改动，该待审修改已过期，请让 AI 重新提交", 409,
                    {"code": "version_conflict", "current_version": proj.version})
@@ -748,42 +788,54 @@ def review(rid: str, body: ReviewAction) -> dict[str, Any]:
         proj.pending_reviews.pop(rid, None)
         raise _bad(str(e), 422) from None
     diff = diff_docs(proj.doc, applied.doc)
-    store.commit(applied.doc, author="human", summary=f"审阅通过：{diff['summary']}",
-                 ops=r["ops"])
+    try:
+        store.commit(applied.doc, author="human", summary=f"审阅通过：{diff['summary']}",
+                     ops=r["ops"], project=proj, expected_version=r["base_version"])
+    except VersionConflict as exc:
+        raise _bad(str(exc), 409, {"code": "version_conflict"}) from None
     proj.pending_reviews.pop(rid, None)
-    return {"status": "applied", "version": proj.version, "payload": _project_payload()}
+    return {"status": "applied", "version": proj.version, "payload": _project_payload(proj)}
 
 
 @app.post("/api/circuit/undo")
-def undo() -> dict[str, Any]:
+def undo(body: EditScope | None = None) -> dict[str, Any]:
+    proj = _edit_project(body)
     try:
-        store.undo()
+        store.undo(project=proj, expected_version=body.base_version if body else None)
+    except VersionConflict as e:
+        raise _bad(str(e), 409, {"code": "version_conflict"}) from None
     except ValueError as e:
         raise _bad(str(e)) from None
-    return _project_payload()
+    return _project_payload(proj)
 
 
 @app.post("/api/circuit/redo")
-def redo() -> dict[str, Any]:
+def redo(body: EditScope | None = None) -> dict[str, Any]:
+    proj = _edit_project(body)
     try:
-        store.redo()
+        store.redo(project=proj, expected_version=body.base_version if body else None)
+    except VersionConflict as e:
+        raise _bad(str(e), 409, {"code": "version_conflict"}) from None
     except ValueError as e:
         raise _bad(str(e)) from None
-    return _project_payload()
+    return _project_payload(proj)
 
 
 @app.post("/api/circuit/restore/{version}")
-def restore(version: int) -> dict[str, Any]:
+def restore(version: int, body: EditScope | None = None) -> dict[str, Any]:
+    proj = _edit_project(body)
     try:
-        store.restore(version)
+        store.restore(version, project=proj, expected_version=body.base_version if body else None)
+    except VersionConflict as e:
+        raise _bad(str(e), 409, {"code": "version_conflict"}) from None
     except FileNotFoundError as e:
         raise _bad(str(e), 404) from None
-    return _project_payload()
+    return _project_payload(proj)
 
 
 @app.get("/api/circuit/history")
-def history() -> dict[str, Any]:
-    proj = store.require()
+def history(project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
     return {"history": [
         {"version": r.version, "ts": r.ts, "author": r.author,
          "summary": r.summary, "ops": r.ops, "hash": r.hash}
@@ -791,8 +843,7 @@ def history() -> dict[str, Any]:
     ]}
 
 
-def _doc_at(version: int) -> CircuitDoc:
-    proj = store.require()
+def _doc_at(proj, version: int) -> CircuitDoc:
     f = proj.path / "revisions" / f"{version:06d}.json"
     if not f.exists():
         raise _bad(f"版本 {version} 的快照不存在", 404)
@@ -800,10 +851,11 @@ def _doc_at(version: int) -> CircuitDoc:
 
 
 @app.get("/api/circuit/diff")
-def circuit_diff(from_version: int = Query(...), to_version: int | None = None) -> dict[str, Any]:
-    proj = store.require()
-    a = _doc_at(from_version)
-    b = proj.doc if to_version is None else _doc_at(to_version)
+def circuit_diff(from_version: int = Query(...), to_version: int | None = None,
+                 project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
+    a = _doc_at(proj, from_version)
+    b = proj.doc if to_version is None else _doc_at(proj, to_version)
     d = diff_docs(a, b)
     d["from_version"] = from_version
     d["to_version"] = proj.version if to_version is None else to_version
@@ -815,8 +867,9 @@ def circuit_diff(from_version: int = Query(...), to_version: int | None = None) 
 # ---------------------------------------------------------------------------
 
 @app.get("/api/netlist")
-def netlist(corner: str | None = None, analysis: str | None = None) -> dict[str, Any]:
-    proj = store.require()
+def netlist(corner: str | None = None, analysis: str | None = None,
+            project_id: str | None = None) -> dict[str, Any]:
+    proj = _project_scoped(project_id)
     st = proj.doc.sim.model_copy(deep=True)
     if corner:
         st.corner = corner
@@ -1532,6 +1585,7 @@ def sim_netlist(run_id: str, project_id: str | None = None) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 class PolicyBody(BaseModel):
+    project_id: str | None = None
     param: Literal["auto", "review"] | None = None
     topology: Literal["auto", "review"] | None = None
     meta: Literal["auto", "review"] | None = None
@@ -1552,13 +1606,13 @@ def ai_trust_put(body: AiTrustBody) -> dict[str, Any]:
 
 
 @app.get("/api/policy")
-def get_policy() -> dict[str, Any]:
-    return {"policy": store.require().policy}
+def get_policy(project_id: str | None = None) -> dict[str, Any]:
+    return {"policy": _project_scoped(project_id).policy}
 
 
 @app.put("/api/policy")
 def put_policy(body: PolicyBody) -> dict[str, Any]:
-    proj = store.require()
+    proj = _project_scoped(body.project_id)
     for k in ("param", "topology", "meta"):
         v = getattr(body, k)
         if v:
@@ -2071,7 +2125,7 @@ def recipe_run(name: str, body: RecipeRunBody | None = None) -> dict[str, Any]:
 @app.get("/api/ai/projects/tree")
 def ai_projects_tree(project_id: str | None = None) -> dict[str, Any]:
     try:
-        return project_tree.build_tree(store, project_id)
+        return project_tree.build_tree(store, project_id, check=_deck_errors if project_id else None)
     except Exception as e:  # noqa: BLE001
         raise _bad(f"构建封装树失败：{e}", 422) from None
 
@@ -2266,8 +2320,8 @@ if FRONTEND_DIST.exists():
     app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
 
     @app.get("/favicon.ico")
-    def favicon() -> JSONResponse:
-        return JSONResponse({}, status_code=204)
+    def favicon() -> FileResponse:
+        return FileResponse(FRONTEND_DIST.parents[1] / "assets" / "ic_plato.ico")
 
     @app.get("/")
     def index() -> FileResponse:

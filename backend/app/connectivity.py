@@ -15,6 +15,8 @@
 from __future__ import annotations
 
 import math
+import re
+from collections import Counter
 from typing import Any
 
 from .model import (
@@ -56,11 +58,11 @@ class _UF:
         return True
 
 
-def _key(x: float, y: float) -> tuple[float, float]:
+def point_key(x: float, y: float) -> tuple[float, float]:
     return (round(x, 2), round(y, 2))
 
 
-def _on_segment(px: float, py: float, ax: float, ay: float, bx: float, by: float) -> bool:
+def on_segment(px: float, py: float, ax: float, ay: float, bx: float, by: float) -> bool:
     dx, dy = bx - ax, by - ay
     L2 = dx * dx + dy * dy
     if L2 < 1e-12:
@@ -78,7 +80,7 @@ def _segments(w: Wire) -> list[tuple[float, float, float, float]]:
     ]
 
 
-class _SegIndex:
+class SegmentIndex:
     """粗粒度网格索引，避免 O(n^2) 线段遍历。"""
 
     def __init__(self, wires: list[Wire]) -> None:
@@ -89,17 +91,13 @@ class _SegIndex:
 
     def _insert(self, wid: str, seg: tuple[float, float, float, float]) -> None:
         x0, y0, x1, y1 = seg
-        for cx in range(int(min(x0, x1) // CELL) - 1, int(max(x0, x1) // CELL) + 2):
-            for cy in range(int(min(y0, y1) // CELL) - 1, int(max(y0, y1) // CELL) + 2):
+        for cx in range(math.floor((min(x0, x1) - EPS) / CELL), math.floor((max(x0, x1) + EPS) / CELL) + 1):
+            for cy in range(math.floor((min(y0, y1) - EPS) / CELL), math.floor((max(y0, y1) + EPS) / CELL) + 1):
                 self.cells.setdefault((cx, cy), []).append((wid, seg))
 
     def at(self, x: float, y: float) -> list[tuple[str, tuple[float, float, float, float]]]:
         cx, cy = int(x // CELL), int(y // CELL)
-        out = []
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                out.extend(self.cells.get((cx + dx, cy + dy), []))
-        return out
+        return self.cells.get((cx, cy), [])
 
 
 def build_view(doc: CircuitDoc) -> CircuitView:
@@ -118,7 +116,7 @@ def build_view(doc: CircuitDoc) -> CircuitView:
         if d.type == "BUSTAP" and d.tap_groups:
             for pname, g in d.tap_group_pins.items():
                 if pname in pos:
-                    tap_group_at[_key(*pos[pname])] = (d, pname, list(g["members"]))
+                    tap_group_at[point_key(*pos[pname])] = (d, pname, list(g["members"]))
             tap_member_nodes[d.id] = {}
             for member in d.bundle_members:
                 nk = f"tap:{d.id}:{member}"
@@ -142,23 +140,24 @@ def build_view(doc: CircuitDoc) -> CircuitView:
     for w in doc.wires:
         uf.add(f"wire:{w.id}")
 
-    idx = _SegIndex(doc.wires)
+    idx = SegmentIndex(doc.wires)
 
     # ---- 规则 1/5：引脚 <-> 引脚 / 引脚 <-> 导线端点 ----
     wire_ends: dict[tuple[float, float], list[str]] = {}
     for w in doc.wires:
         for pt in (w.points[0], w.points[-1]):
-            wire_ends.setdefault(_key(pt[0], pt[1]), []).append(f"wire:{w.id}")
+            wire_ends.setdefault(point_key(pt[0], pt[1]), []).append(f"wire:{w.id}")
 
     by_point: dict[tuple[float, float], list[str]] = {}
     for _dev, _pin, nk, px, py in pins:
-        k = _key(px, py)
+        k = point_key(px, py)
         by_point.setdefault(k, []).append(nk)
         for wid_node in wire_ends.get(k, []):
             uf.union(nk, wid_node)
-    for group in by_point.values():
-        for k in group[1:]:
-            uf.union(group[0], k)
+    if not doc.raw_spice:
+        for group in by_point.values():
+            for k in group[1:]:
+                uf.union(group[0], k)
 
     # ---- 规则 2/3/4：导线 <-> 导线（只有**端点**参与）----
     # 端点落在另一条导线上（端点或内部）-> 连接，形成 T 型接点并显示圆点。
@@ -169,8 +168,13 @@ def build_view(doc: CircuitDoc) -> CircuitView:
             for wid, seg in idx.at(px, py):
                 if wid == w.id:
                     continue
-                if _on_segment(px, py, *seg):
+                if on_segment(px, py, *seg):
                     uf.union(f"wire:{w.id}", f"wire:{wid}")
+
+    physical = {key: uf.find(key) for _, _, key, _, _ in pins}
+    pin_island = {key[4:]: island for key, island in physical.items()}
+    wire_island = {w.id: uf.find(f"wire:{w.id}") for w in doc.wires}
+    physical.update((f"wire:{wid}", island) for wid, island in wire_island.items())
 
     # Imported decks carry explicit SPICE node names independent of canvas geometry.
     spice_groups: dict[str, list[str]] = {}
@@ -194,18 +198,26 @@ def build_view(doc: CircuitDoc) -> CircuitView:
 
     # ---- 标签吸附 ----
     label_comp: dict[str, str] = {}
+    label_island: dict[str, str] = {}
     label_xy: dict[str, tuple[float, float]] = {}
     for lb in doc.labels:
         lx, ly = lb.resolved_xy(doc)
         label_xy[lb.id] = (lx, ly)
         target = None
-        for _dev, _pin, nk, px, py in pins:
-            if abs(px - lx) <= EPS and abs(py - ly) <= EPS:
-                target = nk
-                break
+        anchored = f"pin:{lb.anchor_device_id}:{lb.anchor_pin}"
+        candidates = by_point.get(point_key(lx, ly), ())
+        if anchored in candidates:
+            target = anchored
+        elif candidates:
+            target = candidates[0]
+        else:
+            for _dev, _pin, nk, px, py in pins:
+                if abs(px - lx) <= EPS and abs(py - ly) <= EPS:
+                    target = nk
+                    break
         if target is None:
             for wid, seg in idx.at(lx, ly):
-                if _on_segment(lx, ly, *seg):
+                if on_segment(lx, ly, *seg):
                     target = f"wire:{wid}"
                     break
         if target is None:
@@ -215,6 +227,7 @@ def build_view(doc: CircuitDoc) -> CircuitView:
             ))
             continue
         label_comp[lb.id] = uf.find(target)
+        label_island[lb.id] = physical[target]
 
     # ---- 同名标签合并（规则 6）；线束分线器的成员名也按同名合并 ----
     by_text: dict[str, list[str]] = {}
@@ -232,10 +245,10 @@ def build_view(doc: CircuitDoc) -> CircuitView:
     for (gx, gy), (dev, pname, members) in tap_group_at.items():
         for w in doc.wires:
             ends = [(w.points[0][0], w.points[0][1]), (w.points[-1][0], w.points[-1][1])]
-            if not any(_key(*end) == _key(gx, gy) for end in ends):
+            if not any(point_key(*end) == point_key(gx, gy) for end in ends):
                 continue
-            q = ends[1] if _key(*ends[0]) == _key(gx, gy) else ends[0]
-            other = tap_group_at.get(_key(*q))
+            q = ends[1] if point_key(*ends[0]) == point_key(gx, gy) else ends[0]
+            other = tap_group_at.get(point_key(*q))
             if other:
                 od, _op, om = other
                 if od.id == dev.id or len(om) != len(members):
@@ -248,12 +261,12 @@ def build_view(doc: CircuitDoc) -> CircuitView:
                 uf.union(f"wire:{w.id}", tap_member_nodes[dev.id][members[0]])
                 continue
             target = None
-            for nk in by_point.get(_key(*q), []):
+            for nk in by_point.get(point_key(*q), []):
                 target = nk
                 break
             if target is None:
                 for wid, seg in idx.at(q[0], q[1]):
-                    if _on_segment(q[0], q[1], *seg):
+                    if on_segment(q[0], q[1], *seg):
                         target = f"wire:{wid}"
                         break
             if target is None:
@@ -275,7 +288,7 @@ def build_view(doc: CircuitDoc) -> CircuitView:
         tap_nodes[d.id] = [f"pin:{d.id}:b{i}" for i in range(d.bundle_count)]
         pos = d.pin_positions().get("bus")
         if pos:
-            tap_bus[_key(*pos)] = d
+            tap_bus[point_key(*pos)] = d
     for d in doc.devices:
         if d.type != "BUSTAP":
             continue
@@ -284,10 +297,10 @@ def build_view(doc: CircuitDoc) -> CircuitView:
             continue
         for w in doc.wires:
             ends = [(w.points[0][0], w.points[0][1]), (w.points[-1][0], w.points[-1][1])]
-            if not any(_key(*end) == _key(*pos) for end in ends):
+            if not any(point_key(*end) == point_key(*pos) for end in ends):
                 continue
-            q = ends[1] if _key(*ends[0]) == _key(*pos) else ends[0]
-            other = tap_bus.get(_key(*q))
+            q = ends[1] if point_key(*ends[0]) == point_key(*pos) else ends[0]
+            other = tap_bus.get(point_key(*q))
             if other is not None:
                 if other.id == d.id or d.bundle_count != other.bundle_count:
                     continue
@@ -296,12 +309,12 @@ def build_view(doc: CircuitDoc) -> CircuitView:
                 uf.union(f"wire:{w.id}", tap_nodes[d.id][0])
                 continue
             target = None
-            for nk in by_point.get(_key(*q), []):
+            for nk in by_point.get(point_key(*q), []):
                 target = nk
                 break
             if target is None:
                 for wid, seg in idx.at(q[0], q[1]):
-                    if _on_segment(q[0], q[1], *seg):
+                    if on_segment(q[0], q[1], *seg):
                         target = f"wire:{wid}"
                         break
             if target is None:
@@ -330,6 +343,7 @@ def build_view(doc: CircuitDoc) -> CircuitView:
             comp.setdefault("implicit_texts", set()).add(member)
 
     dev_by_id = {d.id: d for d in doc.devices}
+    pin_xy = {nk: (px, py) for _, _, nk, px, py in pins}
     label_by_id = {l.id: l for l in doc.labels}
     for dev in doc.devices:
         for pname, node_name in dev.spice_nodes.items():
@@ -348,7 +362,7 @@ def build_view(doc: CircuitDoc) -> CircuitView:
                        | set(c.get("implicit_texts", set())))
         texts = [t for t in texts if t]
         spice_names = sorted(c.get("spice_names", set()), key=str.lower)
-        if len(spice_names) > 1:
+        if len({n.casefold() for n in spice_names}) > 1:
             diags.append(Diagnostic(level="error", code="spice_node_conflict",
                                     message=f"同一导入网络包含多个原始 SPICE 节点名 {spice_names}"))
         if is_gnd or (spice_names and spice_names[0] == "0"):
@@ -365,11 +379,13 @@ def build_view(doc: CircuitDoc) -> CircuitView:
                 ))
             name = texts[0]
         else:
-            name = ""
+            saved = doc.anonymous_names or {}
+            keys = sorted(c["pins"]) + [f"wire:{w}" for w in sorted(c["wires"])]
+            name = next((saved[k] for k in keys if k in saved), "")
         pos = (0.0, 0.0)
         if c["pins"]:
             first = sorted(c["pins"])[0]
-            _d, _p, _nk, px, py = next(p for p in pins if p[2] == first)
+            px, py = pin_xy[first]
             pos = (py, px)
         elif c["wires"]:
             w = doc.wire(sorted(c["wires"])[0])
@@ -381,9 +397,12 @@ def build_view(doc: CircuitDoc) -> CircuitView:
     auto_i = 0
     nets: list[NetInfo] = []
     used_spice: dict[str, str] = {}
+    reserved = {sanitize_node(n).lower() for _, n, _ in named if n} if doc.anonymous_names else set()
     for _pos, name, c in named:
         if not name:
             auto_i += 1
+            while f"n{auto_i}" in reserved:
+                auto_i += 1
             name = f"n{auto_i}"
         is_gnd = name == "0"
         spice = "0" if is_gnd else sanitize_node(name)
@@ -403,7 +422,7 @@ def build_view(doc: CircuitDoc) -> CircuitView:
         for nk in sorted(c["pins"]):
             _, _d_id, pname = nk.split(":")
             d = dev_by_id[_d_id]
-            px, py = d.pin_positions()[pname]
+            px, py = pin_xy[nk]
             pin_refs.append(PinRef(device_id=d.id, device_name=d.name, pin=pname, x=px, y=py))
         nets.append(NetInfo(
             id=f"net:{c['root']}",
@@ -426,11 +445,29 @@ def build_view(doc: CircuitDoc) -> CircuitView:
     # ---- 诊断 ----
     diags.extend(_structural_diags(doc, nets, pin_net))
     diags.extend(_bundle_diags(doc))
+    terminal_points = set(by_point)
+    terminal_points.update(point_key(*p) for d in doc.devices if d.type == "BUSTAP"
+                           for p in d.pin_positions().values())
+    terminal_points.update(point_key(*label_xy[lid]) for lid in label_comp)
+    net_by_wire = {wid: n for n in nets for wid in n.wire_ids}
+    for wire in doc.wires:
+        ends = [point_key(*wire.points[i]) for i in (0, -1)]
+        if ends[0] == ends[1]:
+            continue
+        for (x, y), intentional in zip(ends, wire.open_ends or (False, False)):
+            if intentional or (x, y) in terminal_points or any(
+                    wid != wire.id and on_segment(x, y, *seg) for wid, seg in idx.at(x, y)):
+                continue
+            net = net_by_wire[wire.id]
+            diags.append(Diagnostic(
+                level="warning", code="wire_dangling_end", wire_id=wire.id, net_id=net.id, point=(x, y),
+                message=f"网络 {net.name} 有未接线头 ({x:g}, {y:g})，未接到引脚、导线或网标",
+            ))
     # 导线从引脚上方穿过（端点不在引脚上）——不算连接，但极容易看错，必须提示
     seen_cross: set[tuple[str, str]] = set()
     for dev_id, pname, nk, px, py in pins:
         for wid, seg in idx.at(px, py):
-            if not _on_segment(px, py, *seg):
+            if not on_segment(px, py, *seg):
                 continue
             w = doc.wire(wid)
             if w is None:
@@ -456,50 +493,31 @@ def build_view(doc: CircuitDoc) -> CircuitView:
         doc=doc,
         nets=nets,
         pin_net=pin_net,
+        pin_island=pin_island,
+        wire_island=wire_island,
+        label_island=label_island,
         junctions=junctions,
         diagnostics=diags,
         has_errors=has_err,
     )
 
 
-def _junctions(doc: CircuitDoc, pins: list[Any], idx: _SegIndex) -> list[list[float]]:
+def _junctions(doc: CircuitDoc, pins: list[Any], idx: SegmentIndex) -> list[list[float]]:
     """只在"确实连上"且分支数 >= 3 的位置画圆点；线段内部十字交叉不画。"""
     if not doc.wires:
         return []
-    points: set[tuple[float, float]] = set()
+    ends_at: dict[tuple[float, float], set[str]] = {}
     for w in doc.wires:
-        points.add(_key(w.points[0][0], w.points[0][1]))
-        points.add(_key(w.points[-1][0], w.points[-1][1]))
-    for _dev, _pin, _nk, x, y in pins:
-        points.add(_key(x, y))
-
-    def is_end(w: Wire, x: float, y: float) -> bool:
-        for p in (w.points[0], w.points[-1]):
-            if abs(p[0] - x) < 1e-6 and abs(p[1] - y) < 1e-6:
-                return True
-        return False
-
-    def touches(w: Wire, x: float, y: float) -> bool:
-        for i in range(len(w.points) - 1):
-            if _on_segment(x, y, *w.points[i], *w.points[i + 1]):
-                return True
-        return False
-
+        for pt in (w.points[0], w.points[-1]):
+            ends_at.setdefault(point_key(*pt), set()).add(w.id)
+    pin_count = Counter(point_key(x, y) for _, _, _, x, y in pins)
     out = []
-    for (x, y) in sorted(points, key=lambda p: (p[1], p[0])):
-        ends = [w for w in doc.wires if is_end(w, x, y)]
-        pins_here = [1 for (_d, _p, _n, px, py) in pins
-                     if abs(px - x) < 1e-6 and abs(py - y) < 1e-6]
-        # 只有存在端点或引脚时，"穿过"的导线才算进分支（T 型接点）
-        through = []
-        if ends:
-            through = [w for w in doc.wires
-                       if not is_end(w, x, y) and touches(w, x, y)]
-        branches = len(ends) + len(pins_here) + 2 * len(through)
-        conductors = {w.id for w in ends} | {w.id for w in through}
-        if pins_here:
-            conductors.add("pin")
-        if branches >= 3 and len(conductors) >= 2:
+    for x, y in sorted(ends_at, key=lambda p: p[::-1]):
+        rays = {round(math.atan2(dy, dx) % math.tau, 5)
+                for _, seg in idx.at(x, y) if on_segment(x, y, *seg)
+                for dx, dy in ((seg[0] - x, seg[1] - y), (seg[2] - x, seg[3] - y))
+                if abs(dx) + abs(dy) > EPS}
+        if len(rays) + pin_count[x, y] >= 3:
             out.append([x, y])
     return out
 
@@ -516,11 +534,11 @@ def _bundle_diags(doc: CircuitDoc) -> list[Diagnostic]:
     for d in taps:
         pos = d.pin_positions().get("bus")
         if pos:
-            bus_at[_key(*pos)] = d
+            bus_at[point_key(*pos)] = d
 
     def other_end(w: Wire, p: tuple[float, float]):
         first = (w.points[0][0], w.points[0][1])
-        return (w.points[-1][0], w.points[-1][1]) if _key(*first) == _key(*p) else first
+        return (w.points[-1][0], w.points[-1][1]) if point_key(*first) == point_key(*p) else first
 
     group_at: dict[tuple[float, float], tuple[Any, str, list[str]]] = {}
     for d in taps:
@@ -528,7 +546,7 @@ def _bundle_diags(doc: CircuitDoc) -> list[Diagnostic]:
             for pname, g in d.tap_group_pins.items():
                 pos = d.pin_positions().get(pname)
                 if pos:
-                    group_at[_key(*pos)] = (d, pname, list(g["members"]))
+                    group_at[point_key(*pos)] = (d, pname, list(g["members"]))
 
     seen: set[tuple[str, str]] = set()
     for d in taps:
@@ -540,10 +558,10 @@ def _bundle_diags(doc: CircuitDoc) -> list[Diagnostic]:
                 for w in doc.wires:
                     ends = [(w.points[0][0], w.points[0][1]),
                             (w.points[-1][0], w.points[-1][1])]
-                    if not any(_key(*end) == _key(*pos) for end in ends):
+                    if not any(point_key(*end) == point_key(*pos) for end in ends):
                         continue
-                    q = ends[1] if _key(*ends[0]) == _key(*pos) else ends[0]
-                    other = group_at.get(_key(*q))
+                    q = ends[1] if point_key(*ends[0]) == point_key(*pos) else ends[0]
+                    other = group_at.get(point_key(*q))
                     if other:
                         if other[0].id == d.id:
                             continue
@@ -565,10 +583,10 @@ def _bundle_diags(doc: CircuitDoc) -> list[Diagnostic]:
             continue
         for w in doc.wires:
             for p in (w.points[0], w.points[-1]):
-                if _key(p[0], p[1]) != _key(*pos):
+                if point_key(p[0], p[1]) != point_key(*pos):
                     continue
                 q = other_end(w, (p[0], p[1]))
-                other = bus_at.get(_key(*q))
+                other = bus_at.get(point_key(*q))
                 pair = tuple(sorted((d.id, other.id))) if other else (d.id, w.id)
                 if pair in seen:
                     continue
@@ -587,52 +605,6 @@ def _bundle_diags(doc: CircuitDoc) -> list[Diagnostic]:
                     message=(f"{d.name} 的线束 {d.bundle_name}[{d.bundle_count}] "
                              "接到了单线上：这会把所有成员短接到同一个节点"),
                 ))
-    # 纯图形线束（Bundle）：端点接单线/单器件端口，或两个不同宽度线束对接
-    if doc.bundles:
-        pin_at: dict[tuple[float, float], Any] = {}
-        for d in doc.devices:
-            if d.type == "BUSTAP":
-                continue
-            for _pn, (px, py) in d.pin_positions().items():
-                pin_at[_key(px, py)] = d
-        wire_ends = {_key(w.points[0][0], w.points[0][1]) for w in doc.wires}
-        wire_ends |= {_key(w.points[-1][0], w.points[-1][1]) for w in doc.wires}
-        ends: dict[tuple[float, float], list[Any]] = {}
-        for b in doc.bundles:
-            for end in (b.points[0], b.points[-1]):
-                ends.setdefault(_key(end[0], end[1]), []).append(b)
-        seen_pairs: set[tuple[str, str]] = set()
-        pin_warned: set[tuple[float, float]] = set()
-        for key, items in ends.items():
-            for i, b1 in enumerate(items):
-                for b2 in items[i + 1:]:
-                    pair = tuple(sorted((b1.id, b2.id)))
-                    if pair in seen_pairs:
-                        continue
-                    seen_pairs.add(pair)
-                    if len(b1.members) != len(b2.members):
-                        out.append(Diagnostic(
-                            level="error", code="bundle_width_mismatch",
-                            message=(f"线束宽度不一致：{b1.name}[{len(b1.members)}] 与 "
-                                     f"{b2.name}[{len(b2.members)}] 直接相连"),
-                        ))
-            for b in items:
-                if key in pin_at:
-                    if key not in pin_warned:
-                        pin_warned.add(key)
-                        out.append(Diagnostic(
-                            level="warning", code="bundle_to_single",
-                            message=(f"线束 {b.name}[{len(b.members)}] 接到了单个器件端口 "
-                                     f"{pin_at[key].name}，会把成员短接到该节点"),
-                        ))
-                    continue
-                if len(items) > 1:
-                    continue
-                if key in wire_ends:
-                    out.append(Diagnostic(
-                        level="warning", code="bundle_to_single",
-                        message=f"线束 {b.name}[{len(b.members)}] 接到了单线上，会把成员短接到该节点",
-                    ))
     return out
 
 
@@ -652,10 +624,10 @@ def _structural_diags(doc: CircuitDoc, nets: list[NetInfo], pin_net: dict[str, s
                 message=f"同一网络上有多个不同网名：{', '.join(texts)}，请删掉其中一个",
             ))
         for text in texts:
-            if ":" in text and len(n.pins) == 1:
+            if re.search(r"\[\s*\d+\s*:\s*\d+\s*\]$", text):
                 out.append(Diagnostic(
-                    level="warning", code="bundle_to_single", net_id=n.id,
-                    message=f"数组线束 {text} 接到了单个器件端口，会把整组短接到这个节点",
+                    level="warning", code="range_label_scalar", net_id=n.id,
+                    message=f"网名 {text} 仍是单个网络，不会展开；逐位连接请用批量连线",
                 ))
                 break
 

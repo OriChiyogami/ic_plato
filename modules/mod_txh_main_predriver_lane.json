@@ -1,0 +1,228 @@
+{
+  "id": "mod_txh_main_predriver_lane",
+  "name": "txh_main_predriver_lane",
+  "pins": [
+    {
+      "name": "main_predriver_lane_d0",
+      "x": -60,
+      "y": -100.0,
+      "side": "left"
+    },
+    {
+      "name": "main_predriver_lane_phi0",
+      "x": -60,
+      "y": -50.0,
+      "side": "left"
+    },
+    {
+      "name": "main_predriver_lane_phi0b",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "main_predriver_lane_vdd",
+      "x": -60,
+      "y": 50.0,
+      "side": "left"
+    },
+    {
+      "name": "main_predriver_lane_vss",
+      "x": -60,
+      "y": 100.0,
+      "side": "left"
+    },
+    {
+      "name": "main_predriver_lane_u0out",
+      "x": 60,
+      "y": -90.0,
+      "side": "right"
+    },
+    {
+      "name": "main_predriver_lane_d0out",
+      "x": 60,
+      "y": -30.0,
+      "side": "right"
+    },
+    {
+      "name": "main_predriver_lane_u0outb",
+      "x": 60,
+      "y": 30.0,
+      "side": "right"
+    },
+    {
+      "name": "main_predriver_lane_d0outb",
+      "x": 60,
+      "y": 90.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_0510ae8b6f:G",
+    "net:pin:dev_fc508f788e:G",
+    "net:pin:dev_5baadfb9d8:G",
+    "net:pin:dev_fc508f788e:S",
+    "net:pin:dev_0510ae8b6f:B",
+    "net:pin:dev_70292ac4bc:D",
+    "net:pin:dev_c54885a33f:D",
+    "net:pin:dev_429409f54f:D",
+    "net:pin:dev_f39f12ff09:D"
+  ],
+  "port_names": [
+    "main_predriver_lane_d0",
+    "main_predriver_lane_phi0",
+    "main_predriver_lane_phi0b",
+    "main_predriver_lane_vdd",
+    "main_predriver_lane_vss",
+    "main_predriver_lane_u0out",
+    "main_predriver_lane_d0out",
+    "main_predriver_lane_u0outb",
+    "main_predriver_lane_d0outb"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -150.0,
+      "w": 90,
+      "h": 300,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -100.0
+        ],
+        [
+          -45,
+          -100.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -50.0
+        ],
+        [
+          -45,
+          -50.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          50.0
+        ],
+        [
+          -45,
+          50.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          100.0
+        ],
+        [
+          -45,
+          100.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -90.0
+        ],
+        [
+          60.0,
+          -90.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -30.0
+        ],
+        [
+          60.0,
+          -30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          30.0
+        ],
+        [
+          60.0,
+          30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          90.0
+        ],
+        [
+          60.0,
+          90.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txh_main_predriver_lane main_predriver_lane_d0 main_predriver_lane_phi0 main_predriver_lane_phi0b main_predriver_lane_vdd main_predriver_lane_vss main_predriver_lane_u0out main_predriver_lane_d0out main_predriver_lane_u0outb main_predriver_lane_d0outb\nmpu0_main_predriver_lane main_predriver_lane_du0 main_predriver_lane_phi0 main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=2u L=30n\nmnu0_main_predriver_lane main_predriver_lane_du0 main_predriver_lane_d0 main_predriver_lane_u0 main_predriver_lane_vss nch28 W=2.4u L=30n\nmnut0_main_predriver_lane main_predriver_lane_u0 main_predriver_lane_phi0 main_predriver_lane_vss main_predriver_lane_vss nch28 W=2.4u L=30n\nmpdt0_main_predriver_lane main_predriver_lane_dp0 main_predriver_lane_phi0b main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=5u L=30n\nmpd0_main_predriver_lane main_predriver_lane_dd0 main_predriver_lane_d0 main_predriver_lane_dp0 main_predriver_lane_vdd pch28 W=5u L=30n\nmnd0_main_predriver_lane main_predriver_lane_dd0 main_predriver_lane_phi0b main_predriver_lane_vss main_predriver_lane_vss nch28 W=1.2u L=30n\nmpu0a_main_predriver_lane main_predriver_lane_u0a main_predriver_lane_du0 main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=2u L=30n\nmnu0a_main_predriver_lane main_predriver_lane_u0a main_predriver_lane_du0 main_predriver_lane_vss main_predriver_lane_vss nch28 W=1.20u L=30n\nmpu0b_main_predriver_lane main_predriver_lane_u0p main_predriver_lane_u0a main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=2u L=30n\nmnu0b_main_predriver_lane main_predriver_lane_u0p main_predriver_lane_u0a main_predriver_lane_vss main_predriver_lane_vss nch28 W=1.20u L=30n\nmpu0c_main_predriver_lane main_predriver_lane_u0n main_predriver_lane_du0 main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=2u L=30n\nmnu0c_main_predriver_lane main_predriver_lane_u0n main_predriver_lane_du0 main_predriver_lane_vss main_predriver_lane_vss nch28 W=1.20u L=30n\nmpu0xp_main_predriver_lane main_predriver_lane_u0p main_predriver_lane_u0n main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=2u L=30n\nmnu0xp_main_predriver_lane main_predriver_lane_u0p main_predriver_lane_u0n main_predriver_lane_vss main_predriver_lane_vss nch28 W=1.20u L=30n\nmpu0xn_main_predriver_lane main_predriver_lane_u0n main_predriver_lane_u0p main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=2u L=30n\nmnu0xn_main_predriver_lane main_predriver_lane_u0n main_predriver_lane_u0p main_predriver_lane_vss main_predriver_lane_vss nch28 W=1.20u L=30n\nmpu0p2_main_predriver_lane main_predriver_lane_u0p2 main_predriver_lane_u0p main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=4u L=30n\nmnu0p2_main_predriver_lane main_predriver_lane_u0p2 main_predriver_lane_u0p main_predriver_lane_vss main_predriver_lane_vss nch28 W=2.40u L=30n\nmpu0p4_main_predriver_lane main_predriver_lane_u0out main_predriver_lane_u0p2 main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=8u L=30n\nmnu0p4_main_predriver_lane main_predriver_lane_u0out main_predriver_lane_u0p2 main_predriver_lane_vss main_predriver_lane_vss nch28 W=4.80u L=30n\nmpu0n2_main_predriver_lane main_predriver_lane_u0n2 main_predriver_lane_u0n main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=4u L=30n\nmnu0n2_main_predriver_lane main_predriver_lane_u0n2 main_predriver_lane_u0n main_predriver_lane_vss main_predriver_lane_vss nch28 W=2.40u L=30n\nmpu0n4_main_predriver_lane main_predriver_lane_u0outb main_predriver_lane_u0n2 main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=8u L=30n\nmnu0n4_main_predriver_lane main_predriver_lane_u0outb main_predriver_lane_u0n2 main_predriver_lane_vss main_predriver_lane_vss nch28 W=4.80u L=30n\nmpd0a_main_predriver_lane main_predriver_lane_d0a main_predriver_lane_dd0 main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=2u L=30n\nmnd0a_main_predriver_lane main_predriver_lane_d0a main_predriver_lane_dd0 main_predriver_lane_vss main_predriver_lane_vss nch28 W=1.20u L=30n\nmpd0b_main_predriver_lane main_predriver_lane_d0p main_predriver_lane_d0a main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=2u L=30n\nmnd0b_main_predriver_lane main_predriver_lane_d0p main_predriver_lane_d0a main_predriver_lane_vss main_predriver_lane_vss nch28 W=1.20u L=30n\nmpd0c_main_predriver_lane main_predriver_lane_d0n main_predriver_lane_dd0 main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=2u L=30n\nmnd0c_main_predriver_lane main_predriver_lane_d0n main_predriver_lane_dd0 main_predriver_lane_vss main_predriver_lane_vss nch28 W=1.20u L=30n\nmpd0xp_main_predriver_lane main_predriver_lane_d0p main_predriver_lane_d0n main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=2u L=30n\nmnd0xp_main_predriver_lane main_predriver_lane_d0p main_predriver_lane_d0n main_predriver_lane_vss main_predriver_lane_vss nch28 W=1.20u L=30n\nmpd0xn_main_predriver_lane main_predriver_lane_d0n main_predriver_lane_d0p main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=2u L=30n\nmnd0xn_main_predriver_lane main_predriver_lane_d0n main_predriver_lane_d0p main_predriver_lane_vss main_predriver_lane_vss nch28 W=1.20u L=30n\nmpd0p2_main_predriver_lane main_predriver_lane_d0p2 main_predriver_lane_d0p main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=4u L=30n\nmnd0p2_main_predriver_lane main_predriver_lane_d0p2 main_predriver_lane_d0p main_predriver_lane_vss main_predriver_lane_vss nch28 W=2.40u L=30n\nmpd0p4_main_predriver_lane main_predriver_lane_d0out main_predriver_lane_d0p2 main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=8u L=30n\nmnd0p4_main_predriver_lane main_predriver_lane_d0out main_predriver_lane_d0p2 main_predriver_lane_vss main_predriver_lane_vss nch28 W=4.80u L=30n\nmpd0n2_main_predriver_lane main_predriver_lane_d0n2 main_predriver_lane_d0n main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=4u L=30n\nmnd0n2_main_predriver_lane main_predriver_lane_d0n2 main_predriver_lane_d0n main_predriver_lane_vss main_predriver_lane_vss nch28 W=2.40u L=30n\nmpd0n4_main_predriver_lane main_predriver_lane_d0outb main_predriver_lane_d0n2 main_predriver_lane_vdd main_predriver_lane_vdd pch28 W=8u L=30n\nmnd0n4_main_predriver_lane main_predriver_lane_d0outb main_predriver_lane_d0n2 main_predriver_lane_vss main_predriver_lane_vss nch28 W=4.80u L=30n\n.ends txh_main_predriver_lane",
+  "dependencies": [],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXH 15 Unit pulse cells",
+    "devices": 42
+  }
+}

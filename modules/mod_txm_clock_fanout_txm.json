@@ -1,0 +1,253 @@
+{
+  "id": "mod_txm_clock_fanout_txm",
+  "name": "txm_clock_fanout_txm",
+  "pins": [
+    {
+      "name": "clock_fanout_tx_i",
+      "x": -60,
+      "y": -110.0,
+      "side": "left"
+    },
+    {
+      "name": "clock_fanout_tx_q",
+      "x": -60,
+      "y": -55.0,
+      "side": "left"
+    },
+    {
+      "name": "clock_fanout_tx_in",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "clock_fanout_tx_qn",
+      "x": -60,
+      "y": 55.0,
+      "side": "left"
+    },
+    {
+      "name": "clock_fanout_vdd",
+      "x": -60,
+      "y": 110.0,
+      "side": "left"
+    },
+    {
+      "name": "clock_fanout_vss",
+      "x": 60,
+      "y": -110.0,
+      "side": "right"
+    },
+    {
+      "name": "clock_fanout_rttrunk0_4",
+      "x": 60,
+      "y": -55.0,
+      "side": "right"
+    },
+    {
+      "name": "clock_fanout_rttrunk1_4",
+      "x": 60,
+      "y": 0.0,
+      "side": "right"
+    },
+    {
+      "name": "clock_fanout_rttrunk2_4",
+      "x": 60,
+      "y": 55.0,
+      "side": "right"
+    },
+    {
+      "name": "clock_fanout_rttrunk3_4",
+      "x": 60,
+      "y": 110.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_21ea55021d:buf_h_a",
+    "net:pin:dev_790f3587fc:buf_h_a",
+    "net:pin:dev_55fd4adf47:buf_h_a",
+    "net:pin:dev_87b82ce78b:buf_h_a",
+    "net:pin:dev_21ea55021d:buf_h_vdd",
+    "net:pin:dev_21ea55021d:buf_h_vss",
+    "net:pin:dev_10760a864a:buf_h_y",
+    "net:pin:dev_2b5db5ec71:buf_h_y",
+    "net:pin:dev_491c80ddd8:buf_h_y",
+    "net:pin:dev_59c61ddd8f:buf_h_y"
+  ],
+  "port_names": [
+    "clock_fanout_tx_i",
+    "clock_fanout_tx_q",
+    "clock_fanout_tx_in",
+    "clock_fanout_tx_qn",
+    "clock_fanout_vdd",
+    "clock_fanout_vss",
+    "clock_fanout_rttrunk0_4",
+    "clock_fanout_rttrunk1_4",
+    "clock_fanout_rttrunk2_4",
+    "clock_fanout_rttrunk3_4"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -165.0,
+      "w": 90,
+      "h": 330,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -110.0
+        ],
+        [
+          -45,
+          -110.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -55.0
+        ],
+        [
+          -45,
+          -55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          55.0
+        ],
+        [
+          -45,
+          55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          110.0
+        ],
+        [
+          -45,
+          110.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -110.0
+        ],
+        [
+          60.0,
+          -110.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -55.0
+        ],
+        [
+          60.0,
+          -55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          0.0
+        ],
+        [
+          60.0,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          55.0
+        ],
+        [
+          60.0,
+          55.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          110.0
+        ],
+        [
+          60.0,
+          110.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_clock_fanout_txm clock_fanout_tx_i clock_fanout_tx_q clock_fanout_tx_in clock_fanout_tx_qn clock_fanout_vdd clock_fanout_vss clock_fanout_rttrunk0_4 clock_fanout_rttrunk1_4 clock_fanout_rttrunk2_4 clock_fanout_rttrunk3_4\nxrttrunk0_0_clock_fanout clock_fanout_rttrunk0_0 clock_fanout_tx_i clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk0_1_clock_fanout clock_fanout_rttrunk0_1 clock_fanout_rttrunk0_0 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk0_2_clock_fanout clock_fanout_rttrunk0_2 clock_fanout_rttrunk0_1 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk0_3_clock_fanout clock_fanout_rttrunk0_3 clock_fanout_rttrunk0_2 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk0_4_clock_fanout clock_fanout_rttrunk0_4 clock_fanout_rttrunk0_3 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk1_0_clock_fanout clock_fanout_rttrunk1_0 clock_fanout_tx_q clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk1_1_clock_fanout clock_fanout_rttrunk1_1 clock_fanout_rttrunk1_0 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk1_2_clock_fanout clock_fanout_rttrunk1_2 clock_fanout_rttrunk1_1 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk1_3_clock_fanout clock_fanout_rttrunk1_3 clock_fanout_rttrunk1_2 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk1_4_clock_fanout clock_fanout_rttrunk1_4 clock_fanout_rttrunk1_3 clock_fanout_vdd clock_fanout_vss txh_buf_h\ncrtphase1_clock_fanout clock_fanout_rttrunk1_4 clock_fanout_vss 110f\nxrttrunk2_0_clock_fanout clock_fanout_rttrunk2_0 clock_fanout_tx_in clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk2_1_clock_fanout clock_fanout_rttrunk2_1 clock_fanout_rttrunk2_0 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk2_2_clock_fanout clock_fanout_rttrunk2_2 clock_fanout_rttrunk2_1 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk2_3_clock_fanout clock_fanout_rttrunk2_3 clock_fanout_rttrunk2_2 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk2_4_clock_fanout clock_fanout_rttrunk2_4 clock_fanout_rttrunk2_3 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk3_0_clock_fanout clock_fanout_rttrunk3_0 clock_fanout_tx_qn clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk3_1_clock_fanout clock_fanout_rttrunk3_1 clock_fanout_rttrunk3_0 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk3_2_clock_fanout clock_fanout_rttrunk3_2 clock_fanout_rttrunk3_1 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk3_3_clock_fanout clock_fanout_rttrunk3_3 clock_fanout_rttrunk3_2 clock_fanout_vdd clock_fanout_vss txh_buf_h\nxrttrunk3_4_clock_fanout clock_fanout_rttrunk3_4 clock_fanout_rttrunk3_3 clock_fanout_vdd clock_fanout_vss txh_buf_h\ncrtphase3_clock_fanout clock_fanout_rttrunk3_4 clock_fanout_vss 110f\n.ends txm_clock_fanout_txm",
+  "dependencies": [
+    ".subckt txh_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vss\nmp_inv_h inv_h_y inv_h_a inv_h_vdd inv_h_vdd pch28 W=12u L=30n\nmn_inv_h inv_h_y inv_h_a inv_h_vss inv_h_vss nch28 W=7.2u L=30n\n.ends txh_inv_h",
+    ".subckt txh_buf_h buf_h_y buf_h_a buf_h_vdd buf_h_vss\nx1_buf_h buf_h_n1 buf_h_a buf_h_vdd buf_h_vss txh_inv_h\nx2_buf_h buf_h_y buf_h_n1 buf_h_vdd buf_h_vss txh_inv_h\n.ends txh_buf_h"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 02b Four-slice clock fanout",
+    "devices": 22
+  }
+}

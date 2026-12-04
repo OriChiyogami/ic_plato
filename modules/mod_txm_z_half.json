@@ -1,0 +1,231 @@
+{
+  "id": "mod_txm_z_half",
+  "name": "txm_z_half",
+  "pins": [
+    {
+      "name": "a",
+      "x": -60,
+      "y": -100.0,
+      "side": "left"
+    },
+    {
+      "name": "out",
+      "x": -60,
+      "y": -50.0,
+      "side": "left"
+    },
+    {
+      "name": "gn",
+      "x": -60,
+      "y": 0.0,
+      "side": "left"
+    },
+    {
+      "name": "gp",
+      "x": -60,
+      "y": 50.0,
+      "side": "left"
+    },
+    {
+      "name": "nrz",
+      "x": -60,
+      "y": 100.0,
+      "side": "left"
+    },
+    {
+      "name": "pam3",
+      "x": 60,
+      "y": -90.0,
+      "side": "right"
+    },
+    {
+      "name": "pam4",
+      "x": 60,
+      "y": -30.0,
+      "side": "right"
+    },
+    {
+      "name": "vdd",
+      "x": 60,
+      "y": 30.0,
+      "side": "right"
+    },
+    {
+      "name": "vss",
+      "x": 60,
+      "y": 90.0,
+      "side": "right"
+    }
+  ],
+  "port_net_ids": [
+    "net:pin:dev_9a3a0061ea:D",
+    "net:pin:dev_c3734a00d8:2",
+    "net:pin:dev_0e12b69167:G",
+    "net:pin:dev_e115821dc9:G",
+    "net:pin:dev_9ffcbd4b29:inv_b_a",
+    "net:pin:dev_d4ee8f8c25:inv_b_a",
+    "net:pin:dev_f1c4b40c77:inv_b_a",
+    "net:pin:dev_9ffcbd4b29:inv_b_vdd",
+    "net:pin:dev_9ffcbd4b29:inv_b_vss"
+  ],
+  "port_names": [
+    "a",
+    "out",
+    "gn",
+    "gp",
+    "nrz",
+    "pam3",
+    "pam4",
+    "vdd",
+    "vss"
+  ],
+  "shapes": [
+    {
+      "k": "rect",
+      "x": -45,
+      "y": -150.0,
+      "w": 90,
+      "h": 300,
+      "fill": "#ffffff",
+      "w_line": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -100.0
+        ],
+        [
+          -45,
+          -100.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          -50.0
+        ],
+        [
+          -45,
+          -50.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          0.0
+        ],
+        [
+          -45,
+          0.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          50.0
+        ],
+        [
+          -45,
+          50.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          -60.0,
+          100.0
+        ],
+        [
+          -45,
+          100.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -90.0
+        ],
+        [
+          60.0,
+          -90.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          -30.0
+        ],
+        [
+          60.0,
+          -30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          30.0
+        ],
+        [
+          60.0,
+          30.0
+        ]
+      ],
+      "w": 2
+    },
+    {
+      "k": "line",
+      "pts": [
+        [
+          45,
+          90.0
+        ],
+        [
+          60.0,
+          90.0
+        ]
+      ],
+      "w": 2
+    }
+  ],
+  "subckt": ".subckt txm_z_half a out gn gp nrz pam3 pam4 vdd vss\nxenlha enlh_an nrz vdd vss txh_inv_b\nxenlhb enlh_bn pam3 vdd vss txh_inv_b\nxenlh enlh enlh_an enlh_bn vdd vss txh_nand2_b\nxena en_an enlh vdd vss txh_inv_b\nxenb en_bn pam4 vdd vss txh_inv_b\nxen en en_an en_bn vdd vss txh_nand2_b\nxenbar enb en vdd vss txh_inv_b\nmenablen a en drv vss nch28 W=20u L=30n\nmenablep a enb drv vdd pch28 W=32u L=30n\nrmain drv out 158\nxnrz nrzb nrz vdd vss txh_inv_b\nmnrzn drv nrz nrz_r vss nch28 W=10u L=30n\nmnrzp drv nrzb nrz_r vdd pch28 W=16u L=30n\nrnrz nrz_r out 28\nxpam4 pam4b pam4 vdd vss txh_inv_b\nmpam4n drv pam4 pam4_r vss nch28 W=10u L=30n\nmpam4p drv pam4b pam4_r vdd pch28 W=16u L=30n\nrpam4 pam4_r out 295\nrfi drv fa 100\nmfinen fa gn fb vss nch28 W=4u L=30n\nmfinep fa gp fb vdd pch28 W=6.4u L=30n\nrfo fb out 120\n.ends txm_z_half",
+  "dependencies": [
+    ".subckt txh_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vss\nmp_inv_b inv_b_y inv_b_a inv_b_vdd inv_b_vdd pch28 W=4.0u L=30n\nmn_inv_b inv_b_y inv_b_a inv_b_vss inv_b_vss nch28 W=2.4u L=30n\n.ends txh_inv_b",
+    ".subckt txh_nand2_b nand2_b_y nand2_b_a nand2_b_b nand2_b_vdd nand2_b_vss\nmp1_nand2_b nand2_b_y nand2_b_a nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmp2_nand2_b nand2_b_y nand2_b_b nand2_b_vdd nand2_b_vdd pch28 W=4.0u L=30n\nmn1_nand2_b nand2_b_y nand2_b_a nand2_b_n1 nand2_b_vss nch28 W=2.4u L=30n\nmn2_nand2_b nand2_b_n1 nand2_b_b nand2_b_vss nand2_b_vss nch28 W=2.4u L=30n\n.ends txh_nand2_b"
+  ],
+  "libs": [
+    "lib_predictive28"
+  ],
+  "source": {
+    "project": "TXM 07i Ballasts for half-width SST",
+    "devices": 22
+  }
+}

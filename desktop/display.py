@@ -24,3 +24,25 @@ def segment_rect_interval(a: list[float], b: list[float],
         if low > high:
             return None
     return max(0.0, low), min(1.0, high)
+
+
+def edge_targets(start, ends, bounds):
+    """Group offscreen destinations by the edge reached by the guide ray."""
+    left, top, right, bottom = bounds
+    x = max(left, min(start[0], right))
+    y = max(top, min(start[1], bottom))
+    edges = {}
+    for ex, ey in ends:
+        dx, dy = ex-x, ey-y
+        tx = (left-x if dx < 0 else right-x) / dx if dx else float("inf")
+        ty = (top-y if dy < 0 else bottom-y) / dy if dy else float("inf")
+        if tx <= ty:
+            side = (-1 if dx < 0 else 1, 0)
+        else:
+            side = (0, -1 if dy < 0 else 1)
+        t = min(tx, ty)
+        hit = (x + dx*t, y + dy*t)
+        distance = abs(dx) + abs(dy)
+        count, nearest, pos = edges.get(side, (0, distance, hit))
+        edges[side] = (count+1, distance, hit) if distance < nearest else (count+1, nearest, pos)
+    return [(side, pos, count) for side, (count, _, pos) in edges.items()]

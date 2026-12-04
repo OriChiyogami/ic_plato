@@ -53,6 +53,7 @@ def update_block(dev: Device, new_mod: dict[str, Any], symbol_mode: str = "auto"
     dev.block_name = new_mod.get("name")
     dev.block_module = new_mod.get("id") or dev.block_module
     dev.block_source_project_id = new_mod.get("source_project_id") or dev.block_source_project_id
+    dev.block_source_worktree_id = new_mod.get("source_worktree_id") or dev.block_source_worktree_id
     dev.block_source_version = new_mod.get("source_version") or dev.block_source_version
     dev.block_source_hash = new_mod.get("source_hash") or dev.block_source_hash
     return pin_changed

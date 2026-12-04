@@ -154,6 +154,7 @@ class Device(BaseModel):
     block_dependencies: list[str] = Field(default_factory=list)  # 嵌套子模块定义
     block_libs: list[str] = Field(default_factory=list)   # 模块内部用到的模型库
     block_source_project_id: str | None = None
+    block_source_worktree_id: str | None = None
     block_source_version: int | None = None
     block_source_hash: str | None = None
 
@@ -272,11 +273,21 @@ class Device(BaseModel):
     def spice_node_order(self) -> list[str]:
         return [p[0] for p in self.symbol["pins"]]
 
+    def pin_directions(self) -> dict[str, tuple[float, float]]:
+        if self.type not in ("BLOCK", "BUSTAP"):
+            return symbols.pin_dirs(self.type, self.layout.model_dump())
+        sides = {"left": (-1., 0.), "right": (1., 0.), "top": (0., -1.), "bottom": (0., 1.)}
+        pins = ((p["name"], p.get("side", "left")) for p in self.block_pins) if self.type == "BLOCK" else (
+            (pin[0], pin[3]) for pin in self.symbol["pins"])
+        return {name: symbols.rotate_vec(*sides.get(side, sides["left"]), self.layout.rot, self.layout.mirror)
+                for name, side in pins}
+
 
 class Wire(BaseModel):
     id: str
     points: list[list[float]]
     width: float = 2.0
+    open_ends: tuple[bool, bool] | None = None
 
     @field_validator("points")
     @classmethod
@@ -415,6 +426,11 @@ class Probe(BaseModel):
     color: str = "#dc2626"
 
 
+class LayoutGroup(BaseModel):
+    id: str
+    device_ids: list[str]  # First member is the pivot, including after a reload.
+
+
 class CircuitDoc(BaseModel):
     schema_version: int = 2
     name: str = "untitled"
@@ -422,6 +438,7 @@ class CircuitDoc(BaseModel):
     wires: list[Wire] = Field(default_factory=list)
     labels: list[Label] = Field(default_factory=list)
     arrays: list[DeviceArray] = Field(default_factory=list)
+    layout_groups: list[LayoutGroup] = Field(default_factory=list)
     bundles: list[Bundle] = Field(default_factory=list)
     probes: list[Probe] = Field(default_factory=list)
     notes: str = ""
@@ -429,6 +446,7 @@ class CircuitDoc(BaseModel):
     raw_spice: str = ""
     raw_spice_sha256: str = ""
     spice_import: dict[str, Any] | None = None
+    anonymous_names: dict[str, str] | None = None  # stable SPICE names, not electrical aliases
 
     # ---- 查询辅助 ----
     def device(self, dev_id: str) -> Device | None:
@@ -447,6 +465,9 @@ class CircuitDoc(BaseModel):
     def array_of(self, device_id: str) -> DeviceArray | None:
         return next((a for a in self.arrays if device_id in a.device_ids), None)
 
+    def layout_group_of(self, device_id: str) -> LayoutGroup | None:
+        return next((g for g in self.layout_groups if device_id in g.device_ids), None)
+
     def bundle(self, bundle_id: str) -> Bundle | None:
         return next((b for b in self.bundles if b.id == bundle_id), None)
 
@@ -454,7 +475,8 @@ class CircuitDoc(BaseModel):
     def canonical_json(self) -> str:
         """规范化 JSON：用于计算内容哈希（布局不影响仿真，但计入版本）。"""
         return json.dumps(
-            self.model_dump(mode="json", exclude_none=True),
+            self.model_dump(mode="json", exclude_none=True,
+                            exclude=None if self.layout_groups else {"layout_groups"}),
             sort_keys=True, ensure_ascii=False, separators=(",", ":"),
         )
 
@@ -486,15 +508,17 @@ class CircuitDoc(BaseModel):
         payload = {
             "devices": sorted(devices, key=lambda x: x["id"]),
             "wires": sorted(
-                [[[round(p[0], 3), round(p[1], 3)] for p in w.points] for w in self.wires]
+                [[[round(p[0], 3), round(p[1], 3)] for p in w.points] for w in self.wires if not self.raw_spice]
             ),
             "labels": sorted([
                 [l.text, round(l.resolved_xy(self)[0], 3), round(l.resolved_xy(self)[1], 3)]
-                for l in self.labels
+                for l in self.labels if not self.raw_spice
             ]),
             "raw_spice_sha256": self.raw_spice_sha256,
             "spice_import": self.spice_import,
         }
+        if self.anonymous_names:
+            payload["anonymous_names"] = self.anonymous_names
         return hashlib.sha256(
             json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")
         ).hexdigest()
@@ -530,12 +554,16 @@ class Diagnostic(BaseModel):
     wire_id: str | None = None
     net_id: str | None = None
     label_id: str | None = None
+    point: tuple[float, float] | None = None
 
 
 class CircuitView(BaseModel):
     doc: CircuitDoc
     nets: list[NetInfo]
     pin_net: dict[str, str] = Field(default_factory=dict)  # "devid:pin" -> net id
+    pin_island: dict[str, str] = Field(default_factory=dict)  # before name-based unions
+    wire_island: dict[str, str] = Field(default_factory=dict, exclude=True)
+    label_island: dict[str, str] = Field(default_factory=dict, exclude=True)
     junctions: list[list[float]] = Field(default_factory=list)
     diagnostics: list[Diagnostic] = Field(default_factory=list)
     has_errors: bool = False
