@@ -277,10 +277,18 @@ class Store:
         self.root.mkdir(parents=True, exist_ok=True)
         self.projects: dict[str, Project] = {}
         self.active: Project | None = None
+        from .project_catalog import ProjectCatalog
+        self.catalog = ProjectCatalog(self.root, self.list, self._edit_lock)
         self._bootstrap_examples()
 
     # ---- 创建/打开 ----
-    def create(self, name: str) -> Project:
+    def create(self, name: str, *, group_id: str | None = None) -> Project:
+        with self._edit_lock:
+            return self._create(name, group_id)
+
+    def _create(self, name: str, group_id: str | None) -> Project:
+        if group_id is not None:
+            self.catalog.check_destination(group_id)
         name = str(name or "").strip() or "untitled"
         low = name.lower()
         if any(str(p.get("name", "")).strip().lower() == low for p in self.list()):
@@ -292,27 +300,37 @@ class Store:
         proj = Project(id=pid, name=name, path=p, doc=doc, version=0)
         proj.save_doc()
         proj.append_history(Revision(0, _now(), "system", "创建工程", [], doc.content_hash()))
+        if group_id is not None:
+            self.catalog.update_circuit(pid, group_id=group_id)
         self.projects[pid] = proj
         self.active = proj
         return proj
 
     def delete(self, pid: str) -> None:
-        proj = self.projects.get(pid)
-        if proj is None:
-            p = self.root / pid
-            if not p.is_dir():
+        with self._edit_lock:
+            # Only remove a verified direct child representing this exact circuit.
+            if not any(entry["id"] == pid for entry in self.list()) or Path(pid).name != pid:
                 raise FileNotFoundError(pid)
-        else:
-            p = proj.path
-        if self.active and self.active.id == pid:
-            others = [x for x in self.list() if x["id"] != pid]
-            self.active = None
-            if others:
-                self.open(others[0]["id"])
-        self.projects.pop(pid, None)
-        shutil.rmtree(p, ignore_errors=True)
-        if self.active is None:
-            self.create("untitled")
+            path = self.root / pid
+            if path.resolve() != self.root.resolve() / pid or not (path / "project.json").is_file():
+                raise FileNotFoundError(pid)
+            shutil.rmtree(path)
+            self.projects.pop(pid, None)
+            self.catalog.remove_circuit(pid)
+            if self.active and self.active.id == pid:
+                self.active = None
+                self.open_latest()
+
+    def open_latest(self) -> Project:
+        visible = [c for p in self.catalog.tree() for c in p["circuits"]]
+        if visible:
+            return self.open(max(visible, key=lambda c: c["modified"])["id"])
+        names = {p["name"].strip().lower() for p in self.list()}
+        name, suffix = "untitled", 1
+        while name in names:
+            name = f"untitled_{suffix}"
+            suffix += 1
+        return self.create(name)
 
     # ------------------------------------------------------------------
     # Worktree 迁移与切换

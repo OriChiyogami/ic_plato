@@ -218,11 +218,7 @@ def _open_latest() -> None:
     """服务启动时自动打开最近的工程，避免空白/报错。"""
     if store.active is not None:
         return
-    items = store.list()
-    if items:
-        store.open(items[0]["id"])
-    else:
-        store.create("untitled")
+    store.open_latest()
 
 
 _open_latest()
@@ -339,12 +335,15 @@ def list_projects() -> dict[str, Any]:
 
 class NewProject(BaseModel):
     name: str = "untitled"
+    group_id: str | None = None
 
 
 @app.post("/api/projects")
 def create_project(body: NewProject) -> dict[str, Any]:
     try:
-        proj = store.create(body.name or "untitled")
+        proj = store.create(body.name or "untitled", group_id=body.group_id)
+    except FileNotFoundError:
+        raise _bad("项目不存在", 404) from None
     except ValueError as e:
         raise _bad(str(e), 409, {"code": "project_exists"}) from None
     return _project_payload(proj)
@@ -357,6 +356,66 @@ def delete_project(pid: str) -> dict[str, Any]:
     except FileNotFoundError:
         raise _bad("工程不存在", 404) from None
     return {"deleted": pid, "active": store.active.id if store.active else None}
+
+
+class WorkspaceProjectBody(BaseModel):
+    name: str
+
+
+class WorkspaceProjectUpdateBody(BaseModel):
+    name: str | None = None
+    archived: bool | None = None
+
+
+class WorkspaceCircuitUpdateBody(BaseModel):
+    group_id: str | None = None
+    archived: bool | None = None
+
+
+@app.get("/api/workspace/tree")
+def workspace_tree(include_archived: bool = False) -> dict[str, Any]:
+    return {"projects": store.catalog.tree(include_archived=include_archived)}
+
+
+@app.post("/api/workspace/projects")
+def workspace_project_create(body: WorkspaceProjectBody) -> dict[str, Any]:
+    try:
+        return {"project": store.catalog.create_project(body.name)}
+    except ValueError as e:
+        raise _bad(str(e), 409) from None
+
+
+@app.patch("/api/workspace/projects/{group_id}")
+def workspace_project_update(group_id: str, body: WorkspaceProjectUpdateBody) -> dict[str, Any]:
+    try:
+        return {"project": store.catalog.update_project(
+            group_id, name=body.name, archived=body.archived)}
+    except FileNotFoundError:
+        raise _bad("项目不存在", 404) from None
+    except ValueError as e:
+        raise _bad(str(e), 409) from None
+
+
+@app.delete("/api/workspace/projects/{group_id}")
+def workspace_project_delete(group_id: str) -> dict[str, Any]:
+    try:
+        store.catalog.delete_project(group_id)
+    except FileNotFoundError:
+        raise _bad("项目不存在", 404) from None
+    except ValueError as e:
+        raise _bad(str(e), 409) from None
+    return {"deleted": group_id}
+
+
+@app.patch("/api/workspace/circuits/{pid}")
+def workspace_circuit_update(pid: str, body: WorkspaceCircuitUpdateBody) -> dict[str, Any]:
+    try:
+        store.catalog.update_circuit(pid, group_id=body.group_id, archived=body.archived)
+    except FileNotFoundError:
+        raise _bad("项目或电路图不存在", 404) from None
+    except ValueError as e:
+        raise _bad(str(e), 409) from None
+    return {"circuit_id": pid, "updated": True}
 
 
 @app.post("/api/projects/{pid}/open")
@@ -2201,6 +2260,10 @@ class ImportBody(BaseModel):
     base_version: int
     port_labels: dict[str, str] | None = None
     dry_run: bool = False
+    flatten_subckts: bool = True
+    merge_parallel: bool = True
+    hide_bulk_wires: bool = True
+    label_global_nets: bool = True
 
 
 class ImportNetlistBody(BaseModel):
@@ -2208,6 +2271,7 @@ class ImportNetlistBody(BaseModel):
     base_version: int
     dry_run: bool = False
     project_name: str | None = None
+    include_dirs: list[str] = []
 
 
 @app.post("/api/import/netlist")
@@ -2225,7 +2289,7 @@ def import_netlist(body: ImportNetlistBody) -> dict[str, Any]:
                     "current_version": existing["version"]})
 
     try:
-        parsed = parse_deck(body.path, project_name, registry)
+        parsed = parse_deck(body.path, project_name, registry, body.include_dirs)
     except DeckImportError as e:
         raise _bad(str(e), 422, {"code": "import_unsupported", "diagnostics": e.diagnostics}) from None
     except Exception as e:  # noqa: BLE001
@@ -2284,9 +2348,17 @@ def import_subckt(body: ImportBody) -> dict[str, Any]:
         raise _bad(f"{lib.name} 里没有 .subckt 单元，不能作为导入源", 422)
 
     try:
-        flat = flatten(registry, lib, body.subckt,
-                       port_map=dict(body.port_labels or {}))
-        ops, warns = build_ops(flat, registry, lib, body.port_labels)
+        flat = flatten(
+            registry, lib, body.subckt,
+            port_map=dict(body.port_labels or {}),
+            flatten_subckts=body.flatten_subckts,
+            merge_parallel=body.merge_parallel,
+        )
+        ops, warns = build_ops(
+            flat, registry, lib, body.port_labels,
+            hide_bulk_wires=body.hide_bulk_wires,
+            label_global_nets=body.label_global_nets,
+        )
     except ImportError_ as e:
         raise _bad(str(e), 422, {"code": "import_unsupported"}) from None
 

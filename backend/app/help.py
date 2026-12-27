@@ -25,7 +25,7 @@ SECTIONS: list[tuple[str, str]] = [
     ("actions", "AI 动作目录：鼠标/键盘可做动作到 HTTP / ops / UI 命令的映射"),
     ("paper", "论文仿真：P0 参考眼高/配方、P1/P2 能力矩阵与未实现边界"),
     ("measure", "PAM3/PAM4、DAC、PLL、Pnoise 测量入口与口径"),
-    ("projects", "工程 Worktree、Check/Save、封装树、重新封装与 BLOCK 来源"),
+    ("projects", "项目目录、电路图、Worktree、Check/Save 与封装树"),
     ("policy", "权限策略与审阅流程"),
     ("errors", "错误码与常见失败原因"),
     ("flow", "推荐调用顺序（含代码片段）"),
@@ -72,8 +72,11 @@ def _op_specs() -> dict[str, dict[str, Any]]:
         "split_wire": {"class": "topology", "fields": {"wire_id": "导线 id", "x": "结点 x", "y": "结点 y"},
                         "note": "在导线内部插入显式结点并拆成两段"},
         "clean_wires": {"class": "topology", "fields": {}, "note": "裁剪悬空线头、删除游离导线、合并冗余分段；保留有意断开的线头。"},
-        "arrange_sheet": {"class": "topology", "fields": {"device_ids": "可选，局部重排的器件 id 列表"},
-                          "note": "不传则全局重排，布局锁定组作为整体移动；局部不移动区外器件或已锁定的组。保留引脚网络和 SPICE 节点名。"},
+        "arrange_sheet": {"class": "topology", "fields": {
+            "device_ids": "可选，局部重排的器件 id 列表",
+            "layout_hint": "可选语义提示：{net_roles, flow_order, symmetry_pairs, prefer_label_nets, hide_bulk_ties}（器件可用名或 id）"},
+            "example": '{"op":"arrange_sheet","layout_hint":{"net_roles":{"AVDD":"power","VBIAS":"control"},"flow_order":["M1","M2"],"symmetry_pairs":[["ML","MR"]]}}',
+            "note": "不传则全局重排，布局锁定组作为整体移动；局部不移动区外器件或已锁定的组。未命中精确模板的 MOS 会走 D-S 纵向分层 + G->D 横向流兜底，并保留引脚网络和 SPICE 节点名。"},
         "connect_pins": {"class": "topology", "fields": {
             "from": "{device,pin}", "to": "{device,pin}", "waypoints": "可选折点"},
             "example": '{"op":"connect_pins","from":{"device":"V1","pin":"p"},"to":{"device":"R1","pin":"1"}}'},
@@ -186,7 +189,7 @@ def _symbol_table() -> list[dict[str, Any]]:
 def _text(topic: str, registry: LibraryRegistry, app) -> str:
     if topic == "raw_import":
         return (
-            "POST /api/import/netlist {path, base_version:0, dry_run:true, project_name?}。"
+            "POST /api/import/netlist {path, base_version:0, dry_run:true, project_name?, include_dirs?}。"
             "该入口只在完整解析成功后建立独立工程；不修改源文件，不覆盖同名工程，不改当前活动工程。\n"
             "dry_run 返回源文件 SHA-256、行数、include 哈希、顶层器件、递归 X 展开数和 K 互感数。"
             "语法不支持时返回 422 diagnostics，每项包含 file/line/statement/message；不会静默跳过。\n"
@@ -349,6 +352,12 @@ def _text(topic: str, registry: LibraryRegistry, app) -> str:
         return "\n".join(lines)
     if topic == "projects":
         return (
+            "项目目录：GET /api/workspace/tree?include_archived=true（默认隐藏归档）。\n"
+            "  POST /api/workspace/projects {name}；PATCH /api/workspace/projects/{group_id} {name?,archived?}。\n"
+            "  DELETE /api/workspace/projects/{group_id}：移除容器，电路图保留在未归类。\n"
+            "  PATCH /api/workspace/circuits/{pid} {group_id?,archived?}：移入项目或归档、恢复单图。\n"
+            "兼容接口 /api/projects 操作的是电路图，电路和仿真的 project_id 仍使用原 proj_… ID；"
+            "新建电路图 POST /api/projects {name,group_id?}。归档不改变电路版本与仿真结果。\n"
             "Worktree（完整独立 CircuitDoc）：\n"
             "  GET  /api/projects/{pid}/worktrees\n"
             "  POST /api/projects/{pid}/worktrees {name}\n"

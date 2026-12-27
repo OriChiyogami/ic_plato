@@ -9,6 +9,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from .connectivity import SegmentIndex, build_view, on_segment, point_key
 from .editor_cmos import place_cmos
+from .editor_layered import place_layered_mos
 from .editor_layout import RigidMove, group_wires, island_members, remember_node_names
 from .keepout import keepout_rect, obstacles, path_clear, placement_rect, rect_overlap, route_segment, simplify_points
 from .model import Label, Wire
@@ -1031,7 +1032,7 @@ def _apply_net_labels(doc, before, frozen, fixed_wires, stable, local):
                 doc.labels.append(Label(id=_id("lbl", wid, text), text=text, x=x, y=y))
 
 
-def plan_arrangement(doc, before=None, *, registry=None, device_ids=None):
+def plan_arrangement(doc, before=None, *, registry=None, device_ids=None, layout_hint=None):
     before = before or build_view(doc)
     if any(d.code in {"net_label_conflict", "conflicting_labels", "spice_node_conflict", "node_name_collision"}
            for d in before.diagnostics):
@@ -1090,6 +1091,10 @@ def plan_arrangement(doc, before=None, *, registry=None, device_ids=None):
     cells, rows, supply_trunks = place_cmos(out, before, movable, blocks, LABEL_ROLES, registry)
     reposition = {did for did in movable if devs[did].type in PASSIVES}
     fixed_devs.update(cells)
+    layered, layered_boxes = place_layered_mos(out, before, devs.keys() - fixed_devs - group_members,
+                                               blocks + rows, LABEL_ROLES, layout_hint=layout_hint)
+    fixed_devs.update(layered)
+    rows = rows + layered_boxes
     fixed_devs.update(_place_passives(before, devs, devs.keys() - fixed_devs - group_members,
                                      artwork + _wire_bounds(out.wires) + [placement_rect(devs[d]) for d in fixed_devs]))
 

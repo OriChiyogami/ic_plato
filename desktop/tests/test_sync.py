@@ -101,22 +101,38 @@ class DesktopSyncTests(unittest.TestCase):
             self.assertEqual(self.window.ws.project.id, child.id)
         self.assertFalse((child.path / "netlist.cir").exists())
 
-    def test_project_picker_filters_without_grouping_and_opens_with_enter(self):
+    def test_project_picker_expands_filters_and_opens_circuits(self):
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest
         from desktop.project_manager import ProjectManagerDialog
 
-        p = self.api.store.create("TXM Search Half Width Open Target")
-        recent = self.api.store.create("TXM Search Recent")
+        c = self.api.store.catalog
+        group = c.create_project("Project tree check")["id"]
+        p = self.api.store.create("TXM Search Half Width Open Target", group_id=group)
+        recent = self.api.store.create("TXM Search Recent", group_id=group)
+        archived = self.api.store.create("TXM Search Archived", group_id=group)
+        c.update_circuit(archived.id, archived=True)
         self.window = self.MainWindow()
-        dlg = ProjectManagerDialog(self.window.ws, [recent.id], None, None, self.window)
+        dlg = ProjectManagerDialog(self.window.ws, [recent.id, archived.id], None, None, self.window)
+        item = dlg.tree.topLevelItem(0)
+        self.assertEqual(item.data(0, Qt.UserRole), group)
+        self.assertEqual(item.childCount(), 2)
+        self.assertFalse(item.isExpanded())
+        dlg._open()
+        self.assertTrue(item.isExpanded())
+        dlg._open()
+        self.assertFalse(item.isExpanded())
         dlg.tabs.setCurrentIndex(1)
         self.assertEqual(dlg.tree.topLevelItemCount(), 1)
+        self.assertEqual(dlg.tree.topLevelItem(0).childCount(), 1)
         self.assertEqual(dlg._selected_id(), recent.id)
+        dlg.tabs.setCurrentIndex(2)
+        self.assertEqual(dlg._selected_id(), archived.id)
         dlg.tabs.setCurrentIndex(0)
         dlg.search.setText("width search")
         self.assertEqual(dlg.tree.topLevelItemCount(), 1)
-        self.assertEqual(dlg.tree.topLevelItem(0).childCount(), 0)
+        self.assertEqual(dlg.tree.topLevelItem(0).childCount(), 1)
+        self.assertTrue(dlg.tree.topLevelItem(0).isExpanded())
         QTest.keyClick(dlg.search, Qt.Key_Return)
         self.assertEqual(dlg.chosen, p.id)
 

@@ -317,3 +317,18 @@ input:focus, select:focus { outline: 2px solid #bfdbfe; border-color: #93c5fd; }
   .tab-body, .drag-hint { animation: panel-in .14s ease-out; }
   @keyframes panel-in { from { opacity: .35; transform: translateY(3px); } }
 }
+
+.project-catalog { width: min(850px, 90vw); max-height: 80vh; color: inherit; }
+.project-catalog::backdrop { background: #0f172a88; }
+.project-catalog header, .catalog-toolbar, .catalog-actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+}
+.project-catalog header { justify-content: space-between; }
+.project-catalog fieldset { border: 0; padding: 0; margin: 0; }
+.project-catalog details { padding: 8px; border: 1px solid #dbe2ea; margin: 6px 0; }
+.project-catalog summary { cursor: pointer; }
+.project-catalog .catalog-actions { margin: 8px 0 0; }
+.project-catalog ul { padding: 0 0 0 12px; margin: 6px 0 0; list-style: none; }
+.project-catalog li { display: grid; grid-template-columns: minmax(140px, 1fr) auto auto auto; gap: 4px; margin: 4px 0; }
+.project-catalog li > button:first-child { text-align: left; white-space: normal; }
+.project-catalog [aria-current="true"] { font-weight: bold; }

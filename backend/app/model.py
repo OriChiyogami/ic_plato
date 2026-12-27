@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from . import symbols, units
 
-DeviceType = Literal["R", "C", "L", "V", "I", "NMOS", "PMOS", "GND", "BLOCK", "BUSTAP", "K"]
+DeviceType = Literal["R", "C", "L", "V", "I", "E", "NMOS", "PMOS", "GND", "BLOCK", "BUSTAP", "K"]
 
 
 def new_id(prefix: str) -> str:

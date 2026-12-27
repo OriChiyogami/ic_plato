@@ -270,7 +270,8 @@ def apply_ops(
                 out.summary.append("清理悬空线头、游离导线和多余分段")
             elif name == "arrange_sheet":
                 ids = op.get("device_ids")
-                work = out.doc = plan_arrangement(work, registry=registry, device_ids=ids).doc
+                hint = op.get("layout_hint")
+                work = out.doc = plan_arrangement(work, registry=registry, device_ids=ids, layout_hint=hint).doc
                 out.summary.append("局部智能重排" if ids is not None else "智能重排原理图")
             elif name in ("add_bundle", "add_bus"):
                 _add_bundle(work, op, out)

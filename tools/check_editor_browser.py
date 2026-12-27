@@ -17,7 +17,8 @@ def check(home: str) -> None:
     from app.model import CircuitDoc, Device, Layout, Wire
 
     other = store.require()
-    project = store.create("Browser drag")
+    group = store.catalog.create_project("Browser check")
+    project = store.create("Browser drag", group_id=group["id"])
     original = CircuitDoc(name=project.name, devices=[
         Device(id=name, name=name, type="R", layout=Layout(x=x, y=0), params={"r": "1k"})
         for name, x in (("R1", 0), ("R2", 160))], wires=[
@@ -37,6 +38,24 @@ def check(home: str) -> None:
                 errors = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(url, wait_until="networkidle")
+                page.get_by_title("项目管理器").click()
+                catalog = page.get_by_role("dialog", name="项目管理器")
+                row = catalog.locator("details").filter(has=page.locator("summary").filter(has_text="Browser check"))
+                schematic = row.get_by_role("button", name="Browser drag · v1")
+                expect(schematic).not_to_be_visible()
+                row.locator("summary").click()
+                expect(schematic).to_be_visible()
+                row.get_by_role("button", name="归档项目", exact=True).click()
+                expect(row).to_have_count(0)
+                catalog.locator('label').filter(has_text="已归档").locator("input").check()
+                row.locator("summary").click()
+                expect(schematic).to_be_visible()
+                row.get_by_role("button", name="恢复项目").click()
+                expect(row).to_have_count(0)
+                catalog.locator('label').filter(has_text="已归档").locator("input").uncheck()
+                row.locator("summary").click()
+                schematic.click()
+                expect(catalog).not_to_be_visible()
                 sheet = page.locator(".canvas-wrap > svg > g")
                 wire = sheet.locator(":scope > polyline")
                 before = wire.get_attribute("points")
@@ -79,7 +98,7 @@ def check(home: str) -> None:
                 page.mouse.move(*point(40, 20))
                 with page.expect_response(f"**/api/project?project_id={project.id}"):
                     page.mouse.up()
-                expect(page.locator(".proj-select")).to_have_value(project.id)
+                expect(page.get_by_title("项目管理器")).to_contain_text(project.name)
                 expect(sheet.get_by_text("2k", exact=True)).to_be_visible()
                 assert project.version == 4 and project.doc.device("R1").layout.x == 0
                 assert store.active is other and other.version == 0
@@ -93,4 +112,4 @@ def check(home: str) -> None:
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="icplato-browser-") as tmp:
         check(tmp)
-    print("Browser OK: preview, Escape, drop, undo and stale edit; second project unchanged.")
+    print("Browser OK: project tree/archive/restore, preview, Escape, drop, undo and stale edit; second project unchanged.")

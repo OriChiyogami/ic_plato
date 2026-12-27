@@ -11,10 +11,15 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/projects` | 工程列表 |
-| POST | `/api/projects` | 新建工程 `{name}` |
-| POST | `/api/projects/{pid}/open` | 打开工程 |
-| DELETE | `/api/projects/{pid}` | 删除工程 |
+| GET | `/api/workspace/tree?include_archived=false` | 项目及其所属电路图；默认不显示归档 |
+| POST | `/api/workspace/projects` | 新建项目 `{name}`，返回目录 `group_id`（字段 `id`） |
+| PATCH | `/api/workspace/projects/{group_id}` | 修改项目名称或归档状态 `{name?, archived?}` |
+| DELETE | `/api/workspace/projects/{group_id}` | 删除项目容器；其中的电路图进入「未归类」 |
+| PATCH | `/api/workspace/circuits/{pid}` | 移动、归档或恢复一张图 `{group_id?, archived?}`；`group_id=unfiled` 移出项目 |
+| GET | `/api/projects` | 兼容接口：平铺列出所有电路图 |
+| POST | `/api/projects` | 新建电路图 `{name, group_id?}`；未指定时进入「未归类」 |
+| POST | `/api/projects/{pid}/open` | 按 ID 打开电路图 |
+| DELETE | `/api/projects/{pid}` | 永久删除指定电路图及其数据 |
 | GET | `/api/project?project_id=...` | 指定工程；省略 ID 为当前活动工程 |
 | POST | `/api/project/save` | 保存草稿 |
 | POST | `/api/project/check` | 检查，不标记 checked |
@@ -23,6 +28,8 @@
 | GET | `/api/projects/{pid}/worktrees` | Worktree 列表 |
 | POST | `/api/projects/{pid}/worktrees` | `{name}` 新建完整副本 |
 | POST | `/api/projects/{pid}/worktrees/{wid}/switch` | `?force=false` 切换 |
+
+目录接口只改 `projects/workspace.json`，不修改电路版本或电气哈希。旧 API 的 `pid` / `project_id` 仍是电路图的 `proj_…` ID，不能传项目目录的 `group_id`。归档项目会同时隐藏子图；恢复项目不会取消单张图的独立归档。
 
 Check 请求：
 

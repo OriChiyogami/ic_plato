@@ -169,6 +169,14 @@ def device_line(dev: Device, view: CircuitView) -> str:
                 base += f" AC {dev.params['ac']}"
         return base
 
+    if t == "E":
+        pins = [dev.spice_nodes.get(pin) or _node_of(view, dev, pin)
+                for pin in ("out_p", "out_n", "ctrl_p", "ctrl_n")]
+        gain = dev.params.get("gain")
+        if not gain:
+            raise NetlistError(f"{name} 缺少 gain 值")
+        return f"{name} {' '.join(pins)} {gain}"
+
     if t == "BLOCK":
         if not dev.block_name or not dev.block_pins:
             raise NetlistError(f"{name} 是模块实例但缺少模块定义")

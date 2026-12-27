@@ -35,6 +35,7 @@ class FlatDev:
     nodes: list[str]
     params: dict[str, str] = field(default_factory=dict)
     model: str | None = None
+    block: dict[str, Any] | None = None
 
 
 @dataclass
@@ -86,9 +87,78 @@ def _body_lines(registry: LibraryRegistry, lib: Library, name: str) -> list[str]
     return out
 
 
+def _collect_subckt_closure(registry: LibraryRegistry, lib: Library, root: str) -> str:
+    """收集子电路及其依赖子电路的 .subckt 文本，供 BLOCK 保持完整仿真定义。"""
+    seen: list[str] = []
+    blocks: list[str] = []
+
+    def visit(name: str) -> None:
+        key = name.lower()
+        if key in seen:
+            return
+        seen.append(key)
+        sub = _find_subckt(lib, name)
+        lines = _body_lines(registry, lib, sub["name"])
+        for raw in lines:
+            toks = _tokenize(raw)
+            if toks and toks[0][0].upper() == "X" and len(toks) >= 3:
+                visit(toks[-1])
+        header = f".subckt {sub['name']} {' '.join(sub['ports'])}"
+        blocks.append("\n".join([header, *lines, f".ends {sub['name']}"]))
+
+    visit(root)
+    return "\n\n".join(blocks)
+
+
+def _parse_multiplier(val: str | None) -> float:
+    if not val:
+        return 1.0
+    try:
+        m = float(val)
+        return m if m > 0 else 1.0
+    except ValueError:
+        return 1.0
+
+
+def _merge_parallel_mos(devices: list[FlatDev], notes: list[str]) -> list[FlatDev]:
+    """合并完全并联的同型 MOS（type/model/w/l/D/G/S/B 均一致），累加 m 倍数。"""
+    merged: list[FlatDev] = []
+    groups: dict[tuple[Any, ...], tuple[FlatDev, float, int]] = {}
+    for d in devices:
+        if d.type not in ("NMOS", "PMOS"):
+            merged.append(d)
+            continue
+        key = (
+            d.type,
+            (d.model or "").lower(),
+            d.params.get("w", "").lower(),
+            d.params.get("l", "").lower(),
+            tuple(d.nodes),
+            d.params.get("nf", ""),
+        )
+        m_val = _parse_multiplier(d.params.get("m"))
+        if key in groups:
+            base, total_m, cnt = groups[key]
+            total_m += m_val
+            cnt += 1
+            groups[key] = (base, total_m, cnt)
+        else:
+            groups[key] = (d, m_val, 1)
+            merged.append(d)
+    for base, total_m, cnt in groups.values():
+        if cnt > 1:
+            base.params["m"] = str(int(total_m)) if abs(total_m - round(total_m)) < 1e-9 else f"{total_m:g}"
+            notes.append(f"合并并联 {base.type}: {base.name} 等 {cnt} 个器件 -> m={base.params['m']}")
+    return merged
+
+
 def flatten(registry: LibraryRegistry, lib: Library, subckt: str,
             port_map: dict[str, str] | None = None, prefix: str = "",
-            net_prefix: str = "") -> FlatCircuit:
+            net_prefix: str = "", *,
+            flatten_subckts: bool = True,
+            merge_parallel: bool = True) -> FlatCircuit:
+    from .modules import default_pins, default_symbol
+
     sub = _find_subckt(lib, subckt)
     ports = sub["ports"]
     pmap = dict(port_map or {p: p for p in ports})
@@ -117,9 +187,30 @@ def flatten(registry: LibraryRegistry, lib: Library, subckt: str,
                     f"{toks[0]} 的端口数 {len(child_nodes)} 与 .subckt {child} 定义的 "
                     f"{len(csub['ports'])} 不一致"
                 )
+            if not flatten_subckts:
+                pins = default_pins(list(csub["ports"]))
+                shapes = default_symbol(pins)
+                subckt_text = _collect_subckt_closure(registry, lib, csub["name"])
+                block_name = prefix + toks[0]
+                devices.append(FlatDev(
+                    name=block_name if block_name[:1].upper() == "X" else f"X_{block_name}",
+                    type="BLOCK",
+                    nodes=[node_of(n) for n in child_nodes],
+                    block={
+                        "name": csub["name"],
+                        "ports": list(csub["ports"]),
+                        "pins": pins,
+                        "shapes": shapes,
+                        "subckt": subckt_text,
+                        "libs": [lib.id],
+                    },
+                ))
+                notes.append(f"保留子电路 {toks[0]} -> {child}（BLOCK，{len(csub['ports'])} 引脚）")
+                continue
             cmap = {p: node_of(n) for p, n in zip(csub["ports"], child_nodes)}
             sub_flat = flatten(registry, lib, child, cmap,
-                               f"{prefix}{toks[0]}_", f"{prefix}{toks[0]}_")
+                               f"{prefix}{toks[0]}_", f"{prefix}{toks[0]}_",
+                               flatten_subckts=True, merge_parallel=merge_parallel)
             devices.extend(sub_flat.devices)
             notes.append(f"展开 {toks[0]} -> {child}（{len(sub_flat.devices)} 个器件）")
             continue
@@ -183,15 +274,19 @@ def flatten(registry: LibraryRegistry, lib: Library, subckt: str,
 
     # SPICE 用首字母判定器件类型：展开后的名字必须保留正确首字母，
     # 否则像 X0_MP 会被 ngspice 当成子电路实例。
-    need = {"NMOS": "M", "PMOS": "M", "R": "R", "C": "C", "L": "L", "V": "V", "I": "I"}
+    need = {"NMOS": "M", "PMOS": "M", "R": "R", "C": "C", "L": "L", "V": "V", "I": "I", "BLOCK": "X"}
     for d in devices:
         want = need[d.type]
         if d.name[:1].upper() != want:
             d.name = f"{want}_{d.name}"
 
+    if merge_parallel:
+        devices = _merge_parallel_mos(devices, notes)
+
     # 网络只在最外层由器件表统一构建，避免递归时重复累计
     for d in devices:
-        for pin, net in zip(PINS[d.type], d.nodes):
+        pin_names = d.block["ports"] if d.type == "BLOCK" and d.block else PINS[d.type]
+        for pin, net in zip(pin_names, d.nodes):
             entry = nets.setdefault(net, [])
             if (d.name, pin) not in entry:
                 entry.append((d.name, pin))
@@ -204,13 +299,18 @@ def flatten(registry: LibraryRegistry, lib: Library, subckt: str,
 
 def build_ops(flat: FlatCircuit, registry: LibraryRegistry, lib: Library,
               port_labels: dict[str, str] | None = None,
-              x0: float = 260.0) -> tuple[list[dict[str, Any]], list[str]]:
-    """自动布局：PMOS 一行、NMOS 一行，电源轨在上下，其余网络走中间通道。
+              x0: float = 260.0, *,
+              hide_bulk_wires: bool = True,
+              label_global_nets: bool = True) -> tuple[list[dict[str, Any]], list[str]]:
+    """自动布局：PMOS 一行、NMOS 一行，BLOCK 独立排列；电源轨在上下，
+    B 衬底与全局/高扇出网络改为局部短引线 + 网名标签，不挤占中间信号通道。
 
     生成的仍然是普通器件 + 导线 + 标签，可以继续手工调整。
     """
-    from .symbols import pin_positions
+    from .signal_names import signal_role
+    from .symbols import pin_positions, transform_point
 
+    GLOBAL_LABEL_ROLES = {"clock", "control", "bus"}
     labels = dict(port_labels or {})
     ops: list[dict[str, Any]] = []
     warns: list[str] = []
@@ -230,12 +330,13 @@ def build_ops(flat: FlatCircuit, registry: LibraryRegistry, lib: Library,
 
     all_pins: list[tuple[float, float]] = []
 
-    def hits_pin(points: list[list[float]], skip: tuple[float, float]) -> bool:
+    def hits_pin(points: list[list[float]], skip: tuple[float, float] | list[tuple[float, float]]) -> bool:
+        skips = [skip] if isinstance(skip, tuple) and len(skip) == 2 and isinstance(skip[0], (int, float)) else list(skip)
         for i in range(len(points) - 1):
             ax, ay = points[i]
             bx, by = points[i + 1]
             for (qx, qy) in all_pins:
-                if abs(qx - skip[0]) < 1e-6 and abs(qy - skip[1]) < 1e-6:
+                if any(abs(qx - sx) < 1e-6 and abs(qy - sy) < 1e-6 for sx, sy in skips):
                     continue
                 dx, dy = bx - ax, by - ay
                 L2 = dx * dx + dy * dy
@@ -282,9 +383,21 @@ def build_ops(flat: FlatCircuit, registry: LibraryRegistry, lib: Library,
         ops.append({"op": "add_wire", "points": clean})
         return True
 
+    def add_pin_label(dn: str, pin: str, net: str, dx: float = 0.0) -> None:
+        text = labels.get(net, net)
+        px, py = pin_xy[(dn, pin)]
+        if abs(dx) > 1e-6:
+            path = [[px, py], [px + dx, py]]
+            if not hits_pin(path, (px, py)):
+                add_wire(path)
+                ops.append({"op": "add_label", "text": text, "x": px + dx, "y": py})
+                return
+        ops.append({"op": "add_label", "text": text, "x": px, "y": py})
+
     pmos = [d for d in flat.devices if d.type == "PMOS"]
     nmos = [d for d in flat.devices if d.type == "NMOS"]
-    other = [d for d in flat.devices if d.type not in ("PMOS", "NMOS")]
+    blocks = [d for d in flat.devices if d.type == "BLOCK"]
+    other = [d for d in flat.devices if d.type not in ("PMOS", "NMOS", "BLOCK")]
 
     STEP = 200.0
     VDD_Y, VSS_Y = 100.0, 700.0
@@ -296,11 +409,30 @@ def build_ops(flat: FlatCircuit, registry: LibraryRegistry, lib: Library,
         pos[d.name] = (x0 + i * STEP, PM_Y, 180, True)     # 源极朝上
     for i, d in enumerate(nmos):
         pos[d.name] = (x0 + i * STEP, NM_Y, 0, False)
+    for i, d in enumerate(blocks):
+        col = i % 4
+        row = i // 4
+        pos[d.name] = (x0 + col * 240.0, 380.0 + row * 220.0, 0, False)
     for i, d in enumerate(other):
         pos[d.name] = (x0 - 200.0, 300.0 + i * 120.0, 0, False)
 
+    dev_by_name = {d.name: d for d in flat.devices}
     for d in flat.devices:
         x, y, rot, mir = pos[d.name]
+        if d.type == "BLOCK" and d.block:
+            ops.append({
+                "op": "add_block",
+                "name": d.name,
+                "module": {
+                    "name": d.block["name"],
+                    "pins": d.block["pins"],
+                    "shapes": d.block["shapes"],
+                    "subckt": d.block["subckt"],
+                    "libs": d.block.get("libs", []),
+                },
+                "layout": {"x": x, "y": y, "rot": rot, "mirror": mir},
+            })
+            continue
         op: dict[str, Any] = {
             "op": "add_device", "type": d.type, "name": d.name,
             "params": d.params, "layout": {"x": x, "y": y, "rot": rot, "mirror": mir},
@@ -315,25 +447,54 @@ def build_ops(flat: FlatCircuit, registry: LibraryRegistry, lib: Library,
     pin_xy: dict[tuple[str, str], tuple[float, float]] = {}
     for d in flat.devices:
         x, y, rot, mir = pos[d.name]
-        for pin, xy in pin_positions(d.type, {"x": x, "y": y, "rot": rot, "mirror": mir}).items():
-            pin_xy[(d.name, pin)] = xy
+        if d.type == "BLOCK" and d.block:
+            for p in d.block["pins"]:
+                pin_xy[(d.name, p["name"])] = transform_point(
+                    float(p.get("x", 0)), float(p.get("y", 0)), x, y, rot, mir
+                )
+        else:
+            for pin, xy in pin_positions(d.type, {"x": x, "y": y, "rot": rot, "mirror": mir}).items():
+                pin_xy[(d.name, pin)] = xy
     all_pins.extend(pin_xy.values())
 
     def supply_y(net: str) -> float | None:
-        low = net.lower()
-        if low in ("vdd", "vcc"):
+        role = signal_role(net)
+        if role == "power":
             return VDD_Y
-        if low in ("vss", "gnd", "0"):
+        if role == "ground":
             return VSS_Y
         return None
 
-    # 电源/地轨
+    # 预先处理 MOS 衬底 B：绝不让 B 脚进入中间信号通道
+    local_bulk_pins: set[tuple[str, str]] = set()
+    if hide_bulk_wires:
+        for d in flat.devices:
+            if d.type not in ("NMOS", "PMOS"):
+                continue
+            d_net, _, s_net, b_net = d.nodes
+            bx, by = pin_xy[(d.name, "B")]
+            tie_pin = "S" if b_net == s_net else ("D" if b_net == d_net else None)
+            if tie_pin:
+                sx, sy = pin_xy[(d.name, tie_pin)]
+                jog = bx + 10.0
+                path = [[sx, sy], [jog, sy], [jog, by], [bx, by]]
+                if not hits_pin(path, [(bx, by), (sx, sy)]):
+                    add_wire(path)
+                else:
+                    add_pin_label(d.name, "B", b_net, dx=0.0)
+            else:
+                add_pin_label(d.name, "B", b_net, dx=0.0)
+            local_bulk_pins.add((d.name, "B"))
+
+    # 电源/地轨（跳过已局部处理的 B 脚）
     rails: dict[float, list[float]] = {}
     for net, pins in flat.nets.items():
         ry = supply_y(net)
         if ry is None:
             continue
         for (dn, pin) in pins:
+            if (dn, pin) in local_bulk_pins:
+                continue
             rails.setdefault(ry, []).append(pin_xy[(dn, pin)][0])
     for ry, xs in rails.items():
         if xs:
@@ -341,21 +502,42 @@ def build_ops(flat: FlatCircuit, registry: LibraryRegistry, lib: Library,
 
     track_y = TRACK_Y0
     for net, pins in sorted(flat.nets.items()):
+        active_pins = [p for p in pins if p not in local_bulk_pins]
+        if not active_pins:
+            continue
         ry = supply_y(net)
         if ry is not None:
-            for (dn, pin) in pins:
+            for (dn, pin) in active_pins:
                 px, py = pin_xy[(dn, pin)]
                 make_stub(px, py, ry, [0, 60, -60, 70, -70, 50])
             label = labels.get(net, net)
-            xs = [pin_xy[(dn, pin)][0] for (dn, pin) in pins]
+            xs = [pin_xy[(dn, pin)][0] for (dn, pin) in active_pins]
             if xs:
                 ops.append({"op": "add_label", "text": label, "x": max(xs), "y": ry})
+            continue
+
+        role = signal_role(net)
+        # 全局信号（时钟/控制/总线）或高扇出网络改为局部短引线 + 网名标签，不占中间横轨
+        if label_global_nets and (role in GLOBAL_LABEL_ROLES or len(active_pins) >= 5):
+            for (dn, pin) in active_pins:
+                dev = dev_by_name[dn]
+                if dev.type == "BLOCK":
+                    dx = 0.0
+                elif pin == "G":
+                    dx = -20.0
+                elif pin in ("D", "S"):
+                    dx = 20.0
+                else:
+                    dx = 0.0
+                add_pin_label(dn, pin, net, dx=dx)
+            if len(pins) == 1:
+                warns.append(f"网络 {net} 只有 1 个引脚（悬空）")
             continue
 
         T = track_y
         track_y += TRACK_DY
         xs: list[float] = []
-        for (dn, pin) in pins:
+        for (dn, pin) in active_pins:
             px, py = pin_xy[(dn, pin)]
             if abs(py - T) < 1e-6:
                 xs.append(px)

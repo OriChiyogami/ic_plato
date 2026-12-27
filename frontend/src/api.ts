@@ -41,6 +41,11 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return data as T;
 }
 
+export type WorkspaceProject = {
+  id: string; name: string; archived: boolean;
+  circuits: { id: string; name: string; version: number; archived: boolean }[];
+};
+
 type EditScope = { project_id: string; base_version: number };
 const projectQuery = (id: string) => `project_id=${encodeURIComponent(id)}`;
 
@@ -49,11 +54,18 @@ export const api = {
   symbols: () => call<Record<string, SymbolDef>>("GET", "/api/symbols"),
   libraries: () => call<{ libraries: Library[] }>("GET", "/api/libraries"),
   project: (id?: string) => call<ProjectPayload>("GET", `/api/project${id ? `?${projectQuery(id)}` : ""}`),
-  projects: () => call<{ projects: any[] }>("GET", "/api/projects"),
-  newProject: (name: string) =>
-    call<ProjectPayload>("POST", "/api/projects", { name }),
+  workspaceTree: () => call<{ projects: WorkspaceProject[] }>("GET", "/api/workspace/tree?include_archived=true"),
+  createWorkspaceProject: (name: string) => call<unknown>("POST", "/api/workspace/projects", { name }),
+  updateWorkspaceProject: (id: string, fields: { name?: string; archived?: boolean }) =>
+    call<unknown>("PATCH", `/api/workspace/projects/${id}`, fields),
+  deleteWorkspaceProject: (id: string) => call<unknown>("DELETE", `/api/workspace/projects/${id}`),
+  updateWorkspaceCircuit: (id: string, fields: { group_id?: string; archived?: boolean }) =>
+    call<unknown>("PATCH", `/api/workspace/circuits/${id}`, fields),
+  newCircuit: (name: string, group_id: string) =>
+    call<ProjectPayload>("POST", "/api/projects", { name, group_id }),
   openProject: (id: string) =>
     call<ProjectPayload>("POST", `/api/projects/${id}/open`),
+  deleteCircuit: (id: string) => call<{ active: string | null }>("DELETE", `/api/projects/${id}`),
   save: (scope: EditScope) => call<any>("POST", "/api/project/save", scope),
 
   apply: (ops: Record<string, unknown>[], baseVersion: number, opts?: {

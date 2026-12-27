@@ -213,8 +213,12 @@ class Workspace:
         if export:
             self.export_artifacts()
 
-    def new_project(self, name: str) -> None:
-        store.create(name)
+    @property
+    def catalog(self):
+        return store.catalog
+
+    def new_project(self, name: str, group_id: str | None = None) -> None:
+        store.create(name, group_id=group_id)
         self.invalidate()
 
     def delete_project(self, pid: str) -> None:

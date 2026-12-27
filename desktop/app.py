@@ -192,8 +192,8 @@ class MainWindow(QMainWindow):
     def _build_menu(self) -> None:
         mb = self.menuBar()
         m_file = mb.addMenu("文件(&F)")
-        m_file.addAction("新建工程…", self._new_project)
-        m_file.addAction("打开工程…", self._open_project_manager).setShortcut("Ctrl+O")
+        m_file.addAction("新建电路图…", lambda: self._new_project())
+        m_file.addAction("项目管理器…", self._open_project_manager).setShortcut("Ctrl+O")
         m_file.addAction("工作树…", self._open_worktree_manager)
         m_file.addAction("封装层级…", self._open_project_tree)
         self.act_parent = m_file.addAction("返回上级原理图", self._return_to_parent)
@@ -1236,8 +1236,8 @@ class MainWindow(QMainWindow):
         if not proj:
             return
         if QMessageBox.question(
-                self, "删除工程",
-                f"删除工程「{proj.get('name')}」及其 runs/revisions/history？\n此操作不可撤销。") != QMessageBox.Yes:
+                self, "删除电路图",
+                f"删除电路图「{proj.get('name')}」及其仿真结果和历史版本？\n此操作不可撤销。") != QMessageBox.Yes:
             return
         previous = self.ws.project.id
         try:
@@ -1250,15 +1250,23 @@ class MainWindow(QMainWindow):
         if self.ws.project.id != previous:
             self._show_current_project()
 
-    def _new_project(self) -> bool:
+    def _new_project(self, group_id: str | None = None) -> bool:
         from PySide6.QtWidgets import QInputDialog
-        name, ok = QInputDialog.getText(self, "新建工程", "工程名称：", text="new_circuit")
+        projects = self.ws.catalog.tree()
+        if group_id is None:
+            group_id = next((g["id"] for g in projects if any(c["active"] for c in g["circuits"])),
+                            "unfiled")
+        group = next((g for g in projects if g["id"] == group_id), None)
+        if group is None:
+            QMessageBox.warning(self, "无法新建电路图", "项目不存在或已归档。")
+            return False
+        name, ok = QInputDialog.getText(self, "新建电路图", f"所属项目：{group['name']}\n电路图名称：")
         if not ok or not name.strip():
             return False
         try:
-            self.ws.new_project(name.strip())
+            self.ws.new_project(name.strip(), group_id)
         except Exception as e:  # noqa: BLE001
-            QMessageBox.warning(self, "无法新建工程", str(e))
+            QMessageBox.warning(self, "无法新建电路图", str(e))
             return False
         self._hierarchy_back.clear()
         self._remember_recent(self.ws.project.id)

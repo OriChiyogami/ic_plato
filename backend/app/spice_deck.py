@@ -73,6 +73,10 @@ def _path_from_include(token: str, parent: Path) -> Path:
     return p.resolve()
 
 
+def _subckt_ports(value: str) -> list[str]:
+    return re.split(r"\bparams:\s*", value, maxsplit=1, flags=re.I)[0].split()
+
+
 def _params(tokens: list[str]) -> dict[str, str]:
     out: dict[str, str] = {}
     for token in tokens:
@@ -99,7 +103,8 @@ def _source(line: str, name: str) -> tuple[list[str], str]:
     return [parts[1], parts[2]], parts[3].strip()
 
 
-def parse_deck(path: str | Path, project_name: str, registry: LibraryRegistry) -> ParsedDeck:
+def parse_deck(path: str | Path, project_name: str, registry: LibraryRegistry,
+               include_dirs: list[str | Path] | None = None) -> ParsedDeck:
     source = Path(path).resolve()
     if not source.is_file():
         raise DeckImportError([{"file": str(source), "line": 0, "statement": "", "message": f"网表文件不存在: {source}"}])
@@ -109,6 +114,7 @@ def parse_deck(path: str | Path, project_name: str, registry: LibraryRegistry) -
     except UnicodeDecodeError:
         raise DeckImportError([{"file": str(source), "line": 0, "statement": "", "message": "网表必须是 UTF-8 编码；未改写源文件"}]) from None
 
+    search_dirs = [Path(d).resolve() for d in (include_dirs or [])]
     diagnostics: list[dict[str, Any]] = []
     includes: list[dict[str, str]] = []
     subckts: dict[str, Subckt] = {}
@@ -169,7 +175,7 @@ def parse_deck(path: str | Path, project_name: str, registry: LibraryRegistry) -
                 continue
             sm = re.match(r"^\.subckt\s+(\S+)(?:\s+(.*))?$", item.text, re.I)
             if sm:
-                current = Subckt(sm.group(1), (sm.group(2) or "").split(), [], str(p), item.number)
+                current = Subckt(sm.group(1), _subckt_ports(sm.group(2) or ""), [], str(p), item.number)
                 subckts[current.name.lower()] = current
                 continue
             if re.match(r"^\.ends(?:\s+\S+)?\s*$", item.text, re.I):
@@ -183,7 +189,10 @@ def parse_deck(path: str | Path, project_name: str, registry: LibraryRegistry) -
         if not match:
             diag(owner, line, line.text, "无法解析 .include 文件路径")
             return
-        included = _path_from_include(match.group(1), owner.parent)
+        token = os.path.expandvars(match.group(1).strip().strip("\"'"))
+        candidate = Path(token)
+        candidates = [candidate] if candidate.is_absolute() else [owner.parent / candidate, *(d / candidate for d in search_dirs)]
+        included = next((p.resolve() for p in candidates if p.is_file()), candidates[0].resolve())
         scan_include_file(included)
 
     for line in top_lines:
@@ -203,6 +212,8 @@ def parse_deck(path: str | Path, project_name: str, registry: LibraryRegistry) -
             continue
         if in_control:
             command = text.split(None, 1)[0].lower()
+            if command == "quit":
+                continue
             if command in {"set", "save", "tran", "wrdata", "meas", ".meas", ".measure", "let", "echo"}:
                 control_lines.append(line)
                 control_commands.append(text)
@@ -217,7 +228,7 @@ def parse_deck(path: str | Path, project_name: str, registry: LibraryRegistry) -
             if in_subckt:
                 diag(source, line, text, "不支持嵌套 .subckt 定义")
             else:
-                in_subckt = Subckt(sm.group(1), (sm.group(2) or "").split(), [], str(source), line.number)
+                in_subckt = Subckt(sm.group(1), _subckt_ports(sm.group(2) or ""), [], str(source), line.number)
                 subckts[in_subckt.name.lower()] = in_subckt
             continue
         if re.match(r"^\.ends(?:\s+\S+)?\s*$", text, re.I):
@@ -234,7 +245,7 @@ def parse_deck(path: str | Path, project_name: str, registry: LibraryRegistry) -
             initial_conditions.append(text)
         elif low.startswith(".meas") or low.startswith(".measure"):
             measures.append(text)
-        elif low.startswith(".model") or low.startswith(".temp") or low.startswith(".lib ") or low.startswith(".end ") or low == ".end":
+        elif low.startswith(".model") or low.startswith(".param") or low.startswith(".temp") or low.startswith(".lib ") or low.startswith(".end ") or low == ".end":
             continue
         elif low.startswith(".tran") or low.startswith(".ac") or low.startswith(".op"):
             control_lines.append(line)
@@ -345,6 +356,13 @@ def parse_deck(path: str | Path, project_name: str, registry: LibraryRegistry) -
             params = {({"R": "r", "C": "c", "L": "l"}[letter]): toks[3]}
             if letter == "L":
                 inductor_names.add(spice_name.lower())
+        elif letter == "E":
+            if len(toks) < 6:
+                diag(Path(owner), item, text, "E 行要求 name out+ out- ctrl+ ctrl- gain")
+                return
+            pin_names = ["out_p", "out_n", "ctrl_p", "ctrl_n"]
+            mapped_nodes = [node(n) for n in toks[1:5]]
+            params = {"gain": toks[5]}
         elif letter in "VI":
             try:
                 nodes, source_expr = _source(text, name)
@@ -367,7 +385,7 @@ def parse_deck(path: str | Path, project_name: str, registry: LibraryRegistry) -
             params = {"l1": l1, "l2": l2, "k": toks[3]}
         else:
             diag(Path(owner), item, text,
-                 f"不支持的器件前缀 {letter!r}；支持 M/R/C/L/V/I/K/X，未跳过该语句")
+                 f"不支持的器件前缀 {letter!r}；支持 M/R/C/L/V/I/E/K/X，未跳过该语句")
             return
 
         flat.append({"name": spice_name, "letter": letter, "pins": pin_names,
@@ -401,7 +419,7 @@ def parse_deck(path: str | Path, project_name: str, registry: LibraryRegistry) -
         letter = item["letter"]
         dtype = {"M": ("NMOS" if item["model"] and
                         registry.find_model(item["model"]["model"])[1]["type"] == "nmos" else "PMOS"),
-                 "R": "R", "C": "C", "L": "L", "V": "V", "I": "I", "K": "K"}[letter]
+                 "R": "R", "C": "C", "L": "L", "V": "V", "I": "I", "E": "E", "K": "K"}[letter]
         model = ModelRef(**item["model"]) if item["model"] else None
         spice_nodes = dict(zip(item["pins"], item["nodes"]))
         params = dict(item["params"])

@@ -3,6 +3,7 @@ import { api, ApiError } from "./api";
 import { Canvas, tools, type Selection, type Tool } from "./Canvas";
 import { AiPanel, HistoryPanel, Inspector, SimPanel, type PanelCtx } from "./Panels";
 import { Waveform } from "./Waveform";
+import { ProjectCatalog } from "./ProjectCatalog";
 import type {
   Library,
   OpData,
@@ -22,13 +23,12 @@ function editScope(payload: ProjectPayload) {
 export default function App() {
   const [symbols, setSymbols] = useState<Record<string, SymbolDef>>({});
   const [libraries, setLibraries] = useState<Library[]>([]);
-  const [projects, setProjects] = useState<any[]>([]);
   const [initial, open] = useState<ProjectPayload | null>(null);
   const [bootErr, setBootErr] = useState<string | null>(null);
   useEffect(() => {
-    Promise.all([api.symbols(), api.libraries(), api.project(), api.projects()])
-      .then(([sym, libs, project, list]) => {
-        setSymbols(sym); setLibraries(libs.libraries); setProjects(list.projects); open(project);
+    Promise.all([api.symbols(), api.libraries(), api.project()])
+      .then(([sym, libs, project]) => {
+        setSymbols(sym); setLibraries(libs.libraries); open(project);
       }).catch((e) => setBootErr(e.message));
   }, []);
   if (bootErr) {
@@ -42,16 +42,16 @@ export default function App() {
   }
   if (!initial) return <div className="boot-loading">正在载入工程…</div>;
 
-  return <ProjectWorkspace key={initial.project.id} initial={initial} symbols={symbols} libraries={libraries}
-    projects={projects} setProjects={setProjects} open={open} />;
+  return <ProjectWorkspace key={initial.project.id} initial={initial} symbols={symbols} libraries={libraries} open={open} />;
 }
 
 // A tab owns its displayed project. Switching it discards gestures, results and late UI responses together.
-function ProjectWorkspace({ initial, symbols, libraries, projects, setProjects, open }: {
+function ProjectWorkspace({ initial, symbols, libraries, open }: {
   initial: ProjectPayload; symbols: Record<string, SymbolDef>; libraries: Library[];
-  projects: any[]; setProjects: (p: any[]) => void; open: (p: ProjectPayload) => void;
+  open: (p: ProjectPayload) => void;
 }) {
   const [payload, setPayload] = useState(initial);
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const id = initial.project.id;
   const [tool, setTool] = useState<Tool>({ kind: "select" });
   const [sel, setSelState] = useState<Selection>(null);
@@ -93,9 +93,8 @@ function ProjectWorkspace({ initial, symbols, libraries, projects, setProjects, 
   useEffect(() => { void refreshHistory(id); }, [id, refreshHistory]);
   const reload = useCallback(async () => {
     setPayload(await api.project(id));
-    setProjects((await api.projects()).projects);
     await refreshHistory(id);
-  }, [id, refreshHistory, setProjects]);
+  }, [id, refreshHistory]);
 
   const apply = useCallback(
     async (ops: Record<string, unknown>[], note = "") => {
@@ -314,17 +313,10 @@ function ProjectWorkspace({ initial, symbols, libraries, projects, setProjects, 
           <span className="sub">原理图 · 真实 ngspice</span>
         </div>
 
-        <select
-          className="proj-select"
-          value={payload.project.id}
-          onChange={async (e) => {
-            open(await api.openProject(e.target.value));
-          }}
-        >
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>{p.name} (v{p.version})</option>
-          ))}
-        </select>
+        <button className="proj-select" title="项目管理器" onClick={() => setCatalogOpen(true)}>
+          项目 · {payload.project.name}
+        </button>
+        {catalogOpen && <ProjectCatalog active={id} open={open} close={() => setCatalogOpen(false)} />}
 
         <div className="ver">v{payload.project.version}</div>
         <button onClick={() => void undo()} title="撤销 Ctrl+Z">↶</button>
@@ -397,20 +389,7 @@ function ProjectWorkspace({ initial, symbols, libraries, projects, setProjects, 
             </div>
           ))}
 
-          <div className="panel-title">工程</div>
-          <button
-            className="wide"
-            onClick={async () => {
-              const name = window.prompt("新工程名称", "circuit_" + (payload.project.version + 1));
-              if (name) {
-                const opened = await api.newProject(name);
-                setProjects((await api.projects()).projects);
-                open(opened);
-              }
-            }}
-          >
-            ＋ 新建工程
-          </button>
+
         </aside>
 
         <main className="center">

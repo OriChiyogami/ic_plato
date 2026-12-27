@@ -34,3 +34,4 @@ Thumbs.db
 
 # Runtime global AI trust state
 ai_global.json
+projects/workspace.json

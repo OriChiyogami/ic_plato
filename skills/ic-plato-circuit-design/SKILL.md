@@ -379,6 +379,50 @@ POST /api/ai/simulate             需要时再仿真
 - 布局按信号流：输入/时钟在左，功能级联居中，输出在右；电源/偏置/测试分区。
 - 不要用大量文字标签代替模块边界。
 
+### 8.1 导入 `.subckt`（保留层次 + 自动降噪）
+
+调用 `POST /api/import/subckt` 时建议显式传以下参数，避免把大电路直接打平成满屏器件和走线：
+
+```json
+{
+  "library_id": "lib_cells_28nm",
+  "subckt": "top_block",
+  "base_version": 0,
+  "flatten_subckts": false,
+  "merge_parallel": true,
+  "hide_bulk_wires": true,
+  "label_global_nets": true
+}
+```
+
+- `flatten_subckts: false`：保留 `X` 子电路为 `BLOCK`（含依赖 `.subckt` 定义），不要默认展开；默认值为 `true`（兼容旧示例）。
+- `merge_parallel: true`：自动合并 `type / model / w / l / D / G / S / B / nf` 完全一致的并联 MOS，累加 `m`。
+- `hide_bulk_wires: true`：衬底脚 `B` 不进中间信号通道（`B==S/D` 时贴身短接，否则贴网标）。
+- `label_global_nets: true`：`clock` / `control` / `bus` 及扇出 `>= 5` 的网络改为局部短引线 + 网名标签。
+
+### 8.2 智能重排与 `layout_hint`
+
+当需要重排未封装或未命中精确模板的 MOS 管时，使用 `arrange_sheet` 并附带语义提示 `layout_hint`（器件可直接传名字，大小写不敏感）：
+
+```json
+{
+  "op": "arrange_sheet",
+  "layout_hint": {
+    "net_roles": { "AVDD": "power", "AVSS": "ground", "VBIAS": "control" },
+    "flow_order": ["M_IN", "M_CAS", "M_OUT"],
+    "symmetry_pairs": [["M_L", "M_R"]],
+    "prefer_label_nets": ["CLK_I", "CLK_Q"],
+    "hide_bulk_ties": false
+  }
+}
+```
+
+- `net_roles`：覆盖默认网名角色识别（`power / ground / clock / control / bus / input / output / signal`）。
+- `flow_order`：指定从左到右的列顺序。
+- `symmetry_pairs`：把右管水平镜像并自适应反转衬底短接方向，方便摆成对称差分对/电流镜。
+- `prefer_label_nets` / `hide_bulk_ties`：按需标记局部网标或省略衬底短接线。
+
+
 ## 9. 常见错误
 
 | 错误 | 后果 | 正确做法 |
